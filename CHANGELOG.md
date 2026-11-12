@@ -39,6 +39,8 @@ Backups, exports and installs from 1.x keep working.
 - **Shot time under Dial-in** now measures each shot against its own recipe's average across all
   of the bean's recipes you brewed twice or more, so it shows from 5 shots instead of 10 on one
   recipe.
+- **Code comments** no longer point to the screen drawings that were removed from the project;
+  nothing changes in the app.
 
 ### Fixed
 - **No second shot from a draft.** When the app closed just after Save reached the server, the
