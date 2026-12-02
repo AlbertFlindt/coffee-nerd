@@ -12,6 +12,14 @@
 //   node scripts/version.mjs release      date the current version's CHANGELOG section and set
 //                                         "Latest release" in PROGRESS.md
 //   node scripts/version.mjs notes        print the current version's CHANGELOG section (release notes)
+//   node scripts/version.mjs newer A B    exit 0 when version A is above version B, 1 otherwise
+//   node scripts/version.mjs app-changes <git range>
+//                                         print the files in the range that change the app (one per
+//                                         line; none when only docs, CI, tests or Claude Code files changed)
+//   node scripts/version.mjs docs-only <git range>
+//                                         exit 0 when the range changes only docs and Claude Code files
+//                                         (CI skips the end-to-end tests for those pull requests)
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -20,6 +28,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const SECTION = /^## (\d+\.\d+\.\d+) \((unreleased|\d{4}-\d{2}-\d{2})\)$/gm;
 const LATEST = /(\*\*Latest release:\*\* )(\d+\.\d+\.\d+|none yet)/;
+// Files that don't change the app: a pull request with only these needs no version or CHANGELOG
+// entry, and a merge with only these publishes no pre-release (ci.yml, release.yml).
+const NOT_APP =
+  /^(\.github\/|\.claude\/|docs\/|tests\/|[^/]+\.md$|LICENSE$|scripts\/(version|docs-check)(\.test)?\.mjs$)/;
+// Files no test exercises: a pull request with only these skips the end-to-end tests.
+const DOCS = /^(\.claude\/|docs\/|[^/]+\.md$|LICENSE$)/;
 
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 const readIfThere = (rel) => {
@@ -63,6 +77,27 @@ export function notes(version, changelog = readIfThere('CHANGELOG.md')) {
   const body = match?.[1].trim();
   return body ? body : null;
 }
+
+/** Whether version `a` is above version `b` (both X.Y.Z). */
+export function newer(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] > pb[i];
+  return false;
+}
+
+/** The files among `files` that change the app. */
+export function appFiles(files) {
+  return files.filter((file) => file && !NOT_APP.test(file));
+}
+
+/** Whether `files` are only docs and Claude Code files. */
+export function docsOnly(files) {
+  return files.filter(Boolean).every((file) => DOCS.test(file));
+}
+
+const changed = (range) =>
+  execFileSync('git', ['diff', '--name-only', range], { cwd: ROOT, encoding: 'utf8' }).split('\n');
 
 /** Every disagreement, as one line each; empty when the version is consistent. */
 export function problems() {
@@ -122,7 +157,7 @@ export function release(today = new Date().toISOString().slice(0, 10)) {
   return today;
 }
 
-function main([command, arg]) {
+function main([command, arg, ...rest]) {
   if (command === 'get') {
     console.log(get());
   } else if (command === 'stable') {
@@ -151,9 +186,16 @@ function main([command, arg]) {
       process.exit(1);
     }
     console.log(text);
+  } else if (command === 'newer' && arg && rest[0]) {
+    process.exit(newer(arg, rest[0]) ? 0 : 1);
+  } else if (command === 'app-changes' && arg) {
+    for (const file of appFiles(changed(arg))) console.log(file);
+  } else if (command === 'docs-only' && arg) {
+    process.exit(docsOnly(changed(arg)) ? 0 : 1);
   } else {
     console.error(
-      'Usage: node scripts/version.mjs get | stable | state | check | bump X.Y.Z | release | notes'
+      'Usage: node scripts/version.mjs get | stable | state | check | bump X.Y.Z | release | notes' +
+        ' | newer A B | app-changes <range> | docs-only <range>'
     );
     process.exit(2);
   }

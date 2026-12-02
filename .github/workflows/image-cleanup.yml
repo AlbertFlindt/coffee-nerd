@@ -1,8 +1,8 @@
 name: Image cleanup
 
-# Keeps ghcr.io/<owner>/coffee-nerd to :latest (the newest stable release, also tagged :X.Y.Z),
-# :pre-release (the newest pre-release, see release.yml) and the images of open pull requests.
-# After each release run it deletes:
+# Keeps ghcr.io/<owner>/coffee-nerd to :latest (the newest stable release), the three newest
+# stable releases (:X.Y.Z, so a server can go back one or two), :pre-release (the newest
+# pre-release, see release.yml) and the images of open pull requests. After each release run it deletes:
 # - older releases, and old version-named pre-release images (:X.Y.Z-pre, from before
 #   :pre-release);
 # - commit images (sha-<commit>, the old :main, untagged) older than an hour, unless a kept release
@@ -52,8 +52,10 @@ jobs:
             > "$RUNNER_TEMP/versions.jsonl"
           echo "$(wc -l < "$RUNNER_TEMP/versions.jsonl") versions in the package."
 
-          # Kept: :latest and :pre-release.
-          echo '["latest", "pre-release"]' > "$RUNNER_TEMP/kept.json"
+          # Kept: :latest, :pre-release and the three newest stable versions.
+          jq -rs '[.[].tags[] | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | unique[]' "$RUNNER_TEMP/versions.jsonl" \
+            | sort -V | tail -3 | jq -R . | jq -s '["latest", "pre-release"] + .' > "$RUNNER_TEMP/kept.json"
+          echo "Kept: $(jq -c . "$RUNNER_TEMP/kept.json")"
           defs='def kept: IN($kept[0][]);
             def release: test("^[0-9]+\\.[0-9]+\\.[0-9]+(-pre(\\.[0-9]+)?)?$");
             def build: startswith("sha-") or . == "main";'

@@ -42,7 +42,8 @@
 
 ## Installation
 Coffee Nerd is one container with one data volume. The newest release is
-`ghcr.io/albertflindt/coffee-nerd:latest`
+`ghcr.io/albertflindt/coffee-nerd:latest`. The three newest releases also keep their version
+tag (`:1.5.0`), to stay on one or go back.
 The next version, to try before it's out, is `:pre-release`: it holds every merge since the latest release and moves to each new one (after a stable release, it is that release).
 
 **Docker compose**
