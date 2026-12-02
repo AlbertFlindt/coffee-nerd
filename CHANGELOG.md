@@ -3,7 +3,7 @@
 All notable changes to Coffee Nerd. Each version is a tag and a GitHub release; the version at the
 top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each merge).
 
-## 1.5.0 (unreleased)
+## 1.5.0 (2026-12-02)
 
 ### Added
 - **Move your journal to a new server** without a terminal. Export everything on the old server;
