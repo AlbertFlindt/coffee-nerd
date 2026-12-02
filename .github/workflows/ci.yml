@@ -72,7 +72,10 @@ jobs:
         run: |
           want="v$(node -p "require('./package.json').devDependencies['@playwright/test']")"
           [ "$want" = "$PLAYWRIGHT_IMAGE" ] || { echo "::error::@playwright/test is $want, the image $PLAYWRIGHT_IMAGE: update both."; exit 1; }
-      - run: npm ci
+      # Without install scripts: the image has no make or compiler, and better-sqlite3 needs none
+      # (it ships its own linux-x64 build; its install script only compiles one that goes unused).
+      - run: npm ci --ignore-scripts
+      - run: npx svelte-kit sync
       - run: npm run build
       - run: npm run test:e2e
         env:
