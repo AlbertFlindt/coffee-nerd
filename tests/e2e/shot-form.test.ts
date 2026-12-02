@@ -95,8 +95,26 @@ test('a bean’s first shot starts from My setup, with an empty time', async () 
 });
 
 test('the first shot is saved with an empty time; tap a score', async () => {
+  // Scores run from 0, undrinkable, to 10, divine; the chosen one reads as words by the title.
+  const scores = page.getByRole('radiogroup', { name: 'Overall score 0 to 10' });
+  await expect(scores.getByRole('radio')).toHaveText([
+    '0',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
+    '10'
+  ]);
+  await scores.getByRole('radio', { name: '0', exact: true }).click();
+  await expect(page.getByText('Undrinkable', { exact: true })).toBeVisible();
   await page.getByRole('radio', { name: '8' }).click();
   await expect(page.getByRole('radio', { name: '8' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Very good', { exact: true })).toBeVisible();
   await save();
 });
 

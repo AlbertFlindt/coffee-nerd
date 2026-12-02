@@ -385,7 +385,7 @@ export function fitRoutine(
 const scale = (min: number, max: number) => z.number().int().min(min).max(max).nullable();
 
 export const tasteSchema = z.object({
-  score: scale(1, 10),
+  score: scale(0, 10),
   balance: scale(-10, 10),
   body: scale(0, 10),
   sweetness: scale(0, 10),

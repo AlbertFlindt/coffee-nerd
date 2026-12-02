@@ -462,11 +462,12 @@ describe('taste', () => {
     ).toBe(true);
   });
 
-  it('scores are 1–10, balance −10…10, the rest 0–10, whole numbers only', () => {
+  it('scores, body, sweetness and aftertaste are 0–10, balance −10…10, whole numbers only', () => {
     const ok = { score: 7, balance: -3, body: 0, sweetness: 10, aftertaste: 5 };
     expect(tasteSchema.safeParse(ok).success).toBe(true);
+    expect(tasteSchema.safeParse({ ...ok, score: 0 }).success).toBe(true);
     for (const bad of [
-      { ...ok, score: 0 },
+      { ...ok, score: -1 },
       { ...ok, score: 11 },
       { ...ok, score: 7.5 },
       { ...ok, balance: -11 },
