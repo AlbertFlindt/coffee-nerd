@@ -3,6 +3,7 @@ import { getDb } from '#lib/server/db/connection.ts';
 import { chooseHomeBean, chooseHomeGraph, loadHome } from '#lib/server/db/home.ts';
 import { bean } from '#lib/server/db/schema.ts';
 import { rateShot, reopenAutoFinishedBean, ShotRejected } from '#lib/server/db/shots.ts';
+import { scoreField } from '#lib/domain/taste.ts';
 import { setFlash, takeFlash } from '#lib/server/flash.ts';
 import { originPath } from '#lib/server/journal-filters.ts';
 import { originOf } from '#lib/domain/origin.ts';
@@ -47,7 +48,7 @@ export const actions: Actions = {
           getDb(),
           locals.user.id,
           String(data.get('shotId') ?? ''),
-          Number(data.get('score')),
+          scoreField(data.get('score')),
           Date.now()
         )
       )

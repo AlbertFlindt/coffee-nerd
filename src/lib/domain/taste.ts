@@ -1,4 +1,4 @@
-// Taste values as words next to their sliders. The stored numbers stay whole numbers.
+// Taste values and the score as words next to their controls. The stored numbers stay whole numbers.
 
 export type TasteScale = 'balance' | 'body' | 'sweetness' | 'aftertaste';
 
@@ -22,4 +22,29 @@ export function tasteWords(scale: TasteScale, value: number | null): string {
   }
   const band = value <= 2 ? 0 : value <= 4 ? 1 : value === 5 ? 2 : value <= 7 ? 3 : 4;
   return BANDS[scale][band];
+}
+
+/** The score's word for each whole score, 0 (undrinkable) to 10 (divine). */
+const SCORE_WORDS = [
+  'Undrinkable',
+  'Awful',
+  'Bad',
+  'Poor',
+  'Below par',
+  'Mediocre',
+  'Drinkable',
+  'Good',
+  'Very good',
+  'Excellent',
+  'Divine'
+] as const;
+
+/** "Very good" for 8; "Not rated" without a score. */
+export function scoreWords(score: number | null): string {
+  return score === null ? 'Not rated' : (SCORE_WORDS[score] ?? String(score));
+}
+
+/** A score sent in a form: 0 stays 0, an empty or missing field is NaN, which the schema refuses. */
+export function scoreField(value: FormDataEntryValue | null): number {
+  return typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
 }

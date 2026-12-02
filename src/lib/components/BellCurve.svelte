@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The bell curve (screen 24, under Dial-in): a histogram of shot time on one recipe with the
-  // fitted normal curve, the average (μ) as a dashed line and the ± 1 σ zone behind it. Time is
-  // cream, bars secondary. Tapping a bar shows its count (built plainly).
+  // The bell curve (screen 24, under Dial-in): a histogram with the fitted normal curve, the
+  // average (μ) as a dashed line and the ± 1 σ zone behind it: shot time against each recipe's
+  // average, and on Numbers the ratio and the flow. The measure is cream, bars secondary. Tapping a
+  // bar shows its count (built plainly).
   import { decimalText, type Chart, type HistogramBin } from '../domain/insights';
   import { normalCurve } from '../domain/statistics';
 
@@ -17,15 +18,19 @@
 
   const x = (value: number) =>
     SIDE + ((value - chart.axis.from) / (chart.axis.to - chart.axis.from)) * (width - 2 * SIDE);
-  // One-second bins, so the curve's height in shots is n · 1 · density.
+  // Bins of one width, so the curve's height in shots is n · width · density.
+  const binWidth = $derived(chart.bins[0].to - chart.bins[0].from);
   const curve = $derived(
     normalCurve(chart.mean, chart.sigma, {
       from: chart.axis.from,
       to: chart.axis.to,
       points: 161,
-      scale: chart.n
+      scale: chart.n * binWidth
     })
   );
+  const unit = $derived(chart.unit ? ` ${chart.unit}` : '');
+  // Bin edges with at most two decimals: "1.95 to 2.05".
+  const edge = (v: number) => String(Math.round(v * 100) / 100).replace('-', '−');
   // The tallest bar or the curve's peak, with a little room above.
   const top = $derived(
     Math.max(...chart.bins.map((b) => b.count), ...curve.map((p) => p.y)) / 0.92
@@ -33,10 +38,10 @@
   const y = (count: number) => BASE - (count / top) * (BASE - TOP);
 
   const describe = (b: HistogramBin) =>
-    `${decimalText(b.from)} to ${decimalText(b.to)} ${chart.unit}: ${b.count} ${b.count === 1 ? 'shot' : 'shots'}`;
+    `${edge(b.from)} to ${edge(b.to)}${unit}: ${b.count} ${b.count === 1 ? 'shot' : 'shots'}`;
   const label = $derived(
-    `Distribution of ${chart.measure.toLowerCase()} on this recipe: ${chart.n} shots, average ` +
-      `${decimalText(chart.mean)} ${chart.unit}, standard deviation ${decimalText(chart.sigma)} ${chart.unit}`
+    `Distribution of ${chart.about ?? chart.measure.toLowerCase()}: ${chart.n} shots, average ` +
+      `${decimalText(chart.mean)}${unit}, standard deviation ${decimalText(chart.sigma)}${unit}`
   );
 </script>
 
@@ -66,8 +71,10 @@
       <line class="mu" x1={x(chart.mean)} y1={TOP} x2={x(chart.mean)} y2={BASE} />
       <text class="mu-label" x={x(chart.mean) + 6} y={TOP + 10}>μ</text>
       <line class="grid" x1={SIDE} y1={BASE} x2={width - SIDE} y2={BASE} />
-      {#each chart.axis.ticks as tick (tick)}
-        <text class="tick" x={x(tick)} y={BASE + 16} text-anchor="middle">{tick} {chart.unit}</text>
+      {#each chart.axis.ticks as tick, i (tick)}
+        <text class="tick" x={x(tick)} y={BASE + 16} text-anchor="middle"
+          >{chart.axis.labels?.[i] ?? `${tick}${unit}`}</text
+        >
       {/each}
     </svg>
     {#each chart.bins as bin, i (bin.from)}

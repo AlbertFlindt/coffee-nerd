@@ -561,7 +561,7 @@ export function rateShot(
   now: number
 ): boolean {
   if (!tasteSchema.shape.score.safeParse(score).success)
-    throw new ShotRejected(['score: a whole number from 1 to 10']);
+    throw new ShotRejected(['score: a whole number from 0 to 10']);
   const result = db
     .update(shot)
     .set({ score, updatedAt: now })

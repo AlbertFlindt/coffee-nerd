@@ -5,11 +5,9 @@ import {
   CLEAR_POINTS,
   count,
   scoreAxis,
-  decimalText,
   sigmaAxis,
   statText,
   timeAxis,
-  timeBins,
   weeklyAxis,
   type BarRow,
   type BoxRow,
@@ -28,29 +26,43 @@ import {
 import type { ShotFact } from './facts';
 import { runQuery, type InsightQuery, type QueryGroup } from './query';
 import type { DimensionContext } from './registry';
+import { bagReport, dialInSpeed } from './bags';
+import { grindTime, outOfLine, shotTimeSpread } from './dial-in';
+import { featureOnOff } from './features';
+import { brewingHours, coffeePerMonth, flowSpread, ratioSpread } from './numbers';
 
 /** What cards need beyond the shots: the weeks to draw and the bean on Home with its best recipe. */
 export type InsightContext = {
   /** The Mondays of the last 12 weeks, oldest first, ending with this week. */
   weeks: string[];
+  /** Today in the user's time zone, "2026-12-02". */
+  today: string;
   /** The bean on Home; null when there is none. */
   homeBean: { id: string; name: string } | null;
-  /** Its best recipe, titled as on Home ("Grind 1.6 · 18.0 g → 36.0 g"); null without a rated shot. */
-  bestRecipe: { id: string; title: string } | null;
+  /** The bag the bag card reads: the last finished one, else the bean on Home; null without either. */
+  reportBean: { id: string; name: string; finished: boolean } | null;
 };
 
+/**
+ * A card: its query, and what it shows from the query's groups. Cards about single shots (a scatter,
+ * a list of shots) read the facts themselves and need no query.
+ */
 export type InsightDefinition = {
   id: string;
   topic: Topic;
-  query: InsightQuery | ((context: InsightContext) => InsightQuery);
-  evaluate: (groups: QueryGroup[], context: InsightContext) => Omit<InsightCard, 'id' | 'topic'>;
+  query?: InsightQuery | ((context: InsightContext) => InsightQuery);
+  evaluate: (
+    groups: QueryGroup[],
+    context: InsightContext,
+    facts: readonly ShotFact[]
+  ) => Omit<InsightCard, 'id' | 'topic'>;
 };
 
 /** Score by process and by origin need 2 groups with 5 rated shots each. */
-const GROUP_MINIMUM = 5;
-const GROUPS_NEEDED = 2;
+export const GROUP_MINIMUM = 5;
+export const GROUPS_NEEDED = 2;
 /** A σ within 0.2 (seconds for routines, points for beans) is "no clear difference". */
-const CLEAR_SIGMA = 0.2;
+export const CLEAR_SIGMA = 0.2;
 
 /** "Naturals are your thing": a process as people say it about their coffees. */
 const PROCESS_PLURAL: Record<string, string> = {
@@ -298,60 +310,6 @@ const weeklyScore: InsightDefinition = {
   }
 };
 
-/** The bell curve needs 10 shots with a time on the recipe. */
-const TIMED_MINIMUM = 10;
-/** Up to this σ a recipe's shot time counts as under control (a drafted number for the card titles). */
-const STEADY_SECONDS = 1.5;
-
-const shotTimeBell: InsightDefinition = {
-  id: 'shot-time',
-  topic: 'dial-in',
-  // Without a best recipe no shot matches, and the card says what it needs.
-  query: ({ bestRecipe }) => ({ measure: 'time', filters: { recipeId: bestRecipe?.id ?? '' } }),
-  evaluate(groups, { homeBean, bestRecipe }) {
-    const values = groups[0]?.values ?? [];
-    const needs = (sentence: string) => ({
-      title: 'Shot time',
-      sentence,
-      chart: null,
-      basis: null
-    });
-    if (!homeBean) return needs('Add a bean on Home to see the shot times of its best recipe.');
-    if (!bestRecipe)
-      return needs(`Rate a shot of ${homeBean.name} to find its best recipe and its shot times.`);
-    if (values.length < TIMED_MINIMUM)
-      return needs(
-        `Brew ${count(TIMED_MINIMUM - values.length, 'more shot')} of your best ${homeBean.name} recipe ` +
-          'to see its shot times.'
-      );
-    const mu = mean(values)!;
-    const sigma = standardDeviation(values)!;
-    return {
-      title: sigma <= STEADY_SECONDS ? 'Your shot time is under control' : 'Your shot time wanders',
-      sentence:
-        `On your best ${homeBean.name} recipe, 2 in 3 shots land between ` +
-        `${decimalText(mu - sigma)} and ${decimalText(mu + sigma)} s.`,
-      chart: {
-        kind: 'bell',
-        measure: 'Shot time',
-        unit: 's',
-        mean: mu,
-        sigma,
-        n: values.length,
-        ...timeBins(values)
-      },
-      basis: [
-        'Shot time',
-        homeBean.name,
-        bestRecipe.title,
-        count(values.length, 'shot'),
-        `μ ${decimalText(mu)} s`,
-        `σ ${decimalText(sigma)} s`
-      ].join(' · ')
-    };
-  }
-};
-
 /** "Daily routine", "Light roast routine": a routine's name as said in a sentence. */
 const routineName = (name: string) => (/routine$/i.test(name) ? name : `${name} routine`);
 
@@ -503,9 +461,18 @@ export const INSIGHTS: readonly InsightDefinition[] = [
   scoreByOrigin,
   scoreByRoaster,
   weeklyScore,
-  shotTimeBell,
+  bagReport,
+  dialInSpeed,
+  grindTime,
+  shotTimeSpread,
+  outOfLine,
   routineTime,
-  consistentBeans
+  featureOnOff,
+  consistentBeans,
+  ratioSpread,
+  flowSpread,
+  brewingHours,
+  coffeePerMonth
 ];
 
 /** Every card, in the order of the registry above, from the account's shot facts. */
@@ -515,12 +482,12 @@ export function evaluateInsights(
   context: InsightContext,
   definitions: readonly InsightDefinition[] = INSIGHTS
 ): InsightCard[] {
-  return definitions.map((d) => ({
-    id: d.id,
-    topic: d.topic,
-    ...d.evaluate(
-      runQuery(facts, typeof d.query === 'function' ? d.query(context) : d.query, dimensions),
-      context
-    )
-  }));
+  return definitions.map((d) => {
+    const query = typeof d.query === 'function' ? d.query(context) : d.query;
+    return {
+      id: d.id,
+      topic: d.topic,
+      ...d.evaluate(query ? runQuery(facts, query, dimensions) : [], context, facts)
+    };
+  });
 }

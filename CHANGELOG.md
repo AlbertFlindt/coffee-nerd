@@ -3,6 +3,30 @@
 All notable changes to Coffee Nerd. Each version is a tag and a GitHub release; the version at the
 top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each merge).
 
+## 1.6.0 (unreleased)
+
+### Added
+- **More Insights from fewer shots.** Most new cards read shot time, yield and grind, which every
+  shot has, so they show from a few shots of one bag, without a score:
+  - *Dial-in:* **Grind and shot time** plots grind against time and says how many seconds one
+    dial step moves the bean on Home. **Shots out of line** lists shots that ran far from others
+    of the same bean, grind and dose; tap one to open it.
+  - *Progress:* **your bag in numbers** (the last finished bag, or the bean on Home so far: shots,
+    grams, days, shots to dial in, roast age, time, ratio and score) and **dial-in speed**, how many
+    shots each bag took to settle on its recipe.
+  - *Comparisons:* **machine features** compares your score with a feature switched on and off,
+    on beans you brewed both ways.
+  - A new **Numbers** topic: your ratio and flow (grams per second) as distributions, when you
+    brew by weekday and hour, and grams of coffee per month.
+
+### Changed
+- **Scores run from 0 to 10**, 0 undrinkable and 10 divine, and the chosen score reads as a word
+  next to the title (Mediocre, Good, Very good, Excellent …), as the taste sliders do. Your
+  earlier scores keep their numbers.
+- **Shot time under Dial-in** now measures each shot against its own recipe's average across all
+  of the bean's recipes you brewed twice or more, so it shows from 5 shots instead of 10 on one
+  recipe.
+
 ## 1.5.0 (2026-12-02)
 
 ### Added

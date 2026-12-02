@@ -289,7 +289,7 @@ describe('saveShot', () => {
       expect(recipeCount()).toBe(0);
     };
 
-    it('a score outside 1–10', () => {
+    it('a score outside 0–10', () => {
       rejects(
         input({
           taste: { score: 11, balance: null, body: null, sweetness: null, aftertaste: null }
@@ -474,7 +474,7 @@ describe('editShot', () => {
     const bad = {
       ...shotInput,
       grind: 1500,
-      taste: { ...shotInput.taste, score: 0 },
+      taste: { ...shotInput.taste, score: 11 },
       tagIds: []
     };
     expect(() => editShot(db, ids.userId, shotInput.id, bad, T0)).toThrow(ShotRejected);
@@ -557,9 +557,9 @@ describe('rateShot', () => {
     });
   });
 
-  it('only whole scores from 1 to 10', () => {
+  it('only whole scores from 0 to 10', () => {
     const shotId = save(input({}, 1)).shotId;
-    for (const score of [0, 11, 7.5])
+    for (const score of [-1, 11, 7.5, NaN])
       expect(() => rateShot(db, ids.userId, shotId, score, T0)).toThrow(ShotRejected);
     expect(db.select().from(shot).where(eq(shot.id, shotId)).get()!.score).toBeNull();
   });

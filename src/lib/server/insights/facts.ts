@@ -1,7 +1,7 @@
 // Shot facts (docs/SPEC.md §5): the `shot_facts` view read for one account, with what needs the user's
 // time zone or the units module added: the ratio, the local day, the week and the roast age.
 import { and, asc, eq, getViewSelectedFields, gte, inArray, lt, type SQL } from 'drizzle-orm';
-import { localDate, ratio, roastAgeDays } from '../../domain/bean';
+import { localDate, localHour, ratio, roastAgeDays } from '../../domain/bean';
 import type { MachineSpec, SetupSnapshot } from '../../domain/schemas';
 import type { Thousandths } from '../../domain/units';
 import type { Queryable } from '../db/client';
@@ -27,6 +27,8 @@ export type ShotFact = {
   localDay: string;
   /** The Monday that starts the shot's week, "2026-10-12", in the user's time zone. */
   week: string;
+  /** The hour on the clock it was brewed, 0–23, in the user's time zone. */
+  localHour: number;
   roastAgeDays: number;
   /** Taste: null when not rated or not set, never 0. */
   score: number | null;
@@ -87,6 +89,7 @@ export function loadShotFacts(
       ...row,
       localDay,
       week: mondayOf(localDay),
+      localHour: localHour(row.brewedAt, timeZone),
       roastAgeDays: roastAgeDays(roastDate, row.brewedAt, timeZone),
       ratio: ratio(row.yield, row.dose)
     };

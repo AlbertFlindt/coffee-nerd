@@ -123,7 +123,7 @@ test('the Rate block opens a score sheet; a tap saves the score', async () => {
   const row = page.locator(`a[href="${href}"]`);
   await rate.click();
   const sheet = page.getByRole('region', { name: 'Rate the shot' });
-  await expect(sheet.getByRole('radiogroup', { name: 'Overall score 1 to 10' })).toBeVisible();
+  await expect(sheet.getByRole('radiogroup', { name: 'Overall score 0 to 10' })).toBeVisible();
   await screenshot('JournalRate');
   await sheet.getByRole('radio', { name: '6', exact: true }).click();
   await expect(sheet).toBeHidden();

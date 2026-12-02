@@ -5,13 +5,15 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/client';
 import { newId } from '../db/ids';
 import { REFERENCE, seedReferenceSetup } from '../db/seed';
-import { loadHome } from '../db/home';
+import { bean } from '../db/schema';
+import { eq } from 'drizzle-orm';
 import { saveShot } from '../db/shots';
 import { loadInsights } from './insights';
 
 const dir = mkdtempSync(join(tmpdir(), 'coffee-nerd-insights-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const T0 = Date.UTC(2026, 9, 17, 6, 0);
+const DAY = 86_400_000;
 
 function shot(
   db: ReturnType<typeof openDatabase>,
@@ -55,9 +57,21 @@ describe('loadInsights', () => {
       ['Score by origin', 'Rate 5 shots each from two origins to compare.', null],
       ['Score by roaster', 'Rate 5 shots each from two roasters to compare.', null],
       ['Weekly average score', 'Rate 2 shots a week for 4 more weeks to see your progress.', null],
+      ['Your bag in numbers', 'Brew 2 more shots of Guji Hambela to see its numbers.', null],
+      ['Dial-in speed', 'Brew 3 shots each from two bags to see how fast you dial in.', null],
+      [
+        'Grind and shot time',
+        'Brew Guji Hambela at two grind settings to see how grind moves your shot time.',
+        null
+      ],
       [
         'Shot time',
-        'Rate a shot of Guji Hambela to find its best recipe and its shot times.',
+        'Brew 5 more shots of Guji Hambela on a recipe you have brewed before to see how steady your shot time is.',
+        null
+      ],
+      [
+        'Shots out of line',
+        'Brew 5 shots of a bean at the same grind and dose to spot one that runs out of line.',
         null
       ],
       [
@@ -66,10 +80,19 @@ describe('loadInsights', () => {
         null
       ],
       [
+        'Machine features',
+        'Rate 5 shots each with a machine feature on and off, on the same bean, to compare.',
+        null
+      ],
+      [
         'Most consistent beans',
         'Rate 5 shots each of two beans on recipes you reuse to compare.',
         null
-      ]
+      ],
+      ['Ratio', 'Brew 5 more shots with a yield to see your ratio.', null],
+      ['Flow', 'Brew 5 more shots with a yield and a time to see how fast your shots flow.', null],
+      ['When you brew', 'Brew 5 more shots to see when you brew.', null],
+      ['Coffee per month', 'Brew a shot to start counting the coffee you go through.', null]
     ]);
 
     for (const score of [8, null])
@@ -97,10 +120,14 @@ describe('loadInsights', () => {
       );
     const after = loadInsights(db, ids.userId, T0);
     expect(after).toMatchObject({ shots: 2, beans: 1 });
-    // The rated shot makes its recipe the best one of the bean on Home.
+    // Two shots of one recipe: three more for the shot time spread, and the bag has its numbers.
     expect(after.cards.find((c) => c.id === 'shot-time')?.sentence).toBe(
-      'Brew 8 more shots of your best Guji Hambela recipe to see its shot times.'
+      'Brew 3 more shots of Guji Hambela on a recipe you have brewed before to see how steady your shot time is.'
     );
+    expect(after.cards.find((c) => c.id === 'bag-report')).toMatchObject({
+      title: 'Guji Hambela so far',
+      basis: 'The bean on Home · no bag finished yet'
+    });
   });
   it('the weekly line ends with this week in the user time zone and spans 12 weeks', () => {
     const db = openDatabase(join(dir, 'weeks.db'));
@@ -119,20 +146,41 @@ describe('loadInsights', () => {
     expect(points.filter((p) => p.stats !== null)).toHaveLength(4);
   });
 
-  it('the bell curve uses the recipe Home calls best', () => {
-    const db = openDatabase(join(dir, 'best.db'));
+  it('the bag card reads the last finished bag, else the bean on Home', () => {
+    const db = openDatabase(join(dir, 'bags.db'));
     const ids = seedReferenceSetup(db, { now: T0, name: 'Demo', passwordHash: 'x' });
-    for (const [grind, score] of [
-      [1600, 6],
-      [1500, 9],
-      [1600, 7]
+    for (const [minutes, grind] of [
+      [0, 1600],
+      [10, 1500],
+      [20, 1500]
     ])
-      shot(db, ids, T0, score, grind);
-    const home = loadHome(db, ids.userId, T0);
-    const bell = loadInsights(db, ids.userId, T0).cards.find((c) => c.id === 'shot-time')!;
-    expect(home.state === 'ready' && home.best?.title).toMatch(/^Grind 1\.5 · 18\.0 g → 36\.0 g/);
-    expect(bell.sentence).toBe(
-      'Brew 9 more shots of your best Guji Hambela recipe to see its shot times.'
-    );
+      shot(db, ids, T0 + minutes * 60_000, 7, grind);
+    const bag = () => loadInsights(db, ids.userId, T0).cards.find((c) => c.id === 'bag-report')!;
+    expect(bag()).toMatchObject({
+      title: 'Guji Hambela so far',
+      sentence: '3 shots over 1 day; you settled on your recipe after 1 shot.'
+    });
+
+    db.update(bean)
+      .set({ status: 'finished', finishedAt: T0 + DAY })
+      .where(eq(bean.id, ids.beanId))
+      .run();
+    expect(bag()).toMatchObject({
+      title: 'Guji Hambela, the whole bag',
+      basis: 'Your last finished bag · 17 October to 17 October'
+    });
+    expect(bag().chart).toMatchObject({
+      kind: 'stats',
+      tiles: [
+        { label: 'Shots', value: '3' },
+        { label: 'Coffee', value: '54 g' },
+        { label: 'Days', value: '1' },
+        { label: 'To dial in', value: '1 shot' },
+        { label: 'Roast age', value: expect.stringMatching(/days?$/) },
+        { label: 'Shot time', value: '28 ± 0.0 s' },
+        { label: 'Ratio', value: '1 : 2.0' },
+        { label: 'Average score', value: '7' }
+      ]
+    });
   });
 });

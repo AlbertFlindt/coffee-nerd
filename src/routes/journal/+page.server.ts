@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/connection.ts';
 import { loadJournal } from '#lib/server/db/journal.ts';
 import { rateShot, ShotRejected } from '#lib/server/db/shots.ts';
+import { scoreField } from '#lib/domain/taste.ts';
 import { takeFlash } from '#lib/server/flash.ts';
 import { rememberJournalFilters } from '#lib/server/journal-filters.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -43,7 +44,7 @@ export const actions: Actions = {
           getDb(),
           locals.user.id,
           String(data.get('shotId') ?? ''),
-          Number(data.get('score')),
+          scoreField(data.get('score')),
           Date.now()
         )
       )

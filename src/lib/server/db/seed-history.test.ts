@@ -71,9 +71,19 @@ describe('seedShotHistory', () => {
       'Ethiopia leads your origins',
       'Nordlys Roasters leads your roasters',
       'Better and steadier',
+      'Huila, the whole bag',
+      'You dial in at a steady pace',
+      'About 3.6 s per grind step',
       'Your shot time is under control',
+      '1 shot ran out of line',
       'Daily routine is more repeatable',
-      'Most consistent beans'
+      // The seed brews every machine feature one way per bean.
+      'Machine features',
+      'Most consistent beans',
+      'Your ratio is 1 : 2.0',
+      'Your shots flow at 1.3 g/s',
+      'Your coffee hour is 07:00',
+      '1242 g of coffee in 30 days'
     ]);
     expect(cards[0].chart?.kind === 'box' && cards[0].chart.rows.map((r) => r.label)).toEqual([
       'Natural',

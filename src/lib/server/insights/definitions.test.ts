@@ -10,8 +10,9 @@ const WEEKS = Array.from({ length: 12 }, (_, i) =>
 );
 const home: InsightContext = {
   weeks: WEEKS,
+  today: '2026-10-17',
   homeBean: { id: 'bean-guji', name: 'Guji Hambela' },
-  bestRecipe: { id: 'recipe-a', title: 'Grind 1.6 · 18.0 g → 36.0 g' }
+  reportBean: { id: 'bean-guji', name: 'Guji Hambela', finished: false }
 };
 const card = (id: string, facts: ShotFact[], context: InsightContext = home) =>
   evaluateInsights(facts, dimensions, context, INSIGHTS).find((c) => c.id === id)!;
@@ -158,7 +159,7 @@ describe('score by origin (screen 23)', () => {
       ...shots(10, { countryCode: 'BR' }, [5, 7])
     ]);
     // Brazil: 6 ± 1.05, so its whisker starts at 4.9 and the axis at 2.
-    expect(result.chart?.axis).toEqual({ from: 2, to: 10, ticks: [4, 6, 8, 10] });
+    expect(result.chart).toMatchObject({ axis: { from: 2, to: 10, ticks: [4, 6, 8, 10] } });
   });
 
   it('says how many more shots an origin needs', () => {
@@ -304,54 +305,49 @@ describe('weekly average score (screen 24)', () => {
   });
 });
 
-describe('shot time on the best recipe (screen 24, under Dial-in)', () => {
+describe('shot time spread (screen 24, under Dial-in)', () => {
   const bell = (facts: ShotFact[], context: InsightContext = home) =>
     card('shot-time', facts, context);
   const times = (seconds: number[], overrides: Partial<ShotFact> = {}) =>
     seconds.map((t) => fact({ time: t * 1000, ...overrides }));
 
-  it('the best recipe of the bean on Home, with μ, σ and where 2 in 3 shots land', () => {
+  it('each shot against its own recipe’s average, pooled over the bean’s reused recipes', () => {
     const result = bell([
-      ...times([26, 27, 27, 28, 28, 28, 28, 29, 29, 30]),
-      ...times([40, 41], { recipeId: 'recipe-b' })
+      ...times([27, 28, 29]),
+      // Another recipe 12 s slower: moving between recipes is not spread.
+      ...times([40, 41], { recipeId: 'recipe-b' }),
+      // One shot of a recipe says nothing about its spread.
+      ...times([50], { recipeId: 'recipe-c' }),
+      ...times([30], { beanId: 'another-bean' })
     ]);
     expect(result.topic).toBe('dial-in');
     expect(result.title).toBe('Your shot time is under control');
+    // Pooled: (1 + 0 + 1 + 0.25 + 0.25) / (2 + 1) = 0.83, σ 0.9 s.
     expect(result.sentence).toBe(
-      'On your best Guji Hambela recipe, 2 in 3 shots land between 26.8 and 29.2 s.'
+      'On Guji Hambela, 2 in 3 shots land within ± 0.9 s of their recipe’s average.'
     );
     expect(result.basis).toBe(
-      'Shot time · Guji Hambela · Grind 1.6 · 18.0 g → 36.0 g · 10 shots · μ 28.0 s · σ 1.2 s'
+      'Shot time against its recipe’s average · Guji Hambela · 5 shots on 2 recipes · σ 0.9 s'
     );
-    expect(result.chart).toMatchObject({
-      kind: 'bell',
-      n: 10,
-      bins: [
-        { from: 25.5, to: 26.5, count: 1 },
-        { from: 26.5, to: 27.5, count: 2 },
-        { from: 27.5, to: 28.5, count: 4 },
-        { from: 28.5, to: 29.5, count: 2 },
-        { from: 29.5, to: 30.5, count: 1 }
-      ],
-      axis: { from: 25, to: 31, ticks: [26, 28, 30], unit: 's' }
-    });
+    expect(result.chart).toMatchObject({ kind: 'bell', mean: 0, n: 5 });
+    if (result.chart?.kind !== 'bell') throw new Error('a bell');
+    expect(result.chart.bins.map((b) => b.count)).toEqual([1, 2, 2]);
+    expect(result.chart.axis.labels).toEqual(['−1 s', '0 s', '+1 s']);
   });
 
   it('a wide spread says the shot time wanders', () => {
-    const result = bell(times([24, 26, 28, 30, 32, 24, 26, 28, 30, 32]));
+    const result = bell(times([24, 26, 28, 30, 32]));
     expect(result.title).toBe('Your shot time wanders');
   });
 
-  it('without a bean on Home, a best recipe or 10 timed shots, says what it needs', () => {
-    expect(bell([], { ...home, homeBean: null, bestRecipe: null }).sentence).toBe(
-      'Add a bean on Home to see the shot times of its best recipe.'
-    );
-    expect(bell([], { ...home, bestRecipe: null }).sentence).toBe(
-      'Rate a shot of Guji Hambela to find its best recipe and its shot times.'
+  it('without a bean on Home or 5 shots on reused recipes, says what it needs', () => {
+    expect(bell([], { ...home, homeBean: null }).sentence).toBe(
+      'Add a bean on Home to see how steady its shot time is.'
     );
     expect(bell([...times([28, 28, 29]), fact({ time: null })])).toMatchObject({
       title: 'Shot time',
-      sentence: 'Brew 7 more shots of your best Guji Hambela recipe to see its shot times.',
+      sentence:
+        'Brew 2 more shots of Guji Hambela on a recipe you have brewed before to see how steady your shot time is.',
       chart: null
     });
   });

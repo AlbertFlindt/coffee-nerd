@@ -49,7 +49,8 @@ test('Insights: the tab bar opens it on What I like with the data basis', async 
     'What I like',
     'Progress',
     'Dial-in',
-    'Comparisons'
+    'Comparisons',
+    'Numbers'
   ]);
   await expect(topics.getByRole('tab', { name: 'What I like' })).toHaveAttribute(
     'aria-selected',
@@ -107,13 +108,12 @@ async function openTopic(name: string) {
   await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
-test('InsightsProgress: Progress shows the weekly average score with its band', async () => {
+test('InsightsProgress: Progress shows the weekly score, the last bag and dial-in speed', async () => {
   await openTopic('Progress');
-  // The only card under Progress. Its title and sentence follow the seeded history, which is drawn
-  // back from the time the test runs: early in the week (a Monday) this week has fewer than 2 rated
-  // shots yet and is a gap, so the span is 11 weeks, and the spread may then stay about the same.
-  const weekly = page.getByRole('article');
-  await expect(weekly.getByRole('heading')).toHaveText(/^(Better and steadier|Getting better)$/);
+  // The title and sentence follow the seeded history, which is drawn back from the time the test
+  // runs: early in the week (a Monday) this week has fewer than 2 rated shots yet and is a gap, so
+  // the span is 11 weeks, and the spread may then stay about the same.
+  const weekly = card(/^(Better and steadier|Getting better)$/);
   // The sentence spans the first to the last drawn week.
   await expect(weekly).toContainText(
     /^.*Up \d(\.\d)? points in 1[12] weeks, and your spread (halved|narrowed|stayed about the same)/
@@ -121,33 +121,71 @@ test('InsightsProgress: Progress shows the weekly average score with its band', 
   await expect(weekly).toContainText('12 weeks ago');
   await expect(weekly).toContainText('This week');
   await expect(weekly).toContainText('Weekly average score · shaded band = ± 1 standard deviation');
-  // The bell curve is not under Progress.
-  await expect(page.getByRole('article')).toHaveCount(1);
   const week = weekly.getByRole('button', { name: /^Week of .*: average / }).last();
   await week.click();
   await expect(weekly.locator('.tip')).toHaveText(
     /^Week of \d+ \w{3}: average \d(\.\d)?, standard deviation \d(\.\d)?, \d+ shots$/
   );
   await week.click();
+
+  // The last finished bag in numbers, and the shots each bag took to settle on its recipe.
+  const bag = card('Huila, the whole bag');
+  await expect(bag).toContainText(/\d+ shots over \d+ days; /);
+  await expect(bag).toContainText(/^.*Your last finished bag · \d+ \w+ to \d+ \w+$/);
+  for (const label of ['Shots', 'Coffee', 'Days', 'To dial in', 'Roast age', 'Shot time', 'Ratio'])
+    await expect(bag.getByRole('term').filter({ hasText: new RegExp(`^${label}$`) })).toBeVisible();
+  const speed = card(/dial in/);
+  await expect(speed).toContainText('Shots before the recipe a bag was brewed most with');
+  // The 6 latest bags with 3 shots or more, oldest first.
+  const bags = speed.getByRole('button', { name: /^.+: \d+ shots? to dial in, of \d+ shots$/ });
+  await expect(bags).toHaveCount(6);
+  await bags.first().click();
+  await expect(speed.locator('.tip')).toHaveText(/^.+: \d+ shots? to dial in, of \d+ shots$/);
+  await expect(page.getByRole('article')).toHaveCount(3);
   await expectNoPageScroll();
   await page.screenshot({ path: 'screenshots/InsightsProgress.png' });
 });
 
-test('InsightsDialIn: Dial-in shows the shot time of the best Guji recipe', async () => {
+test('InsightsDialIn: Dial-in shows grind against time, the spread and shots out of line', async () => {
   await openTopic('Dial-in');
-  const bell = card('Your shot time is under control');
+  const grind = card(/^About \d+(\.\d)? s per grind step$/);
+  await expect(grind).toContainText(
+    /On Guji Hambela, each 0\.1 (lower|higher) on the dial adds about \d+(\.\d)? s\./
+  );
+  await expect(
+    grind.getByRole('img', { name: /^Shot time against grind, \d+ shots: / })
+  ).toBeVisible();
+  // Points overlap at one grind; the latest is on top.
+  await grind
+    .getByRole('button', { name: /^Grind \d(\.\d)?: \d+\.\d s$/ })
+    .last()
+    .click();
+  await expect(grind.locator('.tip')).toHaveText(/^Grind \d(\.\d)?: \d+\.\d s$/);
+
+  const bell = card(/^Your shot time (is under control|wanders)$/);
   await expect(bell).toContainText(
-    /On your best Guji Hambela recipe, 2 in 3 shots land between \d+\.\d and \d+\.\d s\./
+    /On Guji Hambela, 2 in 3 shots land within ± \d+\.\d s of their recipe’s average\./
   );
   await expect(bell).toContainText(
-    /^.*Shot time · Guji Hambela · Grind 1\.6 · 18\.0 g → \d+\.\d g · \d+ shots · μ \d+\.\d s · σ \d\.\d s$/
+    /^.*Shot time against its recipe’s average · Guji Hambela · \d+ shots on \d+ recipes · σ \d\.\d s$/
   );
   await expect(bell.getByRole('img')).toHaveAttribute(
     'aria-label',
-    /^Distribution of shot time on this recipe: \d+ shots/
+    /^Distribution of shot time against each recipe’s average: \d+ shots/
   );
+
+  // A tap on a shot out of line opens it.
+  const odd = card(/^(\d+ shots? ran out of line|No shot ran out of line)$/);
+  await expect(odd).toContainText(/shots? checked/);
   await expectNoPageScroll();
   await page.screenshot({ path: 'screenshots/InsightsDialIn.png' });
+  const shots = odd.getByRole('link');
+  if ((await shots.count()) > 0) {
+    await shots.first().click();
+    await expect(page).toHaveURL(/\/journal\/[\w-]+$/);
+    await page.goBack();
+    await openTopic('Dial-in');
+  }
 });
 
 test('InsightsCompare: Comparisons shows routines and the steadiest beans', async () => {
@@ -166,8 +204,40 @@ test('InsightsCompare: Comparisons shows routines and the steadiest beans', asyn
   await expect(beans.getByRole('button').first()).toHaveAccessibleName(
     /^Guji Hambela: standard deviation 0\.\d, 25 shots$/
   );
+  // The seed brews every machine feature one way per bean: the card says what it needs.
+  await expect(card('Machine features')).toContainText(
+    'Rate 5 shots each with a machine feature on and off, on the same bean, to compare.'
+  );
   await expectNoPageScroll();
   await page.screenshot({ path: 'screenshots/InsightsCompare.png' });
+});
+
+test('InsightsNumbers: Numbers shows ratio, flow, when you brew and coffee per month', async () => {
+  await openTopic('Numbers');
+  const ratio = card(/^Your ratio is 1 : \d\.\d$/);
+  await expect(ratio).toContainText(/2 in 3 shots land between 1 : \d\.\d and 1 : \d\.\d\./);
+  await expect(ratio).toContainText(/Yield per gram of dose · \d+ shots · σ \d\.\d/);
+  const flow = card(/^Your shots flow at \d\.\d g\/s$/);
+  await flow.getByRole('button').first().click();
+  await expect(flow.locator('.tip')).toHaveText(/^\d(\.\d+)? to \d(\.\d+)? g\/s: \d+ shots?$/);
+
+  const hours = card(/^Your coffee hour is \d\d:00$/);
+  await expect(hours).toContainText(
+    /\d+% of your shots are brewed between \d\d:00 and \d\d:00; \w+day is your busiest day\./
+  );
+  await hours
+    .getByRole('button', { name: /^Monday \d\d:00: / })
+    .first()
+    .click();
+  await expect(hours.locator('.tip')).toHaveText(/^Monday \d\d:00: \d+ shots?$/);
+
+  const month = card(/^\d+ g of coffee in 30 days$/);
+  await expect(month).toContainText(/\d+ shots, about \d(\.\d)? a day\./);
+  await expect(
+    month.getByRole('button', { name: /so far$|: \d+ g in \d+ shots?$/ }).last()
+  ).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(4);
+  await page.screenshot({ path: 'screenshots/InsightsNumbers.png' });
 });
 
 test('HomeGraphs: on a long history, Home shows time vs. yield, roast age and consistency', async () => {

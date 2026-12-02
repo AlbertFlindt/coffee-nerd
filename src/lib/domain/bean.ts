@@ -24,6 +24,14 @@ export function localDate(utcMilliseconds: number, timeZone: string): string {
   }).format(utcMilliseconds);
 }
 
+/** The hour on the clock (0–23) of a UTC time in the user's time zone: when shots are brewed. */
+export function localHour(utcMilliseconds: number, timeZone: string): number {
+  const hour = dateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(utcMilliseconds)
+    .find((p) => p.type === 'hour')!.value;
+  return Number(hour) % 24;
+}
+
 /** Whole calendar days from the roast date to the day of brewing, in the user's time zone. Roast day is 0. */
 export function roastAgeDays(roastDate: string, brewedAt: number, timeZone: string): number {
   return dayNumber(localDate(brewedAt, timeZone)) - dayNumber(roastDate);

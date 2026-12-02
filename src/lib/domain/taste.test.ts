@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tasteWords } from './taste';
+import { scoreField, scoreWords, tasteWords } from './taste';
 
 describe('tasteWords', () => {
   it('balance reads in seven bands from very sour to very bitter', () => {
@@ -55,5 +55,39 @@ describe('tasteWords', () => {
   it('an empty slider is "Not set", never a band', () => {
     expect(tasteWords('balance', null)).toBe('Not set');
     expect(tasteWords('body', null)).toBe('Not set');
+  });
+});
+
+describe('scoreWords', () => {
+  it('every score from 0 to 10 has its own word, from undrinkable to divine', () => {
+    expect(Array.from({ length: 11 }, (_, s) => scoreWords(s))).toEqual([
+      'Undrinkable',
+      'Awful',
+      'Bad',
+      'Poor',
+      'Below par',
+      'Mediocre',
+      'Drinkable',
+      'Good',
+      'Very good',
+      'Excellent',
+      'Divine'
+    ]);
+  });
+
+  it('a shot without a score is not rated', () => {
+    expect(scoreWords(null)).toBe('Not rated');
+  });
+});
+
+describe('scoreField', () => {
+  it('a sent score of 0 is a score, not an empty field', () => {
+    expect(scoreField('0')).toBe(0);
+    expect(scoreField('7')).toBe(7);
+  });
+
+  it('an empty or missing field is not a number, so it is refused', () => {
+    expect(scoreField('')).toBeNaN();
+    expect(scoreField(null)).toBeNaN();
   });
 });
