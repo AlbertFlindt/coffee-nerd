@@ -42,4 +42,7 @@ Then, on a release branch:
    issues, items now verified). List the shipped roadmap items and finished milestones in the pull request, to be checked in the vault.
 3. `npm run lint`, commit "Release X.Y.Z: <summary>", open the pull request.
 4. After the merge, confirm the release appeared (`mcp__github__get_release_by_tag`). If the
-   workflow failed, rerun it from the Actions tab.
+   Release workflow failed, rerun it from the Actions tab. If it never ran because CI on the merge
+   was cancelled or stuck, run Release by hand (Actions › Release › Run workflow) with the merge
+   commit: it builds the image if needed and releases; an older version released after a newer
+   pre-release leaves that pre-release and `:pre-release` alone.
