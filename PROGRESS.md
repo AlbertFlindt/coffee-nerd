@@ -19,8 +19,14 @@ request template.
 - No secrets in the git history (2026-10-30): every commit on every branch searched for keys,
   tokens, private keys, passwords and committed `.env` or database files. Only `.env.example` and
   the published test passwords turned up.
-- The Docker image is public (2026-10-30): `ghcr.io/albertflindt/coffee-nerd:latest` and `:1.0.2`
-  download without signing in.
+- The Docker image is public (2026-10-30): `ghcr.io/albertflindt/coffee-nerd:latest` downloads
+  without signing in.
+- `main` is protected (2026-12-02): a ruleset with no bypass requires a pull request and the checks
+  Check, lint, test, build; End-to-end tests; Docker image; Version and changelog; No Claude session
+  links. Force pushes and deleting `main` are blocked.
+- The release path (2026-12-02): Release run by hand published 1.5.0 from its merge after CI there
+  was cancelled. On `main`, "Publish image" pushes the image the Docker image job tested, and the
+  end-to-end tests run in Playwright's container image.
 
 **Not verified:**
 - Safari on iPhone and iPad.
@@ -66,6 +72,8 @@ request template.
 - **Range fields** open the decimal keypad; an iPhone's has no dash, so "0-5" can't be typed there.
 - **The manifest and `theme-color`** repeat the dark background color as a fixed value: change them
   by hand if the background token changes.
+- **v1.6.0-pre is missing from GitHub's list of releases** (a GitHub fault; it opens by its tag and
+  `:pre-release` is right). The next merge that changes the app makes it again.
 - **The push guard** also blocks a command whose commit text looks like a push to `main`. Safe side.
 - **Seeded end-to-end files** share one database and run in name order (`shot-*`, then `tab-*`);
   a file can't run alone after an earlier one fails.
