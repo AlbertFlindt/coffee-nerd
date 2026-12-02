@@ -6,11 +6,21 @@ name: Release
 # last tag gets its pre-release published again at this commit: there is one, vX.Y.Z-pre (a GitHub
 # pre-release, so "latest" stays stable), and the image tag :pre-release moves with it, so a test
 # server never has to change its tag. Older pre-releases are deleted with their git tags.
+#
+# Run it by hand (Actions > Release > Run workflow) with a commit on main when CI on that merge
+# didn't finish (cancelled, stuck) and so never started this: it builds the image if CI didn't push
+# it, checks that it serves /health, and releases as above. Releasing an older version after a newer
+# pre-release leaves that pre-release and :pre-release where they are.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit on main to release (CI on it must have passed or not finished)
+        required: true
 
 permissions:
   contents: write
@@ -22,28 +32,57 @@ concurrency:
 
 jobs:
   release:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
+    env:
+      SHA_INPUT: ${{ inputs.sha || github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ env.SHA_INPUT }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Resolve the commit
+        run: |
+          sha=$(git rev-parse --verify "$SHA_INPUT^{commit}")
+          git merge-base --is-ancestor "$sha" origin/main \
+            || { echo "::error::$sha is not on main."; exit 1; }
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+      - name: Build the image CI didn't push
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-${SHA::7}"
+          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            echo "$image exists."; exit 0
+          fi
+          docker build --tag "$image" .
+          docker run --detach --name coffee-nerd --publish 3000:3000 "$image"
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://localhost:3000/health; then docker push "$image"; exit 0; fi
+            sleep 1
+          done
+          docker logs coffee-nerd
+          exit 1
       - name: Publish a stable release or a pre-release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           node scripts/version.mjs check
           version=$(node scripts/version.mjs get)
           node scripts/version.mjs notes > "$RUNNER_TEMP/notes.md"
+          prereleases() { gh release list --limit 100 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName'; }
+          above() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+          # Deletes every pre-release, or with a version only those up to it.
           drop_prereleases() {
-            for old in $(gh release list --limit 100 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName'); do
+            for old in $(prereleases); do
+              if [ -n "${1:-}" ] && above "$(echo "$old" | sed 's/^v//; s/-pre.*$//')" "$1"; then continue; fi
               gh release delete "$old" --yes --cleanup-tag
               echo "Deleted the pre-release $old."
             done
@@ -52,10 +91,15 @@ jobs:
             if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
               echo "v$version is already released; nothing to do."; exit 0
             fi
-            drop_prereleases
+            drop_prereleases "$version"
             gh release create "v$version" --target "$SHA" \
               --title "Coffee Nerd $version" --notes-file "$RUNNER_TEMP/notes.md"
-            echo "tags=$version latest pre-release" >> "$GITHUB_OUTPUT"
+            # A newer version's pre-release keeps :pre-release.
+            if [ -n "$(prereleases)" ]; then
+              echo "tags=$version latest" >> "$GITHUB_OUTPUT"
+            else
+              echo "tags=$version latest pre-release" >> "$GITHUB_OUTPUT"
+            fi
             echo "from=sha-${SHA::7}" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -83,7 +127,6 @@ jobs:
           TAGS: ${{ steps.release.outputs.tags }}
           FROM: ${{ steps.release.outputs.from }}
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           # FROM lists the image tags to copy from, first one that exists wins.
           source=""
