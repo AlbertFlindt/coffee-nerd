@@ -1,14 +1,12 @@
 // The Insights page (screens 23–25): the data basis for the header and every card, for one account.
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { localDate } from '../../domain/bean';
-import { recipeTitle } from '../../domain/bean-detail';
-import { bestRecipe } from '../../domain/best-recipe';
 import type { InsightCard } from '../../domain/insights';
 import type { Queryable } from '../db/client';
 import { homeBeans } from '../db/home';
-import { userSettings } from '../db/schema';
+import { bean, userSettings } from '../db/schema';
 import { evaluateInsights, type InsightContext } from './definitions';
-import { loadDimensionContext, loadShotFacts, mondayOf, type ShotFact } from './facts';
+import { loadDimensionContext, loadShotFacts, mondayOf } from './facts';
 
 export type InsightsPage = {
   /** Every shot and every bean with a shot, unrated ones too. */
@@ -34,40 +32,33 @@ export function loadInsights(db: Queryable, ownerId: string, now: number): Insig
   });
 
   const home = homeBeans(db, ownerId).current;
+  // The bag card reads the last finished bag with shots, else the bean on Home.
+  const brewed = [...new Set(facts.map((f) => f.beanId))];
+  const finished =
+    brewed.length === 0
+      ? undefined
+      : db
+          .select({ id: bean.id, name: bean.name })
+          .from(bean)
+          .where(
+            and(eq(bean.ownerId, ownerId), eq(bean.status, 'finished'), inArray(bean.id, brewed))
+          )
+          .orderBy(desc(bean.finishedAt))
+          .limit(1)
+          .get();
   const context: InsightContext = {
     weeks,
-    homeBean: home ? { id: home.id, name: home.name } : null,
-    bestRecipe: home
-      ? bestOf(
-          facts.filter((f) => f.beanId === home.id),
-          { dose: settings.doseStep, yield: settings.yieldStep }
-        )
-      : null
+    today: localDate(now, settings.timeZone),
+    reportBean: finished
+      ? { ...finished, finished: true }
+      : home
+        ? { id: home.id, name: home.name, finished: false }
+        : null,
+    homeBean: home ? { id: home.id, name: home.name } : null
   };
   return {
     shots: facts.length,
     beans: new Set(facts.map((f) => f.beanId)).size,
     cards: evaluateInsights(facts, loadDimensionContext(db, ownerId), context)
-  };
-}
-
-/** The bean's best recipe, titled as on Home with the yield of its latest shot. */
-function bestOf(
-  facts: readonly ShotFact[],
-  steps: { dose: number; yield: number }
-): InsightContext['bestRecipe'] {
-  const recipeIds = [...new Set(facts.map((f) => f.recipeId))];
-  const best = bestRecipe(
-    recipeIds.map((recipeId) => ({ recipeId, shots: facts.filter((f) => f.recipeId === recipeId) }))
-  );
-  if (!best) return null;
-  const its = facts.filter((f) => f.recipeId === best.recipeId);
-  const latest = its[its.length - 1];
-  return {
-    id: best.recipeId,
-    title: recipeTitle(
-      { grind: latest.grind, dose: latest.recipeDose, yield: latest.yield },
-      { grind: latest.grindStep, ...steps }
-    )
   };
 }

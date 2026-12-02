@@ -143,3 +143,21 @@ export function pooledStandardDeviation(groups: readonly (readonly number[])[]):
   }
   return degreesOfFreedom === 0 ? null : Math.sqrt(sumSquares / degreesOfFreedom);
 }
+
+/**
+ * A straight line through points that one far-off point cannot pull (Theil–Sen): the slope is the
+ * median of the slopes between every two points with different x, the intercept the median of
+ * y − slope·x. Null when no two points differ in x.
+ */
+export function robustLine(
+  xs: readonly number[],
+  ys: readonly number[]
+): { slope: number; intercept: number } | null {
+  const slopes: number[] = [];
+  for (let i = 0; i < xs.length; i++)
+    for (let j = i + 1; j < xs.length; j++)
+      if (xs[j] !== xs[i]) slopes.push((ys[j] - ys[i]) / (xs[j] - xs[i]));
+  const slope = median(slopes);
+  if (slope === null) return null;
+  return { slope, intercept: median(xs.map((x, i) => ys[i] - slope * x))! };
+}

@@ -22,6 +22,7 @@ export function fact(overrides: Partial<ShotFact> = {}): ShotFact {
     brewedAt: counter * 60_000,
     localDay: '2026-10-17',
     week: '2026-10-12',
+    localHour: 7,
     roastAgeDays: 12,
     score: 8,
     balance: 0,

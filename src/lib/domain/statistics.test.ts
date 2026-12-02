@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  robustLine,
   count,
   histogram,
   mean,
@@ -176,5 +177,24 @@ describe('pooledStandardDeviation', () => {
     expect(pooledStandardDeviation([[7], [5]])).toBeNull();
     expect(pooledStandardDeviation([])).toBeNull();
     expect(pooledStandardDeviation([[0.1, 0.1, 0.1]])).toBe(0);
+  });
+});
+
+describe('robustLine', () => {
+  it('the slope is the median of the slopes between every two points', () => {
+    // Pairs: (1→2) 2, (1→3) 2, (2→3) 2: the line y = 2x + 1.
+    expect(robustLine([1, 2, 3], [3, 5, 7])).toEqual({ slope: 2, intercept: 1 });
+  });
+
+  it('one far-off point barely moves the line', () => {
+    const line = robustLine([2, 2, 2, 2, 2.5, 2.5, 2.5], [30, 31, 32, 64, 26, 27, 28])!;
+    // 12 slopes; the three to 64 s are far off, the median of the rest stays near −8 s per unit.
+    expect(line.slope).toBe(-9);
+    expect(line.intercept).toBeCloseTo(49.5, 9);
+  });
+
+  it('points at the same x give no slope; with fewer than two x values there is no line', () => {
+    expect(robustLine([2, 2, 2], [30, 31, 32])).toBeNull();
+    expect(robustLine([], [])).toBeNull();
   });
 });

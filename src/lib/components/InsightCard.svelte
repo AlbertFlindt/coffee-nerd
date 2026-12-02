@@ -6,7 +6,12 @@
   import BellCurve from './BellCurve.svelte';
   import BoxPlot from './BoxPlot.svelte';
   import DotPlot from './DotPlot.svelte';
+  import HourGrid from './HourGrid.svelte';
+  import ScatterLine from './ScatterLine.svelte';
+  import ShotList from './ShotList.svelte';
   import SigmaBars from './SigmaBars.svelte';
+  import StatTiles from './StatTiles.svelte';
+  import ValueBars from './ValueBars.svelte';
   import WeeklyLine from './WeeklyLine.svelte';
 
   let { card }: { card: InsightCard } = $props();
@@ -27,6 +32,16 @@
     <BellCurve chart={card.chart} />
   {:else if card.chart?.kind === 'sigma-bars'}
     <SigmaBars chart={card.chart} />
+  {:else if card.chart?.kind === 'scatter'}
+    <ScatterLine chart={card.chart} />
+  {:else if card.chart?.kind === 'shots'}
+    <ShotList chart={card.chart} />
+  {:else if card.chart?.kind === 'stats'}
+    <StatTiles chart={card.chart} />
+  {:else if card.chart?.kind === 'bars'}
+    <ValueBars chart={card.chart} />
+  {:else if card.chart?.kind === 'heatmap'}
+    <HourGrid chart={card.chart} />
   {/if}
   {#if card.basis}
     <span class="cn-caption basis">{card.basis}</span>

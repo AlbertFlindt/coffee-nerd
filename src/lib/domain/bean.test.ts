@@ -6,6 +6,7 @@ import {
   gramsLeft,
   gramsLeftText,
   localDate,
+  localHour,
   originLine,
   parseAltitude,
   ratio,
@@ -172,5 +173,13 @@ describe('beanIdentity', () => {
       beanIdentity('Guji Hambela', null)
     );
     expect(beanIdentity('Guji Hambela', '')).toBe(beanIdentity('Guji Hambela', null));
+  });
+});
+
+describe('localHour', () => {
+  it('the hour on the clock in the user’s time zone, 0 to 23', () => {
+    // 05:18 UTC on 1 December is 06:18 in Copenhagen; 23:30 UTC is 00:30 the next day.
+    expect(localHour(Date.UTC(2026, 11, 1, 5, 18), 'Europe/Copenhagen')).toBe(6);
+    expect(localHour(Date.UTC(2026, 11, 1, 23, 30), 'Europe/Copenhagen')).toBe(0);
   });
 });

@@ -58,6 +58,10 @@ request template.
 - **Insights tap targets** are under 44 px: chart rows are 30–40 px, each week of the weekly line
   about 25 px. The weekly line's first week reads "12 weeks ago" though it starts 11 weeks ago.
   Most consistent beans shows the 4 steadiest; a name over about 14 letters runs into the bars.
+  On Grind and shot time, shots at one grind overlap and a tap picks the latest; the hour grid's
+  cells are 18 px tall.
+- **The score row** has 11 buttons (0–10), about 31 px wide, where `design-system/components.md`
+  still says 1–10 in 10 buttons: the next design-system sync should take 0–10 and its words.
 - **Edit My setup** with more than two of your own features scrolls its form area.
 - **Range fields** open the decimal keypad; an iPhone's has no dash, so "0-5" can't be typed there.
 - **The manifest and `theme-color`** repeat the dark background color as a fixed value: change them

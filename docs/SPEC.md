@@ -200,7 +200,7 @@ A routine is a straight line, so an ordered list matches it exactly. Editing a r
 | `brewed_at` | |
 | `dose` | the exact dose brewed, for the ratio and grams left; within 0.2 g of its recipe's dose |
 | `yield`, `time` | the result |
-| `score` | 1–10 whole numbers; empty = "not rated" |
+| `score` | 0–10 whole numbers, 0 undrinkable and 10 divine, each with its word on the score row (Undrinkable, Awful, Bad, Poor, Below par, Mediocre, Drinkable, Good, Very good, Excellent, Divine); empty = "not rated", never 0 |
 | `balance` | −10 (sour) … 0 (balanced) … +10 (bitter); whole numbers; empty = not set |
 | `body`, `sweetness`, `aftertaste` | 0–10; whole numbers; empty = not set |
 | `notes` | free text, never used by Insights; entered on the shot form itself, under Setup and Tasting |
@@ -269,7 +269,7 @@ Settings › **Export everything** writes all the account holds as JSON: every r
 
 Four layers, each testable on its own:
 
-1. **`shot_facts` view** — one wide row per shot with everything a chart might need: IDs (shot, recipe, bean, machine, grinder, basket, routine) and their names, brew time, score and all taste values, dose, yield, time, grind, the recipe's dose, bean facts (roast date, process, country, roaster, roast level), how many shots the recipe has, and the setup JSON. Values stay as stored. Reading it for one account (`src/lib/server/insights/facts.ts`) adds what needs the user's time zone or the units module: the local day, the week (named by its Monday), the roast age in days and the ratio. Home's graphs read from it too. The view is not made by a migration: the server drops it before migrating and creates it again after, because SQLite cannot rebuild a table (as drizzle-kit does for a column change) while a view reads it.
+1. **`shot_facts` view** — one wide row per shot with everything a chart might need: IDs (shot, recipe, bean, machine, grinder, basket, routine) and their names, brew time, score and all taste values, dose, yield, time, grind, the recipe's dose, bean facts (roast date, process, country, roaster, roast level), how many shots the recipe has, and the setup JSON. Values stay as stored. Reading it for one account (`src/lib/server/insights/facts.ts`) adds what needs the user's time zone or the units module: the local day, the hour on the clock, the week (named by its Monday), the roast age in days and the ratio. Home's graphs read from it too. The view is not made by a migration: the server drops it before migrating and creates it again after, because SQLite cannot rebuild a table (as drizzle-kit does for a column change) while a view reads it.
 2. **Registry of measures and dimensions** (TypeScript), each reading a shot's facts; the database query filters by account, bean, recipe and time:
    - *Measures:* score, time, yield, dose, ratio, grind, balance, body, sweetness, aftertaste.
    - *Dimensions:* bean, process, country, roaster (names typed differently in case or spacing are one roaster), roast level, recipe, routine, grinder, basket, week, roast age range (not in the registry yet; Home's Roast age graph uses whole weeks since roast: 0–6, 7–13, 14–20, 21–27 and 28+ days), **`feature:<key>`** (any machine feature, read from the JSON) and **`step:<stepId>`** (any step setting).
@@ -277,9 +277,23 @@ Four layers, each testable on its own:
    - *Hold constant:* compare only within the same bean or the same recipe — the "fair comparison" rule. Comparing routines holds the bean and every other part of the recipe constant (machine, grinder, grind, dose within 0.2 g, basket, setup), since the routine is part of the recipe. "Within 0.2 g" is not transitive, so recipes are taken from the most brewed down (the first brewed on a tie) and each joins the closest one within reach, as §4.1 matches a dose to the closest recipe. A bean's consistency is the pooled σ within its reused recipes.
    - A query is `{ measure, groupBy, filters, holdConstant }` and returns the values per group.
 3. **Statistics module** (pure TypeScript): count, mean, sample standard deviation (σ, divided by n − 1), median and quartiles (one documented method), range, histogram bins, fitted normal curve, how many σ one shot is from its recipe's average, and pooled σ within groups (for "hold constant").
-4. **Insight definitions** — data, not code: `{ id, topic, query, chart, minimum shots per group, sentence template, "not enough data" message }`. Chart types: box plot, mean ± σ, line with σ band, bell curve, σ bars.
+4. **Insight definitions** — data, not code: `{ id, topic, query, chart, minimum shots per group, sentence template, "not enough data" message }`. A card about single shots (a scatter, a list of shots) reads the facts itself and has no query. Chart types: box plot, mean ± σ, line with σ band, bell curve, σ bars, scatter with a line, a list of shots, a grid of figures, bars from zero, and a weekday × hour grid.
 
 A new insight is a new definition. A new kind of data becomes usable everywhere by adding one registry entry.
+
+### 5.1 The cards
+Topics in order: What I like, Progress, Dial-in, Comparisons, Numbers. A card without enough data says what it needs. Groups with fewer than 10 shots are named in the basis line ("treat with care"). Score cards need rated shots; the rest count every shot with the value they read, so they show from a few shots of one bag.
+- **What I like:** score by bean process (box plot), by origin and by roaster (average ± 1 σ); 2 groups of 5 rated shots.
+- **Progress:**
+  - *Weekly average score* over 12 weeks; 4 weeks with 2 rated shots.
+  - *The bag in numbers:* the last finished bag with shots, else the bean on Home ("so far"); from 2 shots. Shots, grams of dose, days from first to last shot, shots to dial in, roast age at the first and last shot, shot time average ± σ, average ratio and average score when there are values.
+  - *Dial-in speed:* per bag with 3 shots or more, the shots brewed before the first shot of the recipe the bag was brewed most with (the first brewed on a tie); the 6 latest bags, oldest first. The latest against the average of the others: more than half a shot fewer is "faster". Needs 2 bags.
+- **Dial-in** (the bean on Home, its bag):
+  - *Grind and shot time:* every timed shot on the grinder of the latest one (one dial scale), grind across and time up, with a robust line (Theil–Sen: the median slope between any two shots at different grinds, so one choked shot barely moves it). The sentence says the seconds per dial step of the latest shot's grinder; under half a second is "barely". Needs 3 timed shots at 2 grinds.
+  - *Shot time spread:* each shot against its own recipe's average, over recipes with 2 timed shots or more, as a bell curve; σ is pooled within recipes, so changing the recipe is not spread. Up to 1.5 s is "under control". Needs 5 such shots.
+  - *Shots out of line* (every bean): a shot whose time is more than 3 σ from the average of at least 4 other shots of the same bean, machine, grinder, basket and grind and a dose within 0.2 g (σ counted as at least 1 s); the latest 3, each opening the shot.
+- **Comparisons:** shot time by routine and the most consistent beans (σ of score within reused recipes), each 2 groups of 5; *machine features:* for a switchable feature, the score with it on against off, counting only beans brewed both ways, with each bean's level taken out (each score moved by the middle of its bean's on and off averages to the level of all these shots), 5 rated shots each way; the feature with the most such shots. Half a point is a clear difference.
+- **Numbers** (every shot): *ratio* and *flow* (yield per second) as bell curves in bins of 0.1 (wider, past 40 bins), from 5 shots; *when you brew*, shots per weekday and hour from the earliest to the latest hour brewed, with the busiest hour and day, from 5 shots; *coffee per month*, grams of dose in each of the last 6 months from the first shot's, the title counting the last 30 days.
 *Why statistics in TypeScript, not SQL:* SQLite has no standard deviation or percentiles, the data is small (thousands of rows), and pure functions are easy to test exactly.
 *Speed:* indexes on shots by account and time, shots by recipe, and the recipe's unique key. If one JSON dimension gets heavy use, an index can be added on that JSON path without changing the schema.
 
