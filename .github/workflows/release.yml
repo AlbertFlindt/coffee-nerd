@@ -40,11 +40,11 @@ jobs:
     env:
       SHA_INPUT: ${{ inputs.sha || github.event.workflow_run.head_sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA_INPUT }}
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
       - name: Resolve the commit
