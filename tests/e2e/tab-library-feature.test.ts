@@ -57,8 +57,8 @@ test('CustomFeature: a new feature is added from the machine page', async () => 
   ]);
   await sheet.getByLabel('Name').fill('Bloom pause');
   await sheet.getByRole('radio', { name: 'Seconds' }).click();
-  // Range opens the number keypad.
-  await expect(sheet.getByLabel('Range')).toHaveAttribute('inputmode', 'decimal');
+  // Range opens the full keyboard: an iPhone's number keypad has no dash ("0-5").
+  await expect(sheet.getByLabel('Range')).not.toHaveAttribute('inputmode');
   await sheet.getByLabel('Step').fill('1');
   const preview = sheet.getByRole('region', { name: 'Preview' });
   await expect(preview).toContainText('Shot form › Setup');

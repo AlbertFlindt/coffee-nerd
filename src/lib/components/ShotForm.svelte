@@ -31,7 +31,7 @@
   import { validateSetupAgainstMachine } from '../domain/schemas';
   import { coreChanges, matchRecipe, setupChanges, setupSummary } from '../domain/shot-form';
   import { decimalsFor, formatNumber, formatRatio } from '../domain/units';
-  import type { Origin } from '../domain/origin';
+  import { isLibraryPage, type Origin } from '../domain/origin';
   import {
     startWithPending,
     waitingFormQuery,
@@ -160,7 +160,9 @@
         ? origin.filters
           ? resolve(`/journal?${origin.filters}`)
           : resolve('/journal')
-        : resolve('/')
+        : isLibraryPage(origin.from)
+          ? resolve(origin.from as '/library')
+          : resolve('/')
   );
 
   // In edit mode another bean keeps the values; the page loads that bean's recipes to compare with.
@@ -482,7 +484,7 @@
         {:else}
           <!-- Picking a bean opens the form for it, from its own starting values. -->
           <form class="beans" method="GET" action={resolve('/shot/new')}>
-            {#if origin.from === 'journal'}<input type="hidden" name="from" value="journal" />{/if}
+            {#if origin.from !== 'home'}<input type="hidden" name="from" value={origin.from} />{/if}
             {#each data.openBeans as b (b.id)}
               <button
                 type="submit"
@@ -938,6 +940,17 @@
     footer {
       padding-top: var(--space-1);
       padding-bottom: var(--space-3);
+    }
+
+    /* Where the form has to scroll, Setup and Tasting stay in view at the bottom of its area,
+       the notes scrolling under them. */
+    .sheets {
+      position: sticky;
+      bottom: calc(-1 * var(--space-2));
+      z-index: 1;
+      padding: var(--space-2) 0;
+      margin: calc(-1 * var(--space-2)) 0;
+      background: var(--bg);
     }
   }
 </style>

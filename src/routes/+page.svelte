@@ -587,20 +587,41 @@
     gap: 6px;
     /* On a narrow phone the chips slide sideways rather than leave the card. */
     overflow-x: auto;
+    /* Each chip is 44 px tall to tap; the pill it shows stays 36 px, as screen 6 draws it, and the
+       row takes no more room than before. */
+    margin: -4px 0;
   }
 
   .chip {
+    position: relative;
+    isolation: isolate;
     flex: none;
-    height: 36px;
+    height: var(--touch-min);
     padding: 0 12px;
     border: none;
-    border-radius: var(--radius-pill);
-    background: var(--control);
+    background: transparent;
     color: var(--ink);
     font: inherit;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
+  }
+
+  .chip::before {
+    content: '';
+    position: absolute;
+    inset: 4px 0;
+    z-index: -1;
+    border-radius: var(--radius-pill);
+    background: var(--control);
+  }
+
+  .chip[aria-selected='true'] {
+    background: transparent;
+  }
+
+  .chip[aria-selected='true']::before {
+    background: var(--cream);
   }
 
   .chart {

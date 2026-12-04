@@ -1,13 +1,18 @@
 import { error, fail } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/connection.ts';
 import { loadSettings, saveStep } from '#lib/server/db/settings.ts';
-import { importEverything, ImportError, isJournalEmpty } from '#lib/server/db/import.ts';
+import {
+  importEverything,
+  ImportError,
+  isJournalEmpty,
+  mergeEverything
+} from '#lib/server/db/import.ts';
 import { readImport } from '#lib/domain/import.ts';
 import type { StepName } from '#lib/domain/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Settings behind the gear on Home: the steps, your data (import only into an empty journal),
-// Sign out and the version.
+// Settings behind the gear on Home: the steps, your data (import moves a journal into an empty one, or
+// adds to this one what it doesn't have yet), Sign out and the version.
 export const load: PageServerLoad = ({ locals }) => {
   if (!locals.user) error(401);
   // Signing out clears this account's waiting shots, and asks first.
@@ -15,7 +20,7 @@ export const load: PageServerLoad = ({ locals }) => {
   return {
     userId: locals.user.id,
     steps: loadSettings(db, locals.user.id).steps,
-    canImport: isJournalEmpty(db, locals.user.id)
+    journalEmpty: isJournalEmpty(db, locals.user.id)
   };
 };
 
@@ -33,7 +38,8 @@ export const actions: Actions = {
     return { saved: name };
   },
 
-  // "Import everything": an export from another server into this new, empty journal.
+  // "Import everything": an export from another server. Into a new, empty journal it moves everything
+  // (My setup and Brew next too); into one with entries it adds what isn't here yet (docs/SPEC.md §4.8).
   import: async ({ locals, request }) => {
     if (!locals.user) error(401);
     const file = (await request.formData()).get('file');
@@ -42,7 +48,11 @@ export const actions: Actions = {
     const read = readImport(await file.text());
     if (!read.ok) return fail(400, { problem: read.problem });
     try {
-      return { imported: importEverything(getDb(), locals.user.id, read.data, Date.now()) };
+      const db = getDb();
+      const imported = isJournalEmpty(db, locals.user.id)
+        ? importEverything(db, locals.user.id, read.data, Date.now())
+        : mergeEverything(db, locals.user.id, read.data);
+      return { imported };
     } catch (problem) {
       if (problem instanceof ImportError) return fail(409, { problem: problem.message });
       // Ids already on this server, or anything else the database refused: nothing went in.

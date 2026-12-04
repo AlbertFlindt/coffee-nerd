@@ -6,6 +6,7 @@ import { lastShotValues, type ShotValue } from './home';
 import type { Prefill } from './prefill';
 import { closestDose, type KnownRecipe } from './shot-form';
 import type { Thousandths } from './units';
+import type { Origin } from './origin';
 
 export type Steps = { dose: Thousandths; yield: Thousandths; time: Thousandths };
 
@@ -466,13 +467,9 @@ export function startFromWaiting<T extends FormStart>(
  * The query and fragment of the shot form of a shot the server does not have yet, on the
  * page the phone keeps for its bean (`/shot/new`); which shot is in the fragment, which the server never sees.
  */
-export function waitingFormQuery(
-  shotId: string,
-  beanId: string,
-  from: 'home' | 'journal'
-): `?${string}` {
+export function waitingFormQuery(shotId: string, beanId: string, from: Origin): `?${string}` {
   const query = new URLSearchParams({ bean: beanId });
-  if (from === 'journal') query.set('from', 'journal');
+  if (from !== 'home') query.set('from', from);
   return `?${query}#waiting=${encodeURIComponent(shotId)}`;
 }
 

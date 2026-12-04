@@ -302,7 +302,7 @@ const weeklyScore: InsightDefinition = {
         measure: 'Score',
         points,
         axis: weeklyAxis(Math.min(...drawn.map((p) => p.mean - p.sigma))),
-        first: `${weeks.length} weeks ago`,
+        first: `${weeks.length - 1} weeks ago`,
         last: 'This week'
       },
       basis: 'Weekly average score · shaded band = ± 1 standard deviation'

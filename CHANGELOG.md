@@ -18,6 +18,10 @@ top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each m
     on beans you brewed both ways.
   - A new **Numbers** topic: your ratio and flow (grams per second) as distributions, when you
     brew by weekday and hour, and grams of coffee per month.
+- **Home warns before the bag runs out:** with three shots or fewer left it says "about 2 shots
+  left" instead of the grams.
+- **Import into a journal with shots** adds what it doesn't have yet and skips what it has, so a
+  second export can be brought in without doubles.
 
 ### Changed
 - **Runs on Node 26**, the current long-term support release; the Docker image is built on it.
@@ -38,6 +42,15 @@ top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each m
 - **Security updates** for the web framework the server runs on (SvelteKit 3.4).
 - **"The server is not answering"** replaces "Offline" when the phone has a network but the server
   doesn't answer (it restarts during an update), and the line goes by itself once it answers again.
+- **Range fields** take "0 to 5" or "0 5" too, and open the full keyboard, since an iPhone's number
+  keypad has no dash.
+- **"+" on a Library page** goes back to that page after saving, with "Shot saved".
+- **On a short phone** the shot form scrolls with Setup and Tasting kept in view at the bottom.
+- **Easier to hit:** Home's graph chips are 44 px tall; the score row shows the number and its word
+  above your finger; the weekly line and the hour grid follow a sliding finger; Grind and shot time
+  lists every shot at a grind.
+- **Insights:** the weekly line's first week reads "11 weeks ago", and long bean names are cut with
+  "…" instead of running into the bars.
 
 ## 1.5.0 (2026-12-02)
 

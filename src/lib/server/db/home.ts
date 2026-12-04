@@ -4,7 +4,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   beanIdentity,
   gramsLeft,
-  gramsLeftText,
+  bagLeftText,
   PROCESS_LABEL,
   roastAgeDays
 } from '../../domain/bean';
@@ -183,11 +183,12 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
       ...choice(current),
       label: current.process ? `${current.name} · ${PROCESS_LABEL[current.process]}` : current.name,
       roastAgeDays: roastAgeDays(current.roastDate, now, timeZone),
-      gramsLeft: gramsLeftText(
+      gramsLeft: bagLeftText(
         gramsLeft(
           current.bagWeight,
           shots.map((s) => s.dose)
-        )
+        ),
+        shots[0]?.dose ?? null
       )
     },
     openBeans: open.map(choice),

@@ -99,6 +99,22 @@ export function gramsLeftText(grams: Thousandths | null): string | null {
   return grams === null ? null : `${formatQuantity(grams, { decimals: 0, unit: 'g' })} left`;
 }
 
+/**
+ * Grams left, or the shots left once the bag holds three doses or fewer (counted by the last
+ * shot's dose), so Home warns before the bag runs out. Nothing without a bag weight.
+ */
+export function bagLeftText(
+  grams: Thousandths | null,
+  lastDose: Thousandths | null
+): string | null {
+  if (grams === null || grams === 0 || lastDose === null || lastDose <= 0)
+    return gramsLeftText(grams);
+  const shots = Math.floor(grams / lastDose);
+  if (shots > 3) return gramsLeftText(grams);
+  if (shots === 0) return 'less than a shot left';
+  return `about ${shots} ${shots === 1 ? 'shot' : 'shots'} left`;
+}
+
 /** "Nordlys Roasters · Ethiopia · Natural", leaving out what is not set. */
 export function originLine(bean: {
   roaster: string | null;

@@ -245,7 +245,7 @@ describe('weekly average score (screen 24)', () => {
     expect(result.basis).toBe('Weekly average score · shaded band = ± 1 standard deviation');
     expect(result.chart).toMatchObject({
       kind: 'weekly',
-      first: '12 weeks ago',
+      first: '11 weeks ago',
       last: 'This week',
       axis: { from: 5, to: 10, ticks: [6, 8] }
     });

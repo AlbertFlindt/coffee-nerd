@@ -5,6 +5,7 @@ import {
   beanIdentity,
   gramsLeft,
   gramsLeftText,
+  bagLeftText,
   localDate,
   localHour,
   originLine,
@@ -103,6 +104,35 @@ describe('gramsLeftText', () => {
 
   it('nothing without a bag weight', () => {
     expect(gramsLeftText(null)).toBeNull();
+  });
+});
+
+describe('bagLeftText', () => {
+  it('names the shots left when the bag holds three doses or fewer', () => {
+    expect(bagLeftText(54000, 18000)).toBe('about 3 shots left');
+    expect(bagLeftText(40000, 18000)).toBe('about 2 shots left');
+    expect(bagLeftText(20000, 18000)).toBe('about 1 shot left');
+  });
+
+  it('says less than a shot when the rest is under one dose', () => {
+    expect(bagLeftText(10000, 18000)).toBe('less than a shot left');
+  });
+
+  it('grams left while the bag holds more than three doses', () => {
+    expect(bagLeftText(120000, 18000)).toBe('120 g left');
+  });
+
+  it('grams left before the first shot, with no dose to count by', () => {
+    expect(bagLeftText(250000, null)).toBe('250 g left');
+    expect(bagLeftText(10000, null)).toBe('10 g left');
+  });
+
+  it('grams left when the bag is used up', () => {
+    expect(bagLeftText(0, 18000)).toBe('0 g left');
+  });
+
+  it('nothing without a bag weight', () => {
+    expect(bagLeftText(null, 18000)).toBeNull();
   });
 });
 

@@ -362,6 +362,9 @@ describe('the form of a waiting shot', () => {
     const query = waitingFormQuery('0199-a', BEAN, 'journal');
     expect(query).toBe(`?bean=${BEAN}&from=journal#waiting=0199-a`);
     expect(waitingFormQuery('0199-a', BEAN, 'home')).toBe(`?bean=${BEAN}#waiting=0199-a`);
+    expect(waitingFormQuery('0199-a', BEAN, '/library/beans')).toBe(
+      `?bean=${BEAN}&from=%2Flibrary%2Fbeans#waiting=0199-a`
+    );
     expect(waitingShotOf(new URL(`https://x/shot/new${query}`).hash)).toBe('0199-a');
     expect(waitingShotOf('')).toBeNull();
   });

@@ -22,6 +22,7 @@ export const CHAIN = [
 export const ALONE = [
   'tab-app.test.ts',
   'tab-draft.test.ts',
+  'tab-library-plus.test.ts',
   'tab-library-setup.test.ts',
   'tab-offline.test.ts',
   'tab-plain-http.test.ts',

@@ -147,7 +147,11 @@ export function readQuantity(text: string): Thousandths | null {
  */
 export function readRange(text: string): { min?: Thousandths; max?: Thousandths } | null {
   if (text.trim() === '') return {};
-  const match = new RegExp(`^\\s*(${NUMBER})\\s*[–—-]\\s*(${NUMBER})(?:\\s*\\D.*)?$`).exec(text);
+  // A dash, "to" or a space between the two: an iPhone keypad has no dash.
+  const match = new RegExp(
+    `^\\s*(${NUMBER})(?:\\s*[–—-]\\s*|\\s+to\\s+|\\s+)(${NUMBER})(?:\\s*\\D.*)?$`,
+    'i'
+  ).exec(text);
   if (!match) return null;
   const [min, max] = [toThousandths(match[1]), toThousandths(match[2])];
   return min <= max ? { min, max } : null;

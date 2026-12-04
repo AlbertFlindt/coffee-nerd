@@ -119,7 +119,7 @@ test('InsightsProgress: Progress shows the weekly score, the last bag and dial-i
   await expect(weekly).toContainText(
     /^.*Up \d(\.\d)? points in 1[12] weeks, and your spread (halved|narrowed|stayed about the same)/
   );
-  await expect(weekly).toContainText('12 weeks ago');
+  await expect(weekly).toContainText('11 weeks ago');
   await expect(weekly).toContainText('This week');
   await expect(weekly).toContainText('Weekly average score · shaded band = ± 1 standard deviation');
   const week = weekly.getByRole('button', { name: /^Week of .*: average / }).last();
@@ -156,12 +156,14 @@ test('InsightsDialIn: Dial-in shows grind against time, the spread and shots out
   await expect(
     grind.getByRole('img', { name: /^Shot time against grind, \d+ shots: / })
   ).toBeVisible();
-  // Points overlap at one grind; the latest is on top.
+  // Points overlap at one grind: a tap names every shot there, many as their range.
   await grind
     .getByRole('button', { name: /^Grind \d(\.\d)?: \d+\.\d s$/ })
     .last()
     .click();
-  await expect(grind.locator('.tip')).toHaveText(/^Grind \d(\.\d)?: \d+\.\d s$/);
+  await expect(grind.locator('.tip')).toHaveText(
+    /^Grind \d(\.\d)?(: \d+\.\d s|, [23] shots: \d+\.\d s(, \d+\.\d s)+|, \d+ shots: \d+\.\d to \d+\.\d s)$/
+  );
 
   const bell = card(/^Your shot time (is under control|wanders)$/);
   await expect(bell).toContainText(

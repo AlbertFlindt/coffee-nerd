@@ -1,7 +1,7 @@
 // The Journal remembers its filters, so "Back" from a shot (and after deleting one) returns to the
 // Journal as you left it. Kept in a cookie: it survives the edit form in between.
 import type { Cookies } from '@sveltejs/kit';
-import type { Origin } from '../domain/origin';
+import { isLibraryPage, type Origin } from '../domain/origin';
 import { isHttps } from './auth/csrf';
 
 const COOKIE = 'journal-filters';
@@ -44,5 +44,6 @@ export function journalWithFilters(cookies: Cookies): string {
 
 /** Where "Save shot" and Undo return to: the page where "+" was pressed. */
 export function originPath(from: Origin, cookies: Cookies): string {
-  return from === 'journal' ? journalWithFilters(cookies) : '/';
+  if (from === 'journal') return journalWithFilters(cookies);
+  return isLibraryPage(from) ? from : '/';
 }
