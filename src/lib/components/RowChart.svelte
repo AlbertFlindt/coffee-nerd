@@ -40,9 +40,26 @@
     plotLeft + ((value - axis.from) / (axis.to - axis.from)) * (width - plotRight - plotLeft);
   const centre = (i: number) => gridTop + spacing / 2 + spacing * i;
   const choose = (i: number) => (chosen = chosen === i ? null : i);
+
+  // A name longer than the room left of the plot is cut short with "…", so it never runs into the
+  // marks; the tip and screen readers still have the whole name.
+  let chartNode: HTMLDivElement | undefined = $state();
+  const fit = $derived.by(() => {
+    const context = chartNode && document.createElement('canvas').getContext('2d');
+    if (!context || !chartNode) return (label: string) => label;
+    context.font = `600 13px ${getComputedStyle(chartNode).fontFamily}`;
+    const room = plotLeft - 8;
+    return (label: string) => {
+      if (context.measureText(label).width <= room) return label;
+      let cut = label;
+      while (cut.length > 1 && context.measureText(`${cut.trimEnd()}…`).width > room)
+        cut = cut.slice(0, -1);
+      return `${cut.trimEnd()}…`;
+    };
+  });
 </script>
 
-<div class="chart" bind:clientWidth={width}>
+<div class="chart" bind:clientWidth={width} bind:this={chartNode}>
   {#if width > 0}
     <svg {width} {height} viewBox="0 0 {width} {height}" role="img" aria-label={label}>
       {#each axis.ticks as tick (tick)}
@@ -52,7 +69,7 @@
         >
       {/each}
       {#each rows as row, i (row.label)}
-        <text class="name" x="0" y={centre(i) + 4}>{row.label}</text>
+        <text class="name" x="0" y={centre(i) + 4}>{fit(row.label)}</text>
         {@render mark(row, x, centre(i))}
         <text class="figure" x={width} y={centre(i) + 4} text-anchor="end" font-size={rightSize}
           >{row.right}</text

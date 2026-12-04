@@ -1,8 +1,9 @@
 <script lang="ts">
   // The tab bar on tab screens: Home · Journal · + · Library · Insights. The amber + is the only way
   // to add a shot. Library opens the Library page, Insights the Insights page. From
-  // the Journal, "+" says so, and Save and Back return there.
+  // the Journal or a Library page, "+" says so, and Save and Back return there.
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
 
   let { current }: { current: 'home' | 'journal' | 'library' | 'insights' } = $props();
 </script>
@@ -38,7 +39,11 @@
   <!-- The prefill must be current when the form opens: load on tap, not on hover. -->
   <a
     class="cn-plus cn-tap-strong"
-    href={current === 'journal' ? resolve('/shot/new?from=journal') : resolve('/shot/new')}
+    href={current === 'journal'
+      ? resolve('/shot/new?from=journal')
+      : current === 'library'
+        ? resolve(`/shot/new?from=${encodeURIComponent(page.url.pathname)}`)
+        : resolve('/shot/new')}
     aria-label="New shot"
     data-sveltekit-preload-data="tap"
   >

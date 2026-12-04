@@ -89,6 +89,9 @@ test('Home: banner, bean pill, last shot, quick numbers and best recipe', async 
     'Roast age',
     'Consistency'
   ]);
+  // Each chip is 44 px tall to tap, though it looks smaller.
+  for (const chip of await graph.getByRole('tab').all())
+    expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(graph.getByRole('tab', { name: 'Dial-in' })).toHaveAttribute(
     'aria-selected',
     'true'

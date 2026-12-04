@@ -1,7 +1,8 @@
-// Import: an "Export everything" file into an account that holds nothing yet, for moving to a new
-// server. The file is read and checked in src/lib/domain/import.ts; here its rows go in, with their
-// own ids, in one transaction, so a file that fails halfway leaves the account as it was.
-import { eq } from 'drizzle-orm';
+// Import: an "Export everything" file, read and checked in src/lib/domain/import.ts. Into an account
+// that holds nothing yet it moves the whole journal (importEverything); into one that already has
+// entries it adds what is not there yet (mergeEverything). Rows keep their own ids, in one transaction,
+// so a file that fails halfway leaves the account as it was.
+import { and, eq, sql } from 'drizzle-orm';
 import type { ImportData } from '../../domain/import';
 import { validTimeZone } from '../auth/account';
 import type { Queryable } from './client';
@@ -97,5 +98,101 @@ export function importEverything(
       .where(eq(appState.userId, ownerId))
       .run();
     return { shots: data.shots.length, beans: data.beans.length, gear: data.gear.length };
+  });
+}
+
+export const OTHER_ACCOUNT =
+  'This file holds entries of another account on this server. Nothing was imported.';
+
+/**
+ * Adds the file's journal to an account that already has entries (docs/SPEC.md §4.8): a row whose id is
+ * already here (the same file imported again) is left as it is here; a flavor note named like one here
+ * (ignoring case) is that note; a recipe identical to one here is that recipe. My setup, the time zone,
+ * the steps and Brew next stay as they are here. An id another account uses refuses the whole file.
+ */
+export function mergeEverything(db: Queryable, ownerId: string, data: ImportData): ImportCounts {
+  return db.transaction((tx) => {
+    const owned = <T extends object>(row: T) => ({ ...row, ownerId });
+    type Owned = typeof gear | typeof bean | typeof prepStep | typeof routine | typeof recipe;
+    /** The rows not here yet. */
+    const fresh = <T extends { id: string }>(table: Owned | typeof shot | typeof tag, rows: T[]) =>
+      rows.filter((row) => {
+        const found = tx
+          .select({ ownerId: table.ownerId })
+          .from(table)
+          .where(eq(table.id, row.id))
+          .get();
+        if (found && found.ownerId !== ownerId) throw new ImportError(OTHER_ACCOUNT);
+        return !found;
+      });
+
+    const newGear = fresh(gear, data.gear);
+    insertAll(newGear, (rows) => tx.insert(gear).values(rows.map(owned)).run());
+    insertAll(fresh(prepStep, data.prepSteps), (rows) =>
+      tx.insert(prepStep).values(rows.map(owned)).run()
+    );
+    insertAll(fresh(routine, data.routines), (rows) =>
+      tx.insert(routine).values(rows.map(owned)).run()
+    );
+    const newBeans = fresh(bean, data.beans);
+    insertAll(newBeans, (rows) =>
+      tx
+        .insert(bean)
+        .values(rows.map((b) => owned({ ...b, rebuyOfId: null })))
+        .run()
+    );
+    for (const b of newBeans)
+      if (b.rebuyOfId)
+        tx.update(bean).set({ rebuyOfId: b.rebuyOfId }).where(eq(bean.id, b.id)).run();
+
+    // Flavor notes: the same id, or the same name here, is the note here.
+    const tagIds = new Map<string, string>();
+    for (const t of fresh(tag, data.tags)) {
+      const named = tx
+        .select({ id: tag.id })
+        .from(tag)
+        .where(and(eq(tag.ownerId, ownerId), sql`lower(${tag.name}) = lower(${t.name})`))
+        .get();
+      if (named) tagIds.set(t.id, named.id);
+      else tx.insert(tag).values(owned(t)).run();
+    }
+
+    // Recipes: one identical to a recipe here (bean, machine, fingerprint and dose) is that recipe.
+    const recipeIds = new Map<string, string>();
+    for (const r of fresh(recipe, data.recipes)) {
+      const same = tx
+        .select({ id: recipe.id })
+        .from(recipe)
+        .where(
+          and(
+            eq(recipe.ownerId, ownerId),
+            eq(recipe.beanId, r.beanId),
+            eq(recipe.machineId, r.machineId),
+            eq(recipe.fingerprint, r.fingerprint),
+            eq(recipe.dose, r.dose)
+          )
+        )
+        .get();
+      if (same) recipeIds.set(r.id, same.id);
+      else tx.insert(recipe).values(owned(r)).run();
+    }
+
+    const newShots = fresh(shot, data.shots);
+    insertAll(newShots, (rows) =>
+      tx
+        .insert(shot)
+        .values(rows.map((s) => owned({ ...s, recipeId: recipeIds.get(s.recipeId) ?? s.recipeId })))
+        .run()
+    );
+    const added = new Set(newShots.map((s) => s.id));
+    const links = new Map<string, { shotId: string; tagId: string }>();
+    for (const link of data.shotTags)
+      if (added.has(link.shotId)) {
+        const tagId = tagIds.get(link.tagId) ?? link.tagId;
+        links.set(`${link.shotId} ${tagId}`, { shotId: link.shotId, tagId });
+      }
+    insertAll([...links.values()], (rows) => tx.insert(shotTag).values(rows).run());
+
+    return { shots: newShots.length, beans: newBeans.length, gear: newGear.length };
   });
 }

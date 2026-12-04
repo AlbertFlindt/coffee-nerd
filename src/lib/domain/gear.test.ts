@@ -189,6 +189,13 @@ describe('readRange', () => {
     expect(readRange('0.5 – 2.5 bar')).toEqual({ min: 500, max: 2500 });
   });
 
+  it('a range can be typed without a dash, as an iPhone keypad has none: "0 to 5" or "0 5"', () => {
+    expect(readRange('0 to 5')).toEqual({ min: 0, max: 5000 });
+    expect(readRange('15 to 30 s')).toEqual({ min: 15000, max: 30000 });
+    expect(readRange('0 5')).toEqual({ min: 0, max: 5000 });
+    expect(readRange('0,5 2,5 bar')).toEqual({ min: 500, max: 2500 });
+  });
+
   it('a range that is not low to high, or not a range, is refused', () => {
     expect(readRange('30–0')).toBeNull();
     expect(readRange('30')).toBeNull();

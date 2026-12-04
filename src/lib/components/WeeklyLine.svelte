@@ -1,9 +1,11 @@
 <script lang="ts">
   // The weekly line (screen 24): the average score per week with a ± 1 σ band, so the line rising
   // reads as better and the band narrowing as steadier. Score is amber. A week with too few rated
-  // shots is a gap, never 0. Tapping a week shows its numbers (built plainly).
+  // shots is a gap, never 0. Tapping a week shows its numbers (built plainly); sliding a finger
+  // sideways moves along the weeks.
   import { roastDateText } from '../domain/bean';
   import { statText, type Chart, type WeekPoint, type WeekStats } from '../domain/insights';
+  import { slideToPick } from '../slide-to-pick';
 
   let { chart }: { chart: Extract<Chart, { kind: 'weekly' }> } = $props();
 
@@ -36,6 +38,10 @@
   });
   const latest = $derived(runs.at(-1)?.at(-1));
 
+  // Sliding sideways chooses the week under the finger.
+  const pickWeek = (px: number) =>
+    (chosen = Math.min(chart.points.length - 1, Math.max(0, Math.round((px - LEFT) / step))));
+
   const weekName = (week: string) => `Week of ${roastDateText(week, week).date}`;
   const describe = ({ week, stats }: WeekPoint) =>
     stats === null
@@ -47,7 +53,7 @@
   );
 </script>
 
-<div class="chart" bind:clientWidth={width}>
+<div class="chart" bind:clientWidth={width} use:slideToPick={pickWeek}>
   {#if width > 0}
     <svg {width} height={HEIGHT} viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label}>
       {#each chart.axis.ticks as tick (tick)}

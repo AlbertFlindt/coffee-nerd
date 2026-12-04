@@ -54,9 +54,9 @@
       : (importProblem ??
           (imported
             ? `Imported ${imported.shots === 1 ? '1 shot' : `${imported.shots} shots`} and ${imported.beans === 1 ? '1 bean' : `${imported.beans} beans`}`
-            : data.canImport
+            : data.journalEmpty
               ? 'Move your journal from another Coffee Nerd'
-              : 'Only into a new, empty journal'))
+              : 'Add what this journal doesn’t have yet from an export'))
   );
 
   const sendImport: SubmitFunction = () => {
@@ -150,7 +150,7 @@
       </form>
     {/each}
     <form method="POST" action="?/import" enctype="multipart/form-data" use:enhance={sendImport}>
-      <label class="data cn-tap" class:off={!data.canImport || importing}>
+      <label class="data cn-tap" class:off={importing}>
         <span class="data-name">Import everything</span>
         <span class="data-line" class:problem={!!importProblem} role="status">{importLine}</span>
         <input
@@ -158,7 +158,7 @@
           type="file"
           name="file"
           accept=".json,application/json"
-          disabled={!data.canImport || importing}
+          disabled={importing}
           onchange={(event) => event.currentTarget.form?.requestSubmit()}
         />
       </label>

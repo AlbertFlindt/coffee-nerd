@@ -2,6 +2,8 @@
   // Score 0–10: tap to choose, slide to refine, tap the chosen score again to clear it.
   // Starts empty. The chosen score reads as words next to the title, as the taste sliders do
   // ("Very good"). The last score with this recipe is a dashed cherry outline that sets nothing.
+  // While a finger is on the row, a bubble above it shows the score under the finger, which the
+  // finger itself covers on the narrow buttons (built without a design).
   import { scoreWords } from '../domain/taste';
 
   let {
@@ -14,6 +16,8 @@
   const SCORES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   let row: HTMLDivElement | undefined = $state();
   let startedOn: number | null = null;
+  /** The score under the finger while it is on the row. */
+  let under: number | null = $state(null);
   let slid = false;
 
   function scoreAt(clientX: number): number {
@@ -25,12 +29,14 @@
   function onpointerdown(e: PointerEvent) {
     row!.setPointerCapture(e.pointerId);
     startedOn = scoreAt(e.clientX);
+    if (e.pointerType !== 'mouse') under = startedOn;
     slid = false;
   }
 
   function onpointermove(e: PointerEvent) {
     if (startedOn === null || !row!.hasPointerCapture(e.pointerId)) return;
     const score = scoreAt(e.clientX);
+    if (under !== null) under = score;
     if (score !== startedOn || slid) {
       slid = true;
       if (score !== value) onchange(score);
@@ -42,6 +48,7 @@
     const score = scoreAt(e.clientX);
     if (!slid) onchange(score === value ? null : score);
     startedOn = null;
+    under = null;
   }
 
   function onkeydown(e: KeyboardEvent, n: number) {
@@ -76,8 +83,19 @@
     {onpointerdown}
     {onpointermove}
     {onpointerup}
-    onpointercancel={() => (startedOn = null)}
+    onpointercancel={() => {
+      startedOn = null;
+      under = null;
+    }}
   >
+    {#if under !== null}
+      <span
+        class="bubble"
+        style:left="{((under + 0.5) / SCORES.length) * 100}%"
+        style:transform="translateX({under <= 1 ? -20 : under >= 9 ? -80 : -50}%)"
+        aria-hidden="true"><strong>{under}</strong> {scoreWords(under)}</span
+      >
+    {/if}
     {#each SCORES as n (n)}
       <button
         type="button"
@@ -147,8 +165,23 @@
   /* Eleven scores from 0, one more than the design system's row of ten; sliding helps on the
      narrower buttons. */
   .cn-score {
+    position: relative;
     grid-template-columns: repeat(11, minmax(0, 1fr));
     gap: 3px;
     touch-action: none;
+  }
+
+  /* Above the finger; at either end it leans inwards, so it stays on the screen. */
+  .bubble {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    z-index: 1;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--amber);
+    color: var(--on-amber);
+    font-size: 14px;
+    white-space: nowrap;
+    pointer-events: none;
   }
 </style>

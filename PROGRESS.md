@@ -31,8 +31,6 @@ request template.
 **Not verified:**
 - Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
   Safari's engine (`tests/e2e/safari-shot.test.ts`); WebKit doesn't run on the Arch development machine.
-- Phones shorter than about 740 px: the shot form then scrolls inside itself, so Setup and Tasting
-  can scroll out of view.
 
 ## Known issues / limitations
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
@@ -51,24 +49,17 @@ request template.
   also waits on the phone.
 - **A password reset** clears a phone's kept pages only when that phone next reaches the server.
 - **The backup copies every account** on the server, password hashes included.
-- **Import** only goes into an empty journal (`docs/SPEC.md` §4.8); outside Docker, `node build`
-  takes files up to 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
+- **Import:** outside Docker, `node build` takes files up to 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 - **Editing a shot on an exact tie** between two recipes: the form and the server can pick a
   different recipe for the tag.
 - **A routine kept only by a Brew next mark** counts as used, so it is archived, not deleted.
-- **"+" on a Library page** returns to Home after saving the shot, not to the Library page.
-- **Home's graph chips** are 36 px tall as screen 6 draws them, and the Roast age and Consistency
-  rows 30 px, under the 44 px target. Two recipes with the same grind and dose read the same on
+- **Chart rows under 44 px:** Home's Roast age and Consistency rows are 30 px and Insights' chart
+  rows 30–40 px, as the design draws them. The weekly line and the hour grid pick what is under
+  a sliding finger instead. Two recipes with the same grind and dose read the same on
   Consistency, the second with "(2)".
-- **Insights tap targets** are under 44 px: chart rows are 30–40 px, each week of the weekly line
-  about 25 px. The weekly line's first week reads "12 weeks ago" though it starts 11 weeks ago.
-  Most consistent beans shows the 4 steadiest; a name over about 14 letters runs into the bars.
-  On Grind and shot time, shots at one grind overlap and a tap picks the latest; the hour grid's
-  cells are 18 px tall.
 - **The score row** has 11 buttons (0–10), about 31 px wide, where `design-system/components.md`
   still says 1–10 in 10 buttons: the next design-system sync should take 0–10 and its words.
 - **Edit My setup** with more than two of your own features scrolls its form area.
-- **Range fields** open the decimal keypad; an iPhone's has no dash, so "0-5" can't be typed there.
 - **v1.6.0-pre is missing from GitHub's list of releases** (a GitHub fault; it opens by its tag and
   `:pre-release` is right). The next merge that changes the app makes it again.
 - **The push guard** also blocks a command whose commit text looks like a push to `main`. Safe side.

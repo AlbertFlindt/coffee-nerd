@@ -246,7 +246,7 @@ Among a bean's recipes, the one with the highest average score over its rated sh
 Definitions live on the gear (`spec.features`) and on the step (`setting`); values live in the recipe's setup snapshot under the feature `key` or the `stepId`. One set of schemas checks all of them, in the browser and on the server.
 
 ### 4.6 Grams left and finishing a bean
-After a shot is saved: if the bean has a bag weight and the doses add up to it, the bean is marked finished with `finished_automatically`, and the response tells the app to show the undo.
+After a shot is saved: if the bean has a bag weight and the doses add up to it, the bean is marked finished with `finished_automatically`, and the response tells the app to show the undo. Home shows the grams left under the roast age; once the bag holds three of the last shot's doses or fewer it counts shots instead ("about 2 shots left", "less than a shot left"), so a new bag can be bought in time.
 
 ### 4.7 Home's graphs
 A chip row picks one of four graphs for the bean on Home; the choice is kept in `app_state.home_graph`. Each reads the shot facts (§5) and is calculated, never stored. Dial-in reads only the bag on Home, since its recipes start again with each bag; the other three read every bag of the bean (the same name and roaster, as the Journal does), with the same recipe brewed from several bags as one (§4.1's dose rule).
@@ -256,11 +256,12 @@ A chip row picks one of four graphs for the bean on Home; the choice is kept in 
 - **Consistency:** shot time ± 1 σ of each recipe with 3 or more timed shots, the 4 with the most shots (the one brewed last first on a tie), named "1.6 · 18.0 g" (grind and dose; "(2)" after a second recipe that reads the same). The best recipe (§4.3) is amber.
 
 ### 4.8 Export and import
-Settings › **Export everything** writes all the account holds as JSON: every row of §3 except the account itself, sign-ins and the tag merge records, archived rows included, with the ids kept so the links hold. Quantities are decimals in their units (thousandths divided by 1000, also inside JSON values), times are UTC in ISO 8601. Importing reads such a file back, for moving to a new server: **Move my journal** when creating the account, or Settings › **Import everything** while the journal is still empty:
-- Only into an **empty journal**: no gear, beans, puck prep steps, routines or shots. The new account's built-in flavor notes give way to the file's. Once anything is added, import is off.
+Settings › **Export everything** writes all the account holds as JSON: every row of §3 except the account itself, sign-ins and the tag merge records, archived rows included, with the ids kept so the links hold. Quantities are decimals in their units (thousandths divided by 1000, also inside JSON values), times are UTC in ISO 8601. Importing reads such a file back, for moving to a new server: **Move my journal** when creating the account, or Settings › **Import everything**:
+- Into an **empty journal** (no gear, beans, puck prep steps, routines or shots) the file is taken whole, and the new account's built-in flavor notes give way to the file's.
+- Into a journal with content it **adds what isn't here yet**: rows whose id is already here are skipped (an id that belongs to another account stops the import), a tag with the same name (case ignored) and a recipe with the same bean, machine, fingerprint and dose are the one already here, and the file's shots link to them. My setup, the −/+ steps, the time zone and Brew next stay as they are. Importing the same file twice adds nothing.
 - The file's rows keep their ids and times. Decimals go back to thousandths, every JSON value is checked with the schema the app saves it with, and each recipe's fingerprint is worked out again (§4.1), never read from the file.
 - Every link must point to a row of the right kind in the same file (a recipe's grinder is a grinder), recipe identities and flavor note names must be unique, and taste values in range. Otherwise nothing is imported and the file is called "not an export, or changed after the export".
-- My setup, the −/+ steps, the time zone and Brew next come from the file; the account's name and password stay. One transaction: an import that fails changes nothing, and on first run makes no account.
+- Into an empty journal, My setup, the −/+ steps, the time zone and Brew next come from the file; the account's name and password stay. One transaction: an import that fails changes nothing, and on first run makes no account.
 - The request size: the Docker image accepts files up to 16 MB (`BODY_SIZE_LIMIT`, about 20,000 shots); `node build` alone accepts 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 
 ---

@@ -22,6 +22,7 @@ export const CHAIN = [
 export const ALONE = [
   'tab-app.test.ts',
   'tab-draft.test.ts',
+  'tab-library-plus.test.ts',
   'tab-library-setup.test.ts',
   'tab-offline.test.ts',
   'tab-plain-http.test.ts',
@@ -35,7 +36,12 @@ export const ALONE = [
 
 const CHAIN_DATABASE = 'test-results/e2e-seeded.db';
 const CHAIN_PORT = 4174;
-const FIRST_ALONE_PORT = 4180;
+// From 4200: no port up to 4299 is on the browsers' list of blocked ports, which WebKit doesn't
+// refuse but never loads (4190 is on it). https://fetch.spec.whatwg.org/#port-blocking
+const FIRST_ALONE_PORT = 4200;
+const BLOCKED_PORTS = [
+  4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697
+];
 
 /** The other installations' files. */
 export const UNSEEDED = ['foundation.test.ts', 'insights.test.ts', 'import.test.ts'];
@@ -57,7 +63,10 @@ export function seededPort(file: string): number {
   const i = ALONE.indexOf(name);
   if (i < 0)
     throw new Error(`${name} is not a seeded test file: add it to tests/e2e/installations.ts`);
-  return FIRST_ALONE_PORT + i;
+  const port = FIRST_ALONE_PORT + i;
+  if (BLOCKED_PORTS.includes(port))
+    throw new Error(`Port ${port} is blocked in browsers: move the ports`);
+  return port;
 }
 
 export const projectName = (file: string) => `seeded:${stem(file)}`;

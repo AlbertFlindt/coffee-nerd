@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { openPage } from './clock';
+import { fixClock, openPage } from './clock';
 
 // Moving to a new server: "Export everything" on the installation with the seeded shot history,
 // then "Move my journal" when creating the account on this empty one.
@@ -13,6 +13,7 @@ test('the first visit offers a new journal or moving one; moving imports the exp
   browser,
   page
 }) => {
+  await fixClock(page.context());
   // The old server: sign in and export.
   const old = await openPage(browser);
   await old.goto(`${SEEDED}/login`);
@@ -77,12 +78,18 @@ test('the first visit offers a new journal or moving one; moving imports the exp
   await page.goto('/shot/new');
   await expect(page.getByText(/^Step \d of 5$/)).toHaveCount(0);
 
-  // The journal is no longer empty, so Settings can't import into it.
+  // The journal is no longer empty: Settings adds to it what it doesn't have yet, so the same file
+  // again adds nothing.
   await page.goto('/settings');
-  await expect(page.getByLabel('Import everything')).toBeDisabled();
-  await expect(page.locator('label', { hasText: 'Import everything' })).toContainText(
-    'Only into a new, empty journal'
-  );
+  const importRow = page.locator('label', { hasText: 'Import everything' });
+  await expect(page.getByLabel('Import everything')).toBeEnabled();
+  await expect(importRow).toContainText('Add what this journal doesn’t have yet from an export');
+  await page.getByLabel('Import everything').setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: Buffer.from(text)
+  });
+  await expect(importRow).toContainText('Imported 0 shots and 0 beans');
 
   // Every shot came across.
   const [moved] = await Promise.all([

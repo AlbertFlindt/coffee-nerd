@@ -1,7 +1,8 @@
 <script lang="ts">
   // Grind against shot time (Insights, built without a design, drawn like Home's Time vs. yield):
   // one point per shot, grind across and time up, and the line that follows most shots. Shot time is
-  // a measure, not a score: the line is cream, the points secondary. Tapping a point shows its numbers.
+  // a measure, not a score: the line is cream, the points secondary. Tapping a point shows its numbers,
+  // and those of every shot drawn on top of it (shots at one grind often are).
   import { decimalText, statText, type Chart } from '../domain/insights';
 
   let { chart }: { chart: Extract<Chart, { kind: 'scatter' }> } = $props();
@@ -11,6 +12,7 @@
   const TOP = 8;
   const BOTTOM = 22;
   const HEIGHT = 180;
+  const HIT_RADIUS = 12;
   let width = $state(0);
   let chosen: number | null = $state(null);
 
@@ -26,6 +28,28 @@
 
   const describe = (p: { x: number; y: number }) =>
     `${chart.x.measure} ${statText(p.x)}: ${decimalText(p.y)} ${chart.y.unit}`;
+  /** The shots drawn where the chosen one is: within the reach of a tap. */
+  const under = $derived.by(() => {
+    if (chosen === null) return [];
+    const c = chart.points[chosen];
+    return chart.points.filter(
+      (p) => Math.hypot(x(p.x) - x(c.x), y(p.y) - y(c.y)) <= HIT_RADIUS && p.x === c.x
+    );
+  });
+  const tip = $derived(
+    under.length <= 1
+      ? chosen === null
+        ? ''
+        : describe(chart.points[chosen])
+      : `${chart.x.measure} ${statText(under[0].x)}, ${under.length} shots: ` + spread(under)
+  );
+  /** Up to three shots one by one; more as their range, so the tip stays one line. */
+  function spread(points: { y: number }[]): string {
+    if (points.length <= 3)
+      return points.map((p) => `${decimalText(p.y)} ${chart.y.unit}`).join(', ');
+    const ys = points.map((p) => p.y);
+    return `${decimalText(Math.min(...ys))} to ${decimalText(Math.max(...ys))} ${chart.y.unit}`;
+  }
   const label = $derived(
     `${chart.y.measure} against ${chart.x.measure.toLowerCase()}, ${chart.points.length} shots: ` +
       chart.points.map(describe).join('; ')
@@ -52,15 +76,15 @@
           y2={y(lineAt(xAxis.to))}
         />
       {/if}
-      {#each chart.points as p, i (p.shotId)}
-        <circle class="dot" class:chosen={chosen === i} cx={x(p.x)} cy={y(p.y)} r="4.5" />
+      {#each chart.points as p (p.shotId)}
+        <circle class="dot" class:chosen={under.includes(p)} cx={x(p.x)} cy={y(p.y)} r="4.5" />
       {/each}
       {#each chart.points as p, i (p.shotId)}
         <circle
           class="hit"
           cx={x(p.x)}
           cy={y(p.y)}
-          r="12"
+          r={HIT_RADIUS}
           role="button"
           tabindex="0"
           aria-label={describe(p)}
@@ -76,7 +100,7 @@
       {/each}
     </svg>
     {#if chosen !== null}
-      <div class="tip" aria-hidden="true">{describe(chart.points[chosen])}</div>
+      <div class="tip" aria-hidden="true">{tip}</div>
     {/if}
   {/if}
 </div>

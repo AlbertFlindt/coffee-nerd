@@ -60,8 +60,8 @@ test('NewStep: a new step with a number setting', async () => {
   await sheet.getByRole('radio', { name: 'Number with unit' }).click();
   await sheet.getByLabel('Unit').fill('sprays');
   await sheet.getByLabel('Starts at').fill('2');
-  // Range opens the number keypad.
-  await expect(sheet.getByLabel('Range')).toHaveAttribute('inputmode', 'decimal');
+  // Range opens the full keyboard: an iPhone's number keypad has no dash ("0-5").
+  await expect(sheet.getByLabel('Range')).not.toHaveAttribute('inputmode');
   await expect(sheet.getByRole('region', { name: 'Preview' })).toContainText('RDT');
   await expect(sheet.getByRole('region', { name: 'Preview' })).toContainText('2 sprays');
   await expectNoPageScroll();

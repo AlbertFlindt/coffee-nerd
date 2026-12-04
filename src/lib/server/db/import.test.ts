@@ -1,15 +1,15 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readImport, type ImportData } from '../../domain/import';
 import { createAccount } from '../auth/account';
 import { loadInsights } from '../insights/insights';
 import { openDatabase } from './client';
 import { exportEverything } from './export';
-import { importEverything, ImportError, isJournalEmpty } from './import';
-import { recipe, tag } from './schema';
+import { importEverything, ImportError, isJournalEmpty, mergeEverything } from './import';
+import { appState, bean, recipe, shot, shotTag, tag, user, userSettings } from './schema';
 import { seedReferenceSetup } from './seed';
 import { seedShotHistory } from './seed-history';
 
@@ -114,5 +114,74 @@ describe('importEverything', () => {
     expect(to.db.select().from(tag).where(eq(tag.ownerId, to.userId)).all().length).toBeGreaterThan(
       0
     );
+  });
+});
+
+describe('mergeEverything', () => {
+  const count = (
+    db: ReturnType<typeof openDatabase>,
+    table: typeof shot | typeof bean,
+    ownerId: string
+  ) => db.select({ id: table.id }).from(table).where(eq(table.ownerId, ownerId)).all().length;
+
+  it("adds the file's journal beside what is here, keeping every row of both", () => {
+    const here = exported();
+    const file = exported();
+    const counts = mergeEverything(here.db, here.ids.userId, data(file.text));
+    expect(counts).toEqual({ shots: 214, beans: 9, gear: expect.any(Number) });
+    expect(count(here.db, shot, here.ids.userId)).toBe(428);
+    expect(count(here.db, bean, here.ids.userId)).toBe(18);
+  });
+
+  it('importing the same file again adds nothing', () => {
+    const here = exported();
+    const counts = mergeEverything(here.db, here.ids.userId, data(here.text));
+    expect(counts).toEqual({ shots: 0, beans: 0, gear: 0 });
+    expect(count(here.db, shot, here.ids.userId)).toBe(214);
+  });
+
+  it('a flavor note with a name already here is that note, and its shots point to it', () => {
+    const here = exported();
+    const file = exported();
+    mergeEverything(here.db, here.ids.userId, data(file.text));
+    const names = here.db
+      .select({ name: tag.name })
+      .from(tag)
+      .where(eq(tag.ownerId, here.ids.userId))
+      .all()
+      .map((t) => t.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+    const dangling = here.db
+      .select({ tagId: shotTag.tagId })
+      .from(shotTag)
+      .leftJoin(tag, eq(tag.id, shotTag.tagId))
+      .where(isNull(tag.id))
+      .all();
+    expect(dangling).toEqual([]);
+  });
+
+  it('My setup, the time zone and Brew next stay as they are here', () => {
+    const here = exported();
+    const file = exported();
+    const before = {
+      settings: here.db.select().from(userSettings).get(),
+      state: here.db.select().from(appState).get()
+    };
+    mergeEverything(here.db, here.ids.userId, data(file.text));
+    expect(here.db.select().from(userSettings).get()).toEqual(before.settings);
+    expect(here.db.select().from(appState).get()).toEqual(before.state);
+  });
+
+  it("a file with another account's ids changes nothing", () => {
+    const here = exported();
+    // One account per installation today; a second one is put in by hand.
+    const other = 'another-account';
+    here.db
+      .insert(user)
+      .values({ id: other, name: 'Other', passwordHash: 'x', createdAt: LATER, updatedAt: LATER })
+      .run();
+    expect(() => mergeEverything(here.db, other, data(here.text))).toThrow(ImportError);
+    expect(count(here.db, shot, other)).toBe(0);
+    expect(count(here.db, bean, other)).toBe(0);
   });
 });

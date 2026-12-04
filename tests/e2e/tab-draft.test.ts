@@ -300,6 +300,29 @@ test("deleting a shot ends its edit form's draft", async () => {
   added = null;
 });
 
+test('on a short phone the form scrolls, and Setup and Tasting stay in view', async () => {
+  await page.setViewportSize({ width: 412, height: 600 });
+  try {
+    await newShot();
+    const inView = async (name: string) => {
+      const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      const save = (await page.getByRole('button', { name: 'Save shot' }).boundingBox())!;
+      return box.y >= 0 && box.y + box.height <= save.y;
+    };
+    // Scrolled to the end and back, they stay above Save.
+    for (const to of ['end', 'start'] as const) {
+      await page.locator('main').evaluate((m, where) => {
+        m.scrollTop = where === 'end' ? m.scrollHeight : 0;
+      }, to);
+      expect(await inView('Setup')).toBe(true);
+      expect(await inView('Tasting')).toBe(true);
+    }
+    await page.screenshot({ path: 'screenshots/ShotFormShort.png' });
+  } finally {
+    await page.setViewportSize({ width: 412, height: 915 });
+  }
+});
+
 test('signing out leaves no draft on the phone', async () => {
   await newShot();
   await page.getByRole('button', { name: 'Grind plus 0.1' }).click();
