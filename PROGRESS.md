@@ -29,7 +29,8 @@ request template.
   end-to-end tests run in Playwright's container image.
 
 **Not verified:**
-- Safari on iPhone and iPad.
+- Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
+  Safari's engine (`tests/e2e/safari-shot.test.ts`); WebKit doesn't run on the Arch development machine.
 - Phones shorter than about 740 px: the shot form then scrolls inside itself, so Setup and Tasting
   can scroll out of view.
 
@@ -68,16 +69,8 @@ request template.
   still says 1–10 in 10 buttons: the next design-system sync should take 0–10 and its words.
 - **Edit My setup** with more than two of your own features scrolls its form area.
 - **Range fields** open the decimal keypad; an iPhone's has no dash, so "0-5" can't be typed there.
-- **The manifest and `theme-color`** repeat the dark background color as a fixed value: change them
-  by hand if the background token changes.
 - **v1.6.0-pre is missing from GitHub's list of releases** (a GitHub fault; it opens by its tag and
   `:pre-release` is right). The next merge that changes the app makes it again.
 - **The push guard** also blocks a command whose commit text looks like a push to `main`. Safe side.
-- **Seeded end-to-end files** share one database and run in name order (`shot-*`, then `tab-*`);
-  a file can't run alone after an earlier one fails.
-- **The seeded shot history** (`npm run db:seed -- --history`) is tuned by hand for the Insights
-  screenshot. Early in the week (a Monday) the weekly line ends last week.
-- **The Journal end-to-end test** would see one more day in a run that crosses midnight in
-  Copenhagen (the seed's time zone).
 - **`npm audit`:** 4 moderate advisories from an old esbuild inside drizzle-kit (development only,
   not in the Docker image). Recheck when drizzle-kit updates.

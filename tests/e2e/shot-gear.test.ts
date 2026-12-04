@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './clock';
 
 // The shot form's gear on the reference seed: switching the grinder for one shot,
 // the dose hint, and leaving out the basket or puck prep. Nothing is saved, so the shots
@@ -8,7 +9,7 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await openPage(browser);
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
   await page.getByLabel('Password', { exact: true }).fill('coffee-nerd');

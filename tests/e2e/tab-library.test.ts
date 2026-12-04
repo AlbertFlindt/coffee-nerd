@@ -1,17 +1,19 @@
 import Database from 'better-sqlite3';
 import { expect, test, type Page } from '@playwright/test';
 import { bestRecipe } from '../../src/lib/domain/best-recipe';
+import { seededDatabase } from './installations';
+import { openPage } from './clock';
 
 // The Library tab on the shots logged by shot-form.test.ts and shot-journal.test.ts, which run
 // first (files run in name order, one worker). Each screen is saved to screenshots/.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
 
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await openPage(browser);
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
   await page.getByLabel('Password', { exact: true }).fill('coffee-nerd');

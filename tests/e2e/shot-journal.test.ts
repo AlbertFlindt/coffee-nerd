@@ -1,12 +1,14 @@
 import Database from 'better-sqlite3';
 import { expect, test, type Page } from '@playwright/test';
+import { seededDatabase } from './installations';
+import { openPage, testNow } from './clock';
 
 // The Journal and shot detail on the shots logged by shot-form.test.ts, which runs first
 // (files run in name order, one worker). The two oldest shots are moved back a day and four days, so the
 // list shows several days. Each screen is saved to screenshots/.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
 const DAY = 86_400_000;
 
 let page: Page;
@@ -33,7 +35,7 @@ test.beforeAll(async ({ browser }) => {
     ).run(latest.id, name);
   db.close();
 
-  page = await browser.newPage();
+  page = await openPage(browser);
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
   await page.getByLabel('Password', { exact: true }).fill('coffee-nerd');
@@ -254,7 +256,7 @@ test('Edit opens the shot form on the shot; "Save changes" returns to it', async
 test('editing, another bean keeps the values entered', async () => {
   const db = new Database(DATABASE);
   const owner = db.prepare('select owner_id as o from bean limit 1').get() as { o: string };
-  const now = Date.now();
+  const now = testNow();
   db.prepare(
     `insert into bean (id, owner_id, name, roast_date, status, created_at, updated_at)
      values (?, ?, 'Kiambu AA', '2026-10-01', 'open', ?, ?)`

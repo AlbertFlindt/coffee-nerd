@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { seededDatabase } from './installations';
+import { fixClock } from './clock';
 
 // Settings: the dose, yield and time steps, the backup and the
 // exports. Each test leaves the steps as it found them. The page is saved to screenshots/.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
 const NOTHING_CHANGED = 'You are offline. This needs a connection, so nothing was changed.';
 
 let context: BrowserContext;
@@ -14,6 +16,7 @@ let page: Page;
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
+  await fixClock(context);
   page = await context.newPage();
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');

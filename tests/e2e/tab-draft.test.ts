@@ -1,11 +1,15 @@
 import Database from 'better-sqlite3';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { seededDatabase } from './installations';
+import { fixClock, testNow } from './clock';
 
 // The shot form's draft: what is being entered survives a reload and closing the
-// app; Save and Back end it; another bean starts a new shot again. The shot saved here is deleted again.
+// app; Save and Back end it; another bean starts a new shot again. Its own installation: the shot it
+// saves and the bean it adds are deleted again.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
+const SECOND_BEAN = '01999999-0000-7000-8000-00000000d4af';
 
 let context: BrowserContext;
 let page: Page;
@@ -21,6 +25,7 @@ async function newShot() {
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
+  await fixClock(context);
   page = await context.newPage();
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
@@ -32,6 +37,23 @@ test.beforeAll(async ({ browser }) => {
   // A shot saved here may use up a bag: the beans are put back as they were too.
   beans = d.prepare('select * from bean').all() as Record<string, unknown>[];
   d.close();
+  // A second open bean to switch to, removed again at the end.
+  const w = new Database(DATABASE);
+  const { o } = w.prepare('select owner_id as o from bean limit 1').get() as { o: string };
+  const now = testNow();
+  w.prepare(
+    `insert into bean (id, owner_id, name, roast_date, status, created_at, updated_at)
+     values (?, ?, 'Kiambu AA', '2026-10-01', 'open', ?, ?)`
+  ).run(SECOND_BEAN, o, now, now);
+  w.close();
+  // The edit tests need a saved shot: one is saved here and deleted again at the end.
+  await page.goto('/shot/new');
+  await page.getByRole('button', { name: /^Time, .*tap to type$/ }).click();
+  await page.getByRole('textbox', { name: 'Time' }).fill('28');
+  await page.getByRole('textbox', { name: 'Time' }).press('Enter');
+  await page.getByRole('button', { name: 'Save shot' }).click();
+  await expect(page.getByRole('heading', { name: 'Coffee Nerd' })).toBeVisible();
+  added = newestId();
 });
 
 test.afterAll(async () => {
@@ -50,6 +72,7 @@ test.afterAll(async () => {
   d.prepare(
     `update app_state set ${columns.map((c) => `${c} = ?`).join(', ')} where user_id = ?`
   ).run(...columns.map((c) => rest[c]), user_id);
+  d.prepare('delete from bean where id = ?').run(SECOND_BEAN);
   for (const { id, ...bean } of beans) {
     const keys = Object.keys(bean);
     d.prepare(`update bean set ${keys.map((c) => `${c} = ?`).join(', ')} where id = ?`).run(
@@ -107,7 +130,6 @@ test("the phone's back gesture ends the draft too", async () => {
 });
 
 test('another bean starts the new shot again, without the draft', async () => {
-  // Kiambu AA is opened by the shot-* files before this one.
   await newShot();
   await page.getByRole('button', { name: 'Grind plus 0.1' }).click();
   const chooseBean = async (name: string) => {
@@ -246,11 +268,7 @@ test('a draft whose Save already reached the server saves its values on that sam
     d.close();
     return grind;
   };
-  await newShot();
-  await page.getByRole('button', { name: 'Save shot' }).click();
-  await expect(page.getByRole('heading', { name: 'Coffee Nerd' })).toBeVisible();
-  added = newestId();
-  const savedGrind = grindOf(added);
+  const savedGrind = grindOf(added!);
   // The app closed after Save reached the server, before the draft ended: the draft has the id of a
   // shot the server has.
   await newShot();
@@ -259,13 +277,13 @@ test('a draft whose Save already reached the server saves its values on that sam
     const stored = JSON.parse(localStorage.getItem('coffee-nerd-drafts')!);
     stored[0].shot.id = savedId;
     localStorage.setItem('coffee-nerd-drafts', JSON.stringify(stored));
-  }, added);
+  }, added!);
   const before = count();
   await page.reload();
   await page.getByRole('button', { name: 'Save shot' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee Nerd' })).toBeVisible();
   expect(count()).toBe(before);
-  expect(grindOf(added)).toBe(savedGrind + 100);
+  expect(grindOf(added!)).toBe(savedGrind + 100);
 });
 
 test("deleting a shot ends its edit form's draft", async () => {

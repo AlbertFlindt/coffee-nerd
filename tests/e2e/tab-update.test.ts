@@ -1,12 +1,14 @@
 import Database from 'better-sqlite3';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { seededDatabase } from './installations';
+import { fixClock } from './clock';
 
 // While a new version waits for the app to be closed, the offline copies stay current.
 // The newer server is played by changing the version its copies say they come from, for the version on
 // the phone only; the version that waits gets them as they are. The shot saved here is deleted again.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
 const NEXT = '/service-worker.js?version=next';
 
 let context: BrowserContext;
@@ -14,6 +16,7 @@ let page: Page;
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
+  await fixClock(context);
   page = await context.newPage();
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
