@@ -28,7 +28,7 @@ Node 26 (`.nvmrc`). SvelteKit 3: config lives in `vite.config.ts`, env vars are 
 - `docker compose up --build`: the production image on port 3000, data in the `/data` volume.
   `docker compose exec coffee-nerd node scripts/reset-password.mjs` sets a new password and signs out every device.
 - `npm run icons`: draw the home-screen icons in `static/icons/` from the logo, after the logo changes.
-- `node design-system/build-tokens.mjs`: regenerate `tokens.css` after `tokens.json` changes in a design-system sync.
+- `node design-system/build-tokens.mjs`, then `node scripts/app-colors.mjs` (manifest and `theme-color`): after `tokens.json` changes in a design-system sync.
 - `node scripts/version.mjs get|check|bump X.Y.Z|notes`: the release version (see the `release` skill).
 
 ## Architecture
