@@ -29,7 +29,7 @@ don't open an issue: see [SECURITY.md](SECURITY.md).
 
 ## Setting up
 
-Needs Node 22.
+Needs Node 26.
 
 ```sh
 npm ci

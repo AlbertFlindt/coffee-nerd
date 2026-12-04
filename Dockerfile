@@ -1,7 +1,7 @@
 # Coffee Nerd: one image, one data volume.
 
 # --- build: install everything, compile the app ---
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 # better-sqlite3 ships prebuilt binaries, so no install scripts (and no compiler) are needed.
@@ -14,7 +14,7 @@ FROM build AS deps
 RUN npm ci --omit=dev --ignore-scripts
 
 # --- runtime: non-root, only what the server needs ---
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 LABEL org.opencontainers.image.title="Coffee Nerd" \
       org.opencontainers.image.description="A self-hosted espresso journal for your phone" \
       org.opencontainers.image.source="https://github.com/AlbertFlindt/coffee-nerd" \

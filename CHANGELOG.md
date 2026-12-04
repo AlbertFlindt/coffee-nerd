@@ -20,6 +20,8 @@ top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each m
     brew by weekday and hour, and grams of coffee per month.
 
 ### Changed
+- **Runs on Node 26**, the current long-term support release; the Docker image is built on it.
+  Running outside Docker now needs Node 26.
 - **Scores run from 0 to 10**, 0 undrinkable and 10 divine, and the chosen score reads as a word
   next to the title (Mediocre, Good, Very good, Excellent …), as the taste sliders do. Your
   earlier scores keep their numbers.

@@ -11,7 +11,7 @@ Looks: `design-system/` (tokens, `components.css` with `cn-` classes, `component
 and `docs/SPEC.md` don't cover a behavior, ask before inventing it.
 
 ## Commands
-Node 22 (`.nvmrc`). SvelteKit 3: config lives in `vite.config.ts`, env vars are declared in
+Node 26 (`.nvmrc`). SvelteKit 3: config lives in `vite.config.ts`, env vars are declared in
 `src/env.ts` and read from `$app/env/private`; import from `src/lib` as `#lib/<path>.ts`.
 - **Before a pull request: `npm run check && npm run lint && node scripts/docs-check.mjs && npm test && npm run test:e2e`.**
 - `npm run dev`: dev server on port 5173. `npm run build` / `npm start`: production build in `build/`, port 3000.

@@ -101,7 +101,7 @@ Run `docker compose pull && docker compose up -d`. Your shots stay in the `data`
    Every device signs in again.
 
 ## Running from source
-Needs Node 22.
+Needs Node 26.
 
 ```sh
 npm ci
