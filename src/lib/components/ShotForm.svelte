@@ -546,9 +546,12 @@
           onsubmit={async (event) => {
             deleting = true;
             // Deleting ends the shot's draft. A saved shot's delete is sent as a page of its own;
-            // offline it changes nothing else.
+            // offline it changes nothing, so the draft stays.
+            if (!waiting) {
+              if (navigator.onLine) endDraft();
+              return;
+            }
             endDraft();
-            if (!waiting) return;
             // A shot that is only on the phone is removed from it.
             event.preventDefault();
             await deleteWaiting(waiting.shotId);

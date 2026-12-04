@@ -167,7 +167,11 @@ export function saveFormShot(db: Db, ownerId: string, input: ShotInput, now: num
     .where(eq(shot.id, input.id))
     .get();
   if (!existing || existing.ownerId !== ownerId) return saveShot(db, ownerId, input, now);
-  return editShot(db, ownerId, input.id, { ...input, brewedAt: existing.brewedAt }, now);
+  return db.transaction((tx) => {
+    const edited = editShot(tx, ownerId, input.id, { ...input, brewedAt: existing.brewedAt }, now);
+    // Still a new shot: a dose that now uses up the bag finishes the bean, as a first Save would.
+    return { ...edited, autoFinished: finishBeanIfUsedUp(tx, ownerId, input, now) };
+  });
 }
 
 /**
@@ -176,7 +180,7 @@ export function saveFormShot(db: Db, ownerId: string, input: ShotInput, now: num
  * left alone: they belong to new shots.
  */
 export function editShot(
-  db: Db,
+  db: Db | Queryable,
   ownerId: string,
   shotId: string,
   input: ShotInput,

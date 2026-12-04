@@ -167,6 +167,19 @@ describe('saveShot', () => {
     expect(shots[0]).toMatchObject({ time: 31000, brewedAt: first.brewedAt });
   });
 
+  it('saving the form again with a dose that now uses up the bag finishes the bean', () => {
+    db.update(bean).set({ bagWeight: 35800 }).where(eq(bean.id, ids.beanId)).run();
+    save(input({}, 1));
+    const second = input({ dose: 17500 }, 2);
+    expect(save(second).autoFinished).toBe(false);
+    const again = saveFormShot(db, ids.userId, { ...second, dose: 17800 }, T0 + 3 * MINUTE);
+    expect(again.autoFinished).toBe(true);
+    expect(db.select().from(bean).where(eq(bean.id, ids.beanId)).get()).toMatchObject({
+      status: 'finished',
+      finishedAutomatically: true
+    });
+  });
+
   it("saving the form with another account's shot id is refused", () => {
     const first = input({}, 1);
     save(first);
