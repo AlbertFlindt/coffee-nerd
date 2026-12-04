@@ -29,6 +29,15 @@ top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each m
   of the bean's recipes you brewed twice or more, so it shows from 5 shots instead of 10 on one
   recipe.
 
+### Fixed
+- **No second shot from a draft.** When the app closed just after Save reached the server, the
+  shot form opens again with what you entered; saving it again now updates that shot instead of
+  adding a second one.
+- **Drafts are tidied up:** deleting a shot also forgets its unsaved edits, and a draft left for a
+  week is forgotten.
+- **"The server is not answering"** replaces "Offline" when the phone has a network but the server
+  doesn't answer (it restarts during an update), and the line goes by itself once it answers again.
+
 ## 1.5.0 (2026-12-02)
 
 ### Added

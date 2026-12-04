@@ -306,7 +306,8 @@ Topics in order: What I like, Progress, Dial-in, Comparisons, Numbers. A card wi
 - A shot saved offline (new or edited, or a score from the Rate sheet) goes into a queue on the device (IndexedDB, one entry per shot, the latest change winning) with its own ID and its account, and is sent in order when the connection returns (`POST /queue`, one change at a time). A new shot gets the phone's time at Save as its brew time, never later than the server's clock; an edit or a score keeps the shot's brew time. Sending the same shot twice changes nothing. An entry is only sent for its own account.
 - The next shot starts from the newest waiting shot.
 - A queued shot the server refuses stays on the device, marked "Not saved", until it is fixed or deleted.
-- The shot form keeps a local draft, so reloading the page never loses input; Save and Back end it.
+- The shot form keeps a local draft, so reloading the page never loses input; Save, Back and deleting the shot end it, and a draft left for a week is forgotten. A new shot's draft keeps its shot's id: when its first Save reached the server just before the app closed, saving it again updates that shot (keeping its brew time), as the queue does with a new shot the server already has.
+- The "Offline" line names the phone when it has no network, and the server when the phone has a network but the server did not answer (it restarts during an update): "The server is not answering". The service worker then asks `/health` again every 5 seconds, and the line goes once it answers.
 - Library changes need a connection.
 - With one user, the latest change wins if the same shot was edited twice.
 - The Journal and Home's Last shot card mark shots that are still waiting.

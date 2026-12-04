@@ -34,17 +34,15 @@ request template.
   can scroll out of view.
 
 ## Known issues / limitations
-- **Offline means the server didn't answer:** the "Offline" line also shows after a server restart
-  (a Docker update) and goes at the next page that reaches it. After 4 seconds without an answer a
-  kept page opens from its copy; a page the phone hasn't kept waits as long as the browser does.
+- **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
+  page the phone hasn't kept waits as long as the browser does.
 - **What the phone keeps:** Home, the Journal (as last filtered) and the shot form for every open
   bean, after every change and at most once a minute. Other pages only once opened online.
   Reloading the shot form offline when the Journal opened it opens Home instead.
 - **Across an update:** while a new version waits, a window still on the old scripts that moves
   between pages offline reads the newer version's data.
-- **Shot form drafts** have no age limit and no look of their own. A draft for a deleted shot stays
-  in the browser until sign-out. A Save that reached the server just as the app closed opens again
-  as an unsaved form; saving it again makes a second shot, to delete by hand.
+- **Shot form drafts** have no look of their own. A Save that reached the server just as the app
+  closed opens again as an unsaved form; saving it again updates that same shot.
 - **Waiting shots** are sent when the app opens, when the phone is back online, every 30 seconds
   while shots wait and right after a shot is kept. One that finishes its bean gets no "Undo" bar
   when it arrives. The next shot copies a waiting shot's values as they are; routine and gear

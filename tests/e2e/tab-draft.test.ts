@@ -37,10 +37,11 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   await context.close();
   // The shot saved here is deleted again, with a recipe it alone used.
-  if (!added) return;
   const d = new Database(DATABASE);
-  d.prepare('delete from shot_tag where shot_id = ?').run(added);
-  d.prepare('delete from shot where id = ?').run(added);
+  if (added) {
+    d.prepare('delete from shot_tag where shot_id = ?').run(added);
+    d.prepare('delete from shot where id = ?').run(added);
+  }
   d.prepare(
     'delete from recipe where id not in (select recipe_id from shot) and id not in (select brew_next_recipe_id from app_state where brew_next_recipe_id is not null)'
   ).run();
@@ -228,33 +229,57 @@ test('a waiting shot keeps its values and the bean chosen for it', async () => {
   expect(await drafts()).toBeNull();
 });
 
-test('a draft whose Save already reached the server is saved as a shot of its own', async () => {
-  // The app closed after Save reached the server, before the draft ended: the draft has the id of a
-  // shot the server has.
-  const db = new Database(DATABASE, { readonly: true });
-  const { id } = db.prepare('select id from shot order by brewed_at desc limit 1').get() as {
-    id: string;
-  };
+test('a draft whose Save already reached the server saves its values on that same shot', async () => {
   const count = () => {
     const d = new Database(DATABASE, { readonly: true });
     const { n } = d.prepare('select count(*) as n from shot').get() as { n: number };
     d.close();
     return n;
   };
-  db.close();
+  const grindOf = (id: string) => {
+    const d = new Database(DATABASE, { readonly: true });
+    const { grind } = d
+      .prepare('select r.grind from shot s join recipe r on r.id = s.recipe_id where s.id = ?')
+      .get(id) as {
+      grind: number;
+    };
+    d.close();
+    return grind;
+  };
+  await newShot();
+  await page.getByRole('button', { name: 'Save shot' }).click();
+  await expect(page.getByRole('heading', { name: 'Coffee Nerd' })).toBeVisible();
+  added = newestId();
+  const savedGrind = grindOf(added);
+  // The app closed after Save reached the server, before the draft ended: the draft has the id of a
+  // shot the server has.
   await newShot();
   await page.getByRole('button', { name: 'Grind plus 0.1' }).click();
   await page.evaluate((savedId) => {
     const stored = JSON.parse(localStorage.getItem('coffee-nerd-drafts')!);
     stored[0].shot.id = savedId;
     localStorage.setItem('coffee-nerd-drafts', JSON.stringify(stored));
-  }, id);
+  }, added);
   const before = count();
   await page.reload();
   await page.getByRole('button', { name: 'Save shot' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee Nerd' })).toBeVisible();
-  expect(count()).toBe(before + 1);
-  added = newestId();
+  expect(count()).toBe(before);
+  expect(grindOf(added)).toBe(savedGrind + 100);
+});
+
+test("deleting a shot ends its edit form's draft", async () => {
+  await page.goto(`/journal/${added}/edit`);
+  await page.getByRole('button', { name: 'Grind plus 0.1' }).click();
+  expect(await drafts()).not.toBeNull();
+  await page.getByRole('button', { name: 'Delete shot' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete this shot' })
+    .getByRole('button', { name: 'Delete shot' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
+  expect(await drafts()).toBeNull();
+  added = null;
 });
 
 test('signing out leaves no draft on the phone', async () => {

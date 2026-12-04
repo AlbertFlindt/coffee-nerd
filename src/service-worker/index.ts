@@ -63,11 +63,34 @@ sw.addEventListener('activate', (event) => {
 });
 
 // Whether the server answered the last request: the pages show an "Offline" line when it did not.
+// When the phone has a network and only the server did not answer (it restarts during an update), the
+// line says so, and the server is asked again every few seconds, so the line goes once it answers.
 let online = true;
+let checking: ReturnType<typeof setTimeout> | null = null;
+const CHECK_AGAIN_MS = 5_000;
 function reached(now: boolean) {
+  if (!now) checkAgain();
   if (now === online) return;
   online = now;
-  void tell({ type: 'network', online });
+  void tell(networkMessage());
+}
+
+function networkMessage() {
+  return { type: 'network', online, server: !online && sw.navigator.onLine };
+}
+
+function checkAgain() {
+  if (checking || !sw.navigator.onLine) return;
+  checking = setTimeout(async () => {
+    checking = null;
+    if (online) return;
+    try {
+      const health = await fetch('/health', { cache: 'no-store' });
+      reached(health.ok);
+    } catch {
+      reached(false);
+    }
+  }, CHECK_AGAIN_MS);
 }
 
 async function tell(message: unknown) {
@@ -317,7 +340,7 @@ sw.addEventListener('message', (event) => {
   const message = event.data as { type?: string; force?: boolean } | null;
   if (message?.type === 'keep') event.waitUntil(keep(!!message.force).catch(() => {}));
   if (message?.type === 'forget') event.waitUntil(forget());
-  if (message?.type === 'status') event.source?.postMessage({ type: 'network', online });
+  if (message?.type === 'status') event.source?.postMessage(networkMessage());
 });
 
 sw.addEventListener('fetch', (event) => {

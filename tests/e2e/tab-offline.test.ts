@@ -8,11 +8,13 @@ test.describe.configure({ mode: 'serial' });
 
 const DATABASE = 'test-results/e2e-seeded.db';
 const OFFLINE_LINE = 'Offline: showing what the phone kept. Changes need a connection.';
+const SERVER_LINE =
+  'The server is not answering: showing what the phone kept. Changes need the server.';
 const NOTHING_CHANGED = 'You are offline. This needs a connection, so nothing was changed.';
 
 let context: BrowserContext;
 // The line at the top of every page while offline.
-const line = () => page.getByRole('status').filter({ hasText: /offline/i });
+const line = () => page.getByRole('status').filter({ hasText: /offline|server is not answering/i });
 let page: Page;
 
 const kept = () =>
@@ -182,9 +184,11 @@ test('a server that has not answered in 4 seconds counts as offline: a kept page
   await page.getByRole('link', { name: 'Journal' }).click();
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible({ timeout: 10_000 });
   expect(Date.now() - pressed).toBeLessThan(6_000);
-  await expect(line()).toHaveText(OFFLINE_LINE);
+  // The phone has a network: the line names the server, not the phone.
+  await expect(line()).toHaveText(SERVER_LINE);
+  // The server is asked again by itself; once it answers, the line goes without moving page.
+  await expect(line()).toHaveCount(0, { timeout: 12_000 });
   await context.unroute(slow);
-  // The next answer in time: online again.
   await page.getByRole('link', { name: 'Home' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee Nerd' })).toBeVisible();
   await expect(line()).toHaveCount(0);

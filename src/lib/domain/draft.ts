@@ -12,7 +12,17 @@ export type Draft = {
   shot: ShotState;
   /** What the form opened with when the draft began; a shot's form that now opens otherwise drops it. */
   start: ShotState;
+  /** When the values were last kept (ms); a draft from an earlier version of the app has none. */
+  keptAt?: number;
 };
+
+/** A draft left this long is forgotten: a week. */
+export const DRAFT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+/** The drafts still young enough to restore; one without a time is kept until it is kept again. */
+export function pruneDrafts(drafts: readonly Draft[], now: number): Draft[] {
+  return drafts.filter((d) => d.keptAt === undefined || now - d.keptAt <= DRAFT_MAX_AGE);
+}
 
 export function draftForm(shotId: string | null): string {
   return shotId === null ? 'new' : `shot:${shotId}`;
@@ -27,17 +37,16 @@ const sameValues = (a: ShotState, b: ShotState) =>
  * bean or another prefill ("Use last shot recipe") is dropped: the form starts again. A
  * shot's own draft keeps its values with another bean, but only while the shot opens as it did
  * when the draft began: a change that waits for it since (a score given offline), or the shot
- * sent and saved meanwhile, starts the form from that instead. A new shot's draft opens with a new id
- * (`newId`): its Save may have reached the server just before the app closed, and the server keeps a
- * shot's id once, so the values entered again are saved as a shot of their own, never dropped.
+ * sent and saved meanwhile, starts the form from that instead. A new shot's draft keeps its id: its
+ * Save may have reached the server just before the app closed, and saving it again then saves the
+ * values on that same shot, never as a second one.
  */
 export function restoreDraft(
   drafts: readonly Draft[],
   ownerId: string,
   form: string,
   basis: string,
-  start: ShotState,
-  newId: () => string
+  start: ShotState
 ): { shot: ShotState | null; drafts: Draft[] } {
   const draft = drafts.find((d) => same(d, ownerId, form));
   // The bean is one of the values entered: the form opens on another bean with the same shot.
@@ -48,7 +57,7 @@ export function restoreDraft(
   )
     return { shot: structuredClone(draft.shot), drafts: [...drafts] };
   if (draft && form === 'new' && draft.basis === basis)
-    return { shot: { ...structuredClone(draft.shot), id: newId() }, drafts: [...drafts] };
+    return { shot: structuredClone(draft.shot), drafts: [...drafts] };
   return { shot: null, drafts: drafts.filter((d) => d !== draft) };
 }
 
@@ -59,14 +68,20 @@ export function keepDraft(
   form: string,
   basis: string,
   shot: ShotState,
-  start: ShotState
+  start: ShotState,
+  now?: number
 ): Draft[] {
   const rest = drafts.filter((d) => !same(d, ownerId, form));
   if (sameValues(shot, start)) return rest;
-  return [
-    ...rest,
-    { ownerId, form, basis, shot: structuredClone(shot), start: structuredClone(start) }
-  ];
+  const draft: Draft = {
+    ownerId,
+    form,
+    basis,
+    shot: structuredClone(shot),
+    start: structuredClone(start)
+  };
+  if (now !== undefined) draft.keptAt = now;
+  return [...rest, draft];
 }
 
 /** Save and Back end the draft. */

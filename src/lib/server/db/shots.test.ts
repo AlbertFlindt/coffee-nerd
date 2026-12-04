@@ -15,6 +15,7 @@ import {
   rateShot,
   reopenAutoFinishedBean,
   saveShot,
+  saveFormShot,
   ShotRejected,
   type ShotInput
 } from './shots';
@@ -148,6 +149,45 @@ describe('saveShot', () => {
     expect(again.status).toBe('duplicate');
     expect(db.select().from(shot).all()).toHaveLength(1);
     expect(recipeCount()).toBe(1);
+  });
+
+  it('saving the form again with a shot the server already has updates that shot, keeping its brew time', () => {
+    const first = input({}, 1);
+    save(first);
+    // The app closed before the answer came; the draft opens with the same id and is saved again.
+    const again = saveFormShot(
+      db,
+      ids.userId,
+      { ...first, time: 31000, brewedAt: T0 + 9 * MINUTE },
+      T0 + 9 * MINUTE
+    );
+    expect(again.status).toBe('saved');
+    const shots = db.select().from(shot).all();
+    expect(shots).toHaveLength(1);
+    expect(shots[0]).toMatchObject({ time: 31000, brewedAt: first.brewedAt });
+  });
+
+  it('saving the form again with a dose that now uses up the bag finishes the bean', () => {
+    db.update(bean).set({ bagWeight: 35800 }).where(eq(bean.id, ids.beanId)).run();
+    save(input({}, 1));
+    const second = input({ dose: 17500 }, 2);
+    expect(save(second).autoFinished).toBe(false);
+    const again = saveFormShot(db, ids.userId, { ...second, dose: 17800 }, T0 + 3 * MINUTE);
+    expect(again.autoFinished).toBe(true);
+    expect(db.select().from(bean).where(eq(bean.id, ids.beanId)).get()).toMatchObject({
+      status: 'finished',
+      finishedAutomatically: true
+    });
+  });
+
+  it("saving the form with another account's shot id is refused", () => {
+    const first = input({}, 1);
+    save(first);
+    const other = newId(T0);
+    db.insert(user)
+      .values({ id: other, name: 'Other', passwordHash: 'x', createdAt: T0, updatedAt: T0 })
+      .run();
+    expect(() => saveFormShot(db, other, first, T0 + MINUTE)).toThrow(ShotRejected);
   });
 
   it('taste is stored as given; not rated stays empty, never 0', () => {

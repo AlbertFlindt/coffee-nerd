@@ -2,7 +2,12 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/connection.ts';
 import { loadShotForm } from '#lib/server/db/shot-form.ts';
 import { guideNext } from '#lib/server/first-run.ts';
-import { clearBrewNext, saveShot, shotRequestSchema, ShotRejected } from '#lib/server/db/shots.ts';
+import {
+  clearBrewNext,
+  saveFormShot,
+  shotRequestSchema,
+  ShotRejected
+} from '#lib/server/db/shots.ts';
 import { setFlash } from '#lib/server/flash.ts';
 import { journalFilters, originPath } from '#lib/server/journal-filters.ts';
 import { originOf } from '#lib/domain/origin.ts';
@@ -45,7 +50,7 @@ export const actions: Actions = {
     const now = Date.now();
     try {
       // The server recomputes the fingerprint and finds or creates the recipe (docs/SPEC.md §4.1).
-      const result = saveShot(db, locals.user.id, { ...parsed.data, brewedAt: now }, now);
+      const result = saveFormShot(db, locals.user.id, { ...parsed.data, brewedAt: now }, now);
       if (result.autoFinished) {
         const finished = db
           .select({ name: bean.name })
