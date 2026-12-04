@@ -1,8 +1,14 @@
 // The shot form's draft on the phone, in the browser's own storage: kept at once on every change,
 // so it is there however the page ends. Without storage (a private window that refuses it) there is none.
-import { v7 } from 'uuid';
 import type { ShotState } from './components/shot-state';
-import { clearDrafts, endDraft, keepDraft, restoreDraft, type Draft } from './domain/draft';
+import {
+  clearDrafts,
+  endDraft,
+  keepDraft,
+  pruneDrafts,
+  restoreDraft,
+  type Draft
+} from './domain/draft';
 
 const KEY = 'coffee-nerd-drafts';
 
@@ -30,7 +36,13 @@ export function openDraft(
   basis: string,
   start: ShotState
 ): ShotState | null {
-  const { shot, drafts } = restoreDraft(read(), ownerId, form, basis, start, v7);
+  const { shot, drafts } = restoreDraft(
+    pruneDrafts(read(), Date.now()),
+    ownerId,
+    form,
+    basis,
+    start
+  );
   write(drafts);
   return shot;
 }
@@ -42,7 +54,7 @@ export function saveDraft(
   shot: ShotState,
   start: ShotState
 ): void {
-  write(keepDraft(read(), ownerId, form, basis, shot, start));
+  write(keepDraft(read(), ownerId, form, basis, shot, start, Date.now()));
 }
 
 export function dropDraft(ownerId: string, form: string): void {

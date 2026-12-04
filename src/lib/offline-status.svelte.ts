@@ -2,7 +2,8 @@
 // asking the service worker to keep Home, the Journal and the shot form ready.
 import { NEEDS_CONNECTION } from './offline';
 
-export const network = $state({ offline: false, message: null as string | null });
+/** `server`: the phone has a network, but the server did not answer (it restarts during an update). */
+export const network = $state({ offline: false, server: false, message: null as string | null });
 
 let changedAt = 0;
 
@@ -18,9 +19,13 @@ function post(message: unknown) {
 
 /** Called once by the layout. */
 export function watchNetwork(): void {
-  addEventListener('offline', () => (network.offline = true));
+  addEventListener('offline', () => {
+    network.offline = true;
+    network.server = false;
+  });
   addEventListener('online', () => {
     network.offline = false;
+    network.server = false;
     network.message = null;
     keepForOffline();
   });
@@ -30,9 +35,10 @@ export function watchNetwork(): void {
     post({ type: 'keep', force: true })
   );
   navigator.serviceWorker?.addEventListener('message', (event) => {
-    const data = event.data as { type?: string; online?: boolean } | null;
+    const data = event.data as { type?: string; online?: boolean; server?: boolean } | null;
     if (data?.type === 'network') {
       network.offline = !data.online;
+      network.server = !data.online && !!data.server;
       if (data.online) network.message = null;
     }
     if (data?.type === 'needs-connection') {

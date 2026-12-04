@@ -15,6 +15,7 @@ import {
   rateShot,
   reopenAutoFinishedBean,
   saveShot,
+  saveFormShot,
   ShotRejected,
   type ShotInput
 } from './shots';
@@ -148,6 +149,32 @@ describe('saveShot', () => {
     expect(again.status).toBe('duplicate');
     expect(db.select().from(shot).all()).toHaveLength(1);
     expect(recipeCount()).toBe(1);
+  });
+
+  it('saving the form again with a shot the server already has updates that shot, keeping its brew time', () => {
+    const first = input({}, 1);
+    save(first);
+    // The app closed before the answer came; the draft opens with the same id and is saved again.
+    const again = saveFormShot(
+      db,
+      ids.userId,
+      { ...first, time: 31000, brewedAt: T0 + 9 * MINUTE },
+      T0 + 9 * MINUTE
+    );
+    expect(again.status).toBe('saved');
+    const shots = db.select().from(shot).all();
+    expect(shots).toHaveLength(1);
+    expect(shots[0]).toMatchObject({ time: 31000, brewedAt: first.brewedAt });
+  });
+
+  it("saving the form with another account's shot id is refused", () => {
+    const first = input({}, 1);
+    save(first);
+    const other = newId(T0);
+    db.insert(user)
+      .values({ id: other, name: 'Other', passwordHash: 'x', createdAt: T0, updatedAt: T0 })
+      .run();
+    expect(() => saveFormShot(db, other, first, T0 + MINUTE)).toThrow(ShotRejected);
   });
 
   it('taste is stored as given; not rated stays empty, never 0', () => {

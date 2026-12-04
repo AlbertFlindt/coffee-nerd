@@ -156,6 +156,21 @@ export function saveShot(db: Db, ownerId: string, input: ShotInput, now: number)
 }
 
 /**
+ * Saves the new-shot form. A shot the server already has under this id (an earlier Save reached it
+ * just before the app closed, and the draft was saved again) is updated with the form's values and keeps
+ * its brew time: it stays one shot, as a waiting shot sent twice does (docs/SPEC.md §6).
+ */
+export function saveFormShot(db: Db, ownerId: string, input: ShotInput, now: number): SaveResult {
+  const existing = db
+    .select({ ownerId: shot.ownerId, brewedAt: shot.brewedAt })
+    .from(shot)
+    .where(eq(shot.id, input.id))
+    .get();
+  if (!existing || existing.ownerId !== ownerId) return saveShot(db, ownerId, input, now);
+  return editShot(db, ownerId, input.id, { ...input, brewedAt: existing.brewedAt }, now);
+}
+
+/**
  * Saves changes to a shot. The shot may move to another recipe; a recipe left without shots is
  * deleted unless it is marked Brew next (docs/SPEC.md §4.1, step 6). Brew next and the bean's status are
  * left alone: they belong to new shots.

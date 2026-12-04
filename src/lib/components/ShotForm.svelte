@@ -545,10 +545,10 @@
           data-waits={waiting ? '' : undefined}
           onsubmit={async (event) => {
             deleting = true;
-            // A saved shot's delete is sent as a page of its own: its draft stays until signing out, and
-            // its edit page no longer opens. Offline it changes nothing.
-            if (!waiting) return;
+            // Deleting ends the shot's draft. A saved shot's delete is sent as a page of its own;
+            // offline it changes nothing else.
             endDraft();
+            if (!waiting) return;
             // A shot that is only on the phone is removed from it.
             event.preventDefault();
             await deleteWaiting(waiting.shotId);
