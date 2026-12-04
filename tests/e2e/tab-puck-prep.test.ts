@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './clock';
 
 // Library › Puck prep on the reference seed: the Daily routine and its four steps. A step
 // added here is deleted again, so the reference setup stays as it was.
@@ -7,7 +8,7 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await openPage(browser);
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
   await page.getByLabel('Password', { exact: true }).fill('coffee-nerd');

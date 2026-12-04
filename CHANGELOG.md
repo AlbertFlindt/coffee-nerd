@@ -35,6 +35,7 @@ top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each m
   adding a second one.
 - **Drafts are tidied up:** deleting a shot also forgets its unsaved edits, and a draft left for a
   week is forgotten.
+- **Security updates** for the web framework the server runs on (SvelteKit 3.4).
 - **"The server is not answering"** replaces "Offline" when the phone has a network but the server
   doesn't answer (it restarts during an update), and the line goes by itself once it answers again.
 

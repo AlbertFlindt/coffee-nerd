@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './clock';
 
 // Screen 14: your own feature on the machine page. It is added, shown, then deleted again
 // (no shot used it), so the reference setup stays as it was. Runs after tab-library.test.ts (files run in
@@ -8,7 +9,7 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await openPage(browser);
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
   await page.getByLabel('Password', { exact: true }).fill('coffee-nerd');

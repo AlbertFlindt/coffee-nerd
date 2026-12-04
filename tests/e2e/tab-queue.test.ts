@@ -1,13 +1,15 @@
 import Database from 'better-sqlite3';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { dataUrl } from '../../src/lib/offline';
+import { seededDatabase } from './installations';
+import { fixClock, testNow } from './clock';
 
 // Shots saved offline: they wait on the phone, show at
 // once, and reach the server once when the connection returns. The shots saved here are deleted again at
 // the end, and the app state put back, so the files after this one find the data as before.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
 const WAITING = 'Waiting to send';
 
 let context: BrowserContext;
@@ -65,6 +67,7 @@ test.beforeAll(async ({ browser }) => {
   };
   d.close();
   context = await browser.newContext();
+  await fixClock(context);
   page = await context.newPage();
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
@@ -128,7 +131,7 @@ test('offline, a saved shot waits on the phone and the page returns as online', 
   await expect(page.getByRole('button', { name: 'Save shot' })).toBeVisible();
   await page.getByRole('button', { name: 'Grind plus 0.1' }).click();
   const grind = await valueOf('Grind');
-  savedAt = Date.now();
+  savedAt = testNow();
   await page.getByRole('button', { name: 'Save shot' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee Nerd' })).toBeVisible();
   await expect(page.getByText('Shot saved')).toBeVisible();

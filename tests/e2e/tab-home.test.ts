@@ -1,17 +1,19 @@
 import Database from 'better-sqlite3';
 import { expect, test, type Page } from '@playwright/test';
+import { seededDatabase } from './installations';
+import { localDay, openPage, testNow } from './clock';
 
 // Home (screen 6) on the shots logged by the shot-* files, which run first (files run in name
 // order, one worker). Each test leaves the data as it found it: the bean added for switching is removed,
 // a score taken away is given back. The designed screen is saved to screenshots/ for comparing.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
 
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await openPage(browser);
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
   await page.getByLabel('Password', { exact: true }).fill('coffee-nerd');
@@ -177,11 +179,12 @@ test('an unrated last shot has a Rate block that saves its score', async () => {
 
 test('switching the bean on Home changes every card and the bean "+" starts from', async () => {
   const guji = sql<{ id: string }>("select id from bean where name = 'Guji Hambela'").id;
-  const now = Date.now();
+  const now = testNow();
   sql(
     `insert into bean (id, owner_id, name, process, roast_date, status, created_at, updated_at)
-     select 'home-test-bean', owner_id, 'Huila Pink Bourbon', 'washed', date('now', '-5 days'), 'open', ?, ?
+     select 'home-test-bean', owner_id, 'Huila Pink Bourbon', 'washed', ?, 'open', ?, ?
      from bean where id = ?`,
+    localDay(now - 5 * 86_400_000),
     now,
     now,
     guji
@@ -229,7 +232,7 @@ test('with no open bean, Home offers Add bean', async () => {
   const db = new Database(DATABASE);
   const open = db.prepare("select id from bean where status = 'open'").all() as { id: string }[];
   db.close();
-  sql("update bean set status = 'finished', finished_at = ? where status = 'open'", Date.now());
+  sql("update bean set status = 'finished', finished_at = ? where status = 'open'", testNow());
   try {
     await page.reload();
     const card = page.getByRole('region', { name: 'No open beans' });

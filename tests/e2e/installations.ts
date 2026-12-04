@@ -1,0 +1,63 @@
+// The test installations: one server and one database each. Used by playwright.config.ts to start them
+// and by the test files to open their database.
+//
+// The seeded files that build on each other's shots (the shot form saves them, the Journal, Home and the
+// Library read them) are a chain: one shared database, one file after another. Every other seeded file
+// has its own copy of the reference seed and its own server, so it runs alone, in parallel with the
+// others, and fails alone.
+import { basename } from 'node:path';
+
+/** In the order they run; each needs the one before it. */
+export const CHAIN = [
+  'shot-form.test.ts',
+  'shot-gear.test.ts',
+  'shot-journal.test.ts',
+  'tab-home.test.ts',
+  'tab-library.test.ts',
+  'tab-library-feature.test.ts',
+  'tab-puck-prep.test.ts'
+];
+
+/** Seeded files with an installation of their own. */
+export const ALONE = [
+  'tab-app.test.ts',
+  'tab-draft.test.ts',
+  'tab-library-setup.test.ts',
+  'tab-offline.test.ts',
+  'tab-plain-http.test.ts',
+  'tab-queue.test.ts',
+  'tab-settings.test.ts',
+  'tab-tags.test.ts',
+  'tab-update.test.ts',
+  // Runs in Safari's engine (the "safari" project), not Chrome's.
+  'safari-shot.test.ts'
+];
+
+const CHAIN_DATABASE = 'test-results/e2e-seeded.db';
+const CHAIN_PORT = 4174;
+const FIRST_ALONE_PORT = 4180;
+
+/** The other installations' files. */
+export const UNSEEDED = ['foundation.test.ts', 'insights.test.ts', 'import.test.ts'];
+
+const stem = (file: string) => file.replace(/\.test\.ts$/, '');
+
+/** The database of a seeded test file: pass `import.meta.url` or the file name. */
+export function seededDatabase(file: string): string {
+  const name = basename(file);
+  if (CHAIN.includes(name)) return CHAIN_DATABASE;
+  if (ALONE.includes(name)) return `test-results/e2e-${stem(name)}.db`;
+  throw new Error(`${name} is not a seeded test file: add it to tests/e2e/installations.ts`);
+}
+
+/** The port of a seeded test file's server. */
+export function seededPort(file: string): number {
+  const name = basename(file);
+  if (CHAIN.includes(name)) return CHAIN_PORT;
+  const i = ALONE.indexOf(name);
+  if (i < 0)
+    throw new Error(`${name} is not a seeded test file: add it to tests/e2e/installations.ts`);
+  return FIRST_ALONE_PORT + i;
+}
+
+export const projectName = (file: string) => `seeded:${stem(file)}`;

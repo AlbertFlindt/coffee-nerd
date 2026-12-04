@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './clock';
 
 // Library › Tags on the reference seed. Notes added here are merged or deleted again; the one
 // a shot used ends archived, so the page shows the same notes as before.
@@ -7,7 +8,7 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await openPage(browser);
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
   await page.getByLabel('Password', { exact: true }).fill('coffee-nerd');

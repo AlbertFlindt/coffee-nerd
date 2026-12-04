@@ -1,17 +1,19 @@
 import Database from 'better-sqlite3';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { seededDatabase } from './installations';
+import { openPage } from './clock';
 
 // The shot form on the reference seed: Lelit Bianca, Timemore 064S, VST · 18 g, Daily
 // routine, one open bean. The steps run in order and build on each other's shots. Each state is
 // saved to screenshots/.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
 
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await openPage(browser);
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');
   await page.getByLabel('Password', { exact: true }).fill('coffee-nerd');

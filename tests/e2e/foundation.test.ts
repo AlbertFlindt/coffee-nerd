@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fixClock } from './clock';
 
 // One installation, one account: these steps run in order on a fresh database.
 test.describe.configure({ mode: 'serial' });
@@ -24,6 +25,7 @@ test('/health reports the app and its database as ok, without signing in', async
 });
 
 test('on first run every page leads to creating the account', async ({ page }) => {
+  await fixClock(page.context());
   await page.goto('/');
 
   await expect(page).toHaveURL(/\/welcome$/);
@@ -34,6 +36,7 @@ test('on first run every page leads to creating the account', async ({ page }) =
 test('the app uses the design system and self-hosted Figtree, with no external requests', async ({
   page
 }) => {
+  await fixClock(page.context());
   const external: string[] = [];
   page.on('request', (r) => {
     if (new URL(r.url()).host !== 'localhost:4173') external.push(r.url());
@@ -51,6 +54,7 @@ test('the app uses the design system and self-hosted Figtree, with no external r
 test('creating the account shows the welcome, the password rule and the privacy note', async ({
   page
 }) => {
+  await fixClock(page.context());
   await page.goto('/welcome');
 
   await expect(page.getByText('Data that backs up the home barista')).toBeVisible();
@@ -67,6 +71,7 @@ test('creating the account shows the welcome, the password rule and the privacy 
 });
 
 test('the eye button shows and hides a password', async ({ page }) => {
+  await fixClock(page.context());
   await page.goto('/welcome');
   const password = page.getByLabel('Password', { exact: true });
   await password.fill(PASSWORD);
@@ -84,6 +89,7 @@ test('the eye button shows and hides a password', async ({ page }) => {
 });
 
 test('the two passwords must match', async ({ page }) => {
+  await fixClock(page.context());
   await page.goto('/welcome');
   await page.getByLabel('Name').fill(NAME);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
@@ -95,6 +101,7 @@ test('the two passwords must match', async ({ page }) => {
 });
 
 test('creating the account signs you in', async ({ page }) => {
+  await fixClock(page.context());
   await page.goto('/welcome');
   await page.getByLabel('Name').fill(NAME);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
@@ -112,6 +119,7 @@ test('creating the account signs you in', async ({ page }) => {
 test('step by step from the machine to a ready shot form; leaving halfway resumes', async ({
   page
 }) => {
+  await fixClock(page.context());
   await page.goto('/login');
   await page.getByLabel('Name').fill(NAME);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
@@ -216,6 +224,7 @@ test('step by step from the machine to a ready shot form; leaving halfway resume
 test('after first run, signed-out visits lead to sign-in, and /welcome is gone', async ({
   page
 }) => {
+  await fixClock(page.context());
   await page.goto('/welcome');
 
   await expect(page).toHaveURL(/\/login$/);
@@ -228,6 +237,7 @@ test('after first run, signed-out visits lead to sign-in, and /welcome is gone',
 });
 
 test('a wrong password does not sign in', async ({ page }) => {
+  await fixClock(page.context());
   await page.goto('/login');
   await page.getByLabel('Name').fill(NAME);
   await page.getByLabel('Password', { exact: true }).fill('wrong-password');
@@ -240,6 +250,7 @@ test('a wrong password does not sign in', async ({ page }) => {
 test('with its first shot, a new account sees on Insights what each card needs', async ({
   page
 }) => {
+  await fixClock(page.context());
   await page.goto('/login');
   await page.getByLabel('Name').fill(NAME);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
@@ -262,6 +273,7 @@ test('with its first shot, a new account sees on Insights what each card needs',
 });
 
 test('sign in, stay signed in, sign out', async ({ page, context }) => {
+  await fixClock(page.context());
   await page.goto('/login');
   await page.getByLabel('Name').fill(NAME.toLowerCase());
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);

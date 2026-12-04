@@ -1,12 +1,14 @@
 import Database from 'better-sqlite3';
 import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test';
+import { seededDatabase } from './installations';
+import { fixClock } from './clock';
 
 // Opening offline: the service worker keeps Home, the Journal and the shot
 // form ready, pages already opened open as the phone kept them, and changes need a connection.
 // Nothing is saved, so the files after this one find the data as is.
 test.describe.configure({ mode: 'serial' });
 
-const DATABASE = 'test-results/e2e-seeded.db';
+const DATABASE = seededDatabase(import.meta.url);
 const OFFLINE_LINE = 'Offline: showing what the phone kept. Changes need a connection.';
 const SERVER_LINE =
   'The server is not answering: showing what the phone kept. Changes need the server.';
@@ -30,6 +32,7 @@ const kept = () =>
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
+  await fixClock(context);
   page = await context.newPage();
   await page.goto('/login');
   await page.getByLabel('Name').fill('Demo');

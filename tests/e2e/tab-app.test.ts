@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { fixClock } from './clock';
 
 // The installable app: the manifest and the logo icons, and the service
 // worker that keeps the app's own files on the phone. Nothing is saved.
@@ -17,6 +18,7 @@ async function signIn(p: Page) {
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
+  await fixClock(context);
   page = await context.newPage();
   await signIn(page);
 });
@@ -87,6 +89,7 @@ test('on the first visit the app is ready offline without opening it again', asy
   browser
 }) => {
   const fresh = await browser.newContext();
+  await fixClock(fresh);
   const first = await fresh.newPage();
   await signIn(first);
   // The service worker keeps Home for offline use, with no reload. Installing copies every file of the

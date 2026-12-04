@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { openPage } from './clock';
 
 // Moving to a new server: "Export everything" on the installation with the seeded shot history,
 // then "Move my journal" when creating the account on this empty one.
@@ -13,7 +14,7 @@ test('the first visit offers a new journal or moving one; moving imports the exp
   page
 }) => {
   // The old server: sign in and export.
-  const old = await browser.newPage();
+  const old = await openPage(browser);
   await old.goto(`${SEEDED}/login`);
   await old.getByLabel('Name').fill('Demo');
   await old.getByLabel('Password', { exact: true }).fill('coffee-nerd');
