@@ -28,6 +28,7 @@ export const ALONE = [
   'tab-plain-http.test.ts',
   'tab-queue.test.ts',
   'tab-settings.test.ts',
+  'tab-single-sign-on.test.ts',
   'tab-tags.test.ts',
   'tab-update.test.ts',
   // Runs in Safari's engine (the "safari" project), not Chrome's.
@@ -68,5 +69,8 @@ export function seededPort(file: string): number {
     throw new Error(`Port ${port} is blocked in browsers: move the ports`);
   return port;
 }
+
+/** The test OpenID Connect provider (tests/e2e/oidc-provider.mjs). */
+export const OIDC_PROVIDER_PORT = 4300;
 
 export const projectName = (file: string) => `seeded:${stem(file)}`;

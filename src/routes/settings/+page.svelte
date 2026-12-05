@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings: opened by the gear on Home. The dose, yield and time steps, the
-  // backup, the exports and the import, "Sign out", which ends this device's session, and the
+  // backup, the exports and the import, single sign-on when the server has it, "Sign out", which ends this device's session, and the
   // version. Built without a design.
   // Signing out clears the phone, and asks first while shots wait to be sent.
   import { version } from '$app/env';
@@ -165,6 +165,56 @@
     </form>
   </section>
 
+  {#if data.signIn}
+    {@const { oidc, proxy } = data.signIn}
+    <section aria-labelledby="sign-in-title">
+      <h2 id="sign-in-title" class="cn-label">Sign-in</h2>
+      {#if oidc}
+        <!-- Linking leaves for the provider, so a plain form; unlinking stays on the page. -->
+        {#if oidc.linked}
+          <form method="POST" action="?/unlinkOidc" use:enhance>
+            <button class="data cn-tap" type="submit">
+              <span class="data-name">Unlink {oidc.name}</span>
+              <span class="data-line">Linked: you can sign in with {oidc.name}</span>
+            </button>
+          </form>
+        {:else}
+          <form method="POST" action="?/linkOidc">
+            <button class="data cn-tap" type="submit">
+              <span class="data-name">Link {oidc.name}</span>
+              <span class="data-line">Sign in with {oidc.name} instead of your password</span>
+            </button>
+          </form>
+        {/if}
+      {/if}
+      {#if proxy}
+        {#if proxy.linked}
+          <form method="POST" action="?/unlinkProxy" use:enhance>
+            <button class="data cn-tap" type="submit">
+              <span class="data-name">Unlink sign-in proxy</span>
+              <span class="data-line">Linked: your proxy signs you in as {proxy.linked}</span>
+            </button>
+          </form>
+        {:else if proxy.seen}
+          <form method="POST" action="?/linkProxy" use:enhance>
+            <button class="data cn-tap" type="submit">
+              <span class="data-name">Link sign-in proxy</span>
+              <span class="data-line">Sign in whenever your proxy names you {proxy.seen}</span>
+            </button>
+          </form>
+        {:else}
+          <div class="data off">
+            <span class="data-name">Sign-in proxy</span>
+            <span class="data-line">Open Coffee Nerd through your proxy to link it</span>
+          </div>
+        {/if}
+      {/if}
+      {#if data.signInProblem}
+        <p class="data-line problem" role="alert">{data.signInProblem}</p>
+      {/if}
+    </section>
+  {/if}
+
   <form class="sign-out" method="POST" action="/logout" onsubmit={signOut}>
     <button class="cn-btn-secondary cn-tap" type="submit" disabled={leaving}>Sign out</button>
   </form>
@@ -279,6 +329,10 @@
 
   .data-line.problem {
     color: var(--ink-soft);
+  }
+
+  p.problem {
+    margin: 0;
   }
 
   /* The file picker opens from the whole row; the input itself is not drawn. */

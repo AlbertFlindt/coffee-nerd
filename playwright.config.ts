@@ -3,6 +3,7 @@ import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/te
 import {
   ALONE,
   CHAIN,
+  OIDC_PROVIDER_PORT,
   projectName,
   seededDatabase,
   seededPort,
@@ -17,6 +18,8 @@ import { latestWednesdayMorning } from './tests/e2e/clock';
 //   data only: the files that build on each other's shots run as a chain on one database, each other file
 //   on its own copy, so it can run alone (`npx playwright test --project=seeded:tab-queue`);
 // - "insights" adds the seeded shot history (npm run db:seed -- --history) for Insights;
+// - "seeded:tab-single-sign-on" also signs in with the test OpenID Connect provider
+//   (tests/e2e/oidc-provider.mjs) and trusts a sign-in proxy header from this machine;
 // - "import" starts empty and moves the shot history from "insights" into it with "Export everything" and
 //   "Import everything".
 // Files run in parallel; the tests in a file run in order.
@@ -42,6 +45,17 @@ const seeded = {
   viewport: { width: 412, height: 915 },
   deviceScaleFactor: 2
 };
+// Single sign-on for its own file only: the other installations sign in with the password alone.
+const SINGLE_SIGN_ON: Record<string, Record<string, string>> = {
+  'tab-single-sign-on.test.ts': {
+    OIDC_ISSUER: `http://localhost:${OIDC_PROVIDER_PORT}`,
+    OIDC_CLIENT_ID: 'coffee-nerd',
+    OIDC_CLIENT_SECRET: 'test-only-secret',
+    OIDC_NAME: 'Test ID',
+    TRUSTED_HEADER: 'Remote-User',
+    TRUSTED_PROXY: '127.0.0.1, ::1'
+  }
+};
 const seededServer = (file: string) => {
   const database = seededDatabase(file);
   const port = seededPort(file);
@@ -49,7 +63,7 @@ const seededServer = (file: string) => {
     command: `rm -f ${database}* && npm run db:seed && node build`,
     port,
     reuseExistingServer: !process.env.CI,
-    env: { ...clock, DATABASE_PATH: database, PORT: String(port) }
+    env: { ...clock, DATABASE_PATH: database, PORT: String(port), ...SINGLE_SIGN_ON[file] }
   };
 };
 
@@ -112,6 +126,12 @@ export default defineConfig({
       port: 4173,
       reuseExistingServer: !process.env.CI,
       env: { ...clock, DATABASE_PATH: 'test-results/e2e.db', PORT: '4173' }
+    },
+    {
+      command: 'node tests/e2e/oidc-provider.mjs',
+      port: OIDC_PROVIDER_PORT,
+      reuseExistingServer: !process.env.CI,
+      env: { ...clock, PORT: String(OIDC_PROVIDER_PORT) }
     },
     seededServer(CHAIN[0]),
     ...ALONE.map(seededServer),

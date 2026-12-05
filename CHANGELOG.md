@@ -20,6 +20,10 @@ top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each m
     brew by weekday and hour, and grams of coffee per month.
 - **Home warns before the bag runs out:** with three shots or fewer left it says "about 2 shots
   left" instead of the grams.
+- **Single sign-on** beside the password: sign in with your homelab's login through OpenID Connect
+  (Pocket ID, Authelia, Authentik …) or a forward-auth proxy that names you in a header (Tinyauth …).
+  Turn it on with environment variables (see the README), then link it under Settings › Sign-in;
+  nothing signs in until it is linked there.
 - **Import into a journal with shots** adds what it doesn't have yet and skips what it has, so a
   second export can be brought in without doubles.
 
