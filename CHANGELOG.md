@@ -3,7 +3,10 @@
 All notable changes to Coffee Nerd. Each version is a tag and a GitHub release; the version at the
 top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each merge).
 
-## 1.6.0 (unreleased)
+## 2.0.0 (unreleased)
+
+Milestone 2.0: moving to a new server, or signing in with the homelab's login, takes no terminal.
+Backups, exports and installs from 1.x keep working.
 
 ### Added
 - **More Insights from fewer shots.** Most new cards read shot time, yield and grind, which every

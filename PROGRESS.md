@@ -64,8 +64,6 @@ request template.
 - **The score row** has 11 buttons (0–10), about 31 px wide, where `design-system/components.md`
   still says 1–10 in 10 buttons: the next design-system sync should take 0–10 and its words.
 - **Edit My setup** with more than two of your own features scrolls its form area.
-- **v1.6.0-pre is missing from GitHub's list of releases** (a GitHub fault; it opens by its tag and
-  `:pre-release` is right). The next merge that changes the app makes it again.
 - **The push guard** also blocks a command whose commit text looks like a push to `main`. Safe side.
 - **`npm audit`:** 4 moderate advisories from an old esbuild inside drizzle-kit (development only,
   not in the Docker image). Recheck when drizzle-kit updates.
