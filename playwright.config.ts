@@ -73,7 +73,7 @@ const projects: PlaywrightTestConfig['projects'] = [
     testMatch: 'foundation.test.ts',
     use: { baseURL: 'http://localhost:4173' }
   },
-  // The reference PNGs in docs/screens/ are 2× pixel density; the tests save comparable screenshots.
+  // 2× pixel density, as on the reference phone; the tests save screenshots at it.
   ...CHAIN.map((file, i) => ({
     name: projectName(file),
     testMatch: file,
