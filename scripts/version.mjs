@@ -31,7 +31,7 @@ const LATEST = /(\*\*Latest release:\*\* )(\d+\.\d+\.\d+|none yet)/;
 // Files that don't change the app: a pull request with only these needs no version or CHANGELOG
 // entry, and a merge with only these publishes no pre-release (ci.yml, release.yml).
 const NOT_APP =
-  /^(\.github\/|\.claude\/|docs\/|tests\/|[^/]+\.md$|LICENSE$|scripts\/(version|docs-check)(\.test)?\.mjs$)/;
+  /^(\.github\/|\.claude\/|docs\/|tests\/|[^/]+\.md$|LICENSE$|scripts\/(version|docs-check|check)(\.test)?\.mjs$)/;
 // Files no test exercises: a pull request with only these skips the end-to-end tests.
 const DOCS = /^(\.claude\/|docs\/|[^/]+\.md$|LICENSE$)/;
 
