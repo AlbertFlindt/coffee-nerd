@@ -57,7 +57,7 @@ Node 26 (`.nvmrc`). SvelteKit 3: config lives in `vite.config.ts`, env vars are 
 
 ## Workflow
 - Branch from an up-to-date `main` and open a pull request into `main`. Pushing to `main` is blocked by a hook.
-  GitHub is reached through its connector (`mcp__github__*`), not `gh`.
+- GitHub is reached through its connector (mcp__github__*), not gh. Fall back to gh only when the connector is missing.
 - Domain logic: write the failing test first; name tests after the behavior they protect.
 - Screens: use the `build-screen` skill.
 - **Every merge that changes the app is a pre-release; stable releases only when asked.** Set the version and
