@@ -181,7 +181,9 @@ test('the bean filter lists the beans that have shots', async () => {
   // Choosing all beans again drops the recipe filter too.
   await chip.click();
   await sheet.getByRole('button', { name: 'All beans' }).click();
-  await expect(page.getByRole('button', { name: 'All beans' })).toBeVisible();
+  // The sheet has its own "All beans" button until it has closed: ask the filter chip, once it has.
+  await expect(sheet).toBeHidden();
+  await expect(filters.getByRole('button', { name: 'All beans' })).toBeVisible();
   await expect(filters.getByRole('button', { name: /recipe|·.*shot/ })).toHaveCount(0);
   await expect(rows()).toHaveCount(total);
 });

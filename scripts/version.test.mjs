@@ -12,18 +12,20 @@ test('a version is newer by major, then minor, then patch, numerically', () => {
   assert.equal(newer('1.4.9', '1.5.0'), false);
 });
 
-test('docs, CI, tests, Claude Code files and the release scripts are not app changes', () => {
+test('docs, CI, tests and their config, Claude Code files and the check scripts are not app changes', () => {
   const notApp = [
     '.github/workflows/ci.yml',
     '.claude/skills/release/SKILL.md',
     'docs/SPEC.md',
     'tests/e2e/home.test.ts',
+    'playwright.config.ts',
     'README.md',
     'CHANGELOG.md',
     'LICENSE',
     'scripts/version.mjs',
     'scripts/version.test.mjs',
     'scripts/docs-check.mjs',
+    'scripts/check.mjs',
     ''
   ];
   assert.deepEqual(appFiles(notApp), []);

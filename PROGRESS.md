@@ -71,6 +71,10 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
 - **The score row** has 11 buttons (0–10), about 31 px wide, where `design-system/components.md`
   still says 1–10 in 10 buttons: the next design-system sync should take 0–10 and its words.
 - **Edit My setup** with more than two of your own features scrolls its form area.
+- **Two end-to-end tests fail now and then, cause unknown:** `tab-home.test.ts` "Save shot" from Home
+  (the Journal heading doesn't show after deleting the shot it saved) and `tab-app.test.ts` "on the first
+  visit the app is ready offline" (Home isn't kept within 15 s). Each failed once in about 16 full local
+  runs. CI keeps a trace of a failed test in the `playwright-report` artifact: read it before changing either.
 - **The push guard** also blocks a command whose commit text looks like a push to `main`. Safe side.
 - **`npm audit`:** 4 moderate advisories from an old esbuild inside drizzle-kit (development only,
   not in the Docker image). Recheck when drizzle-kit updates.

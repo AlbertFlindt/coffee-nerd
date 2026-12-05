@@ -115,7 +115,10 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     ...devices['Pixel 7'],
-    viewport: { width: 412, height: 915 }
+    viewport: { width: 412, height: 915 },
+    // A test that fails only now and then in CI leaves its trace in the playwright-report artifact
+    // (open it with `npx playwright show-trace`), so the cause can be found instead of guessed.
+    trace: process.env.CI ? 'retain-on-failure' : 'off'
   },
   projects,
   // The real production server (adapter-node), not vite preview: it is what the Docker image runs.
