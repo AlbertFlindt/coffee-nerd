@@ -36,6 +36,13 @@ request template.
 - Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
   Safari's engine (`tests/e2e/safari-shot.test.ts`); WebKit doesn't run on the Arch development machine.
 
+## Next steps
+The immediate ones. The milestones after them are in `ROADMAP.md`.
+1. Try single sign-on with a real provider (under "Not verified"), then release 2.0.0.
+2. 2.x (`ROADMAP.md`): the version line in Settings without the build date.
+3. 2.x: the first account as administrator. Decide first how more accounts are added: a
+   one-time password or an invite link.
+
 ## Known issues / limitations
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
   page the phone hasn't kept waits as long as the browser does.

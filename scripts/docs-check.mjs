@@ -10,7 +10,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const BUDGET = { 'CLAUDE.md': 85, 'PROGRESS.md': 110 };
+const BUDGET = { 'CLAUDE.md': 85, 'PROGRESS.md': 110, 'ROADMAP.md': 70 };
 const NO_PEOPLE = /\b(Albert|the owner|owner's)\b/;
 const markdown = (dir) =>
   readdirSync(join(ROOT, dir), { recursive: true })
