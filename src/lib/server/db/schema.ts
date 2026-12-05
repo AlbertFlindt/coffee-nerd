@@ -42,6 +42,10 @@ export const user = sqliteTable('user', {
   name: text('name').notNull(),
   email: text('email'), // optional, unused for now
   passwordHash: text('password_hash').notNull(),
+  /** The linked OpenID Connect identity: the issuer and its subject, `<issuer> <sub>` (docs/SPEC.md §3). */
+  oidcSubject: text('oidc_subject').unique(),
+  /** The linked name a trusted sign-in proxy sends in its header (docs/SPEC.md §3). */
+  proxyUser: text('proxy_user').unique(),
   ...timestamps
 });
 

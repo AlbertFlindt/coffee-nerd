@@ -3,9 +3,33 @@ import { attemptSignIn } from '#lib/server/auth/account.ts';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '#lib/server/auth/session.ts';
 import { SignInThrottle } from '#lib/server/auth/throttle.ts';
 import { getDb } from '#lib/server/db/connection.ts';
-import type { Actions } from './$types';
+import { ssoConfig } from '#lib/server/auth/sso-config.ts';
+import type { Actions, PageServerLoad } from './$types';
 
 const throttle = new SignInThrottle();
+
+// Single sign-on, when the server has it, is a second button; a sign-in through it that came back
+// without signing in says why (docs/SPEC.md §3, `user`).
+export const load: PageServerLoad = ({ url }) => {
+  const name = ssoConfig().oidc?.name ?? null;
+  return {
+    oidcName: name,
+    problem: name ? ssoProblem(name, url.searchParams.get('problem')) : null
+  };
+};
+
+function ssoProblem(name: string, problem: string | null): string | null {
+  switch (problem) {
+    case 'unlinked':
+      return `This ${name} account is not linked to the journal. Sign in with your password, then link it in Settings.`;
+    case 'failed':
+      return `Signing in with ${name} did not finish. Try again.`;
+    case 'unreachable':
+      return `${name.charAt(0).toUpperCase()}${name.slice(1)} could not be reached. Sign in with your password, or try again later.`;
+    default:
+      return null;
+  }
+}
 
 export const actions: Actions = {
   default: async ({ request, cookies }) => {

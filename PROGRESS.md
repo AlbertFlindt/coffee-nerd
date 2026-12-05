@@ -5,7 +5,8 @@ How things work: `docs/SPEC.md`.
 ## Current state
 The whole app is built: the shot form, the Journal and shot detail, the Library (Beans, Gear,
 Puck prep, Tags), My setup, Home, Insights, the step-by-step start, offline use as an installed
-app, and Settings with steps, backup, exports and import. For contributors: `CONTRIBUTING.md`,
+app, Settings with steps, backup, exports and import, and single sign-on (OpenID Connect and a
+sign-in proxy header) beside the password. For contributors: `CONTRIBUTING.md`,
 `CODE_OF_CONDUCT.md`, and in `.github/` the bug report and feature request forms and the pull
 request template.
 
@@ -29,6 +30,9 @@ request template.
   end-to-end tests run in Playwright's container image.
 
 **Not verified:**
+- Single sign-on against a real provider or proxy: CI signs in through a test OpenID Connect provider
+  (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine, not Pocket ID, Authelia,
+  Authentik or Tinyauth.
 - Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
   Safari's engine (`tests/e2e/safari-shot.test.ts`); WebKit doesn't run on the Arch development machine.
 

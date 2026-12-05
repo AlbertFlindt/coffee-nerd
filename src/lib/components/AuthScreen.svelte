@@ -12,6 +12,7 @@
     note,
     error,
     upload = false,
+    alternative,
     children
   }: {
     title: string;
@@ -22,6 +23,8 @@
     error?: string;
     /** The form sends a file (moving a journal in on first run). */
     upload?: boolean;
+    /** Another way in, under the primary action (single sign-on). */
+    alternative?: Snippet;
     children: Snippet;
   } = $props();
 </script>
@@ -48,6 +51,7 @@
       <p class="problem" role="alert">{error}</p>
     {/if}
     <button class="cn-btn-primary cn-tap-strong" type="submit">{action}</button>
+    {@render alternative?.()}
     <p class="cn-type-caption note">{note}</p>
   </div>
 </form>

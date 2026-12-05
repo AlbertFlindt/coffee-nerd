@@ -35,6 +35,7 @@
 | **Insights**  | What you like, your progress, dial-in and fair comparisons, with σ and distributions.                      |
 | **Offline**   | Install it on your phone's home screen. It opens offline and sends shots saved offline later.              |
 | **Your data** | A full backup in one file, exports as CSV and JSON, and import of the JSON on a new server.                |
+| **Sign-in**   | A password, and single sign-on with your homelab's login (OpenID Connect or a sign-in proxy).              |
 
 ## Requirements
 - A x86-64 server with Docker.
@@ -68,6 +69,27 @@ The app then walks you through your machine, grinder, basket, My Setup and first
 
 ### Behind a reverse proxy
 Point your proxy to port 3000 and forward `X-Forwarded-Proto`, so the sign-in cookie is marked secure. If the proxy changes the host name, forward `X-Forwarded-Host` too, or forms are refused.
+
+### Single sign-on
+Sign in with your homelab's login as well as the password, which keeps working. Set it on the container's `environment:`, restart, then sign in with the password and link it under Settings › **Sign-in**. Nothing signs in until it is linked there.
+
+**OpenID Connect** (Pocket ID, Authelia, Authentik, Keycloak …): make a confidential client with the redirect URL `https://<your address>/login/oidc/callback`, then set
+
+```yaml
+OIDC_ISSUER: https://id.example.home   # the issuer URL
+OIDC_CLIENT_ID: coffee-nerd
+OIDC_CLIENT_SECRET: <the client secret>
+OIDC_NAME: Pocket ID                   # the name on the button
+```
+
+**A forward-auth proxy** (Tinyauth, Authelia, oauth2-proxy …) that names the signed-in user in a header: set the header and the address the proxy connects from (IP or CIDR, comma-separated). Only requests from those addresses may sign in by header, so the app must not also be reachable around the proxy, and `ADDRESS_HEADER` must not be set.
+
+```yaml
+TRUSTED_HEADER: Remote-User
+TRUSTED_PROXY: 172.18.0.0/16
+```
+
+Signing out of Coffee Nerd behind such a proxy signs you straight back in; sign out at the proxy.
 
 ## Updating
 Run `docker compose pull && docker compose up -d`. Your shots stay in the `data` volume, and database changes are applied when the app starts. Download a backup first (see below) if you want a way back.
