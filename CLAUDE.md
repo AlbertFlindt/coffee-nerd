@@ -12,7 +12,7 @@ and `docs/SPEC.md` don't cover a behavior, ask before inventing it.
 ## Commands
 Node 26 (`.nvmrc`). SvelteKit 3: config lives in `vite.config.ts`, env vars are declared in
 `src/env.ts` and read from `$app/env/private`; import from `src/lib` as `#lib/<path>.ts`.
-- **Before a pull request: `npm run check && npm run lint && node scripts/docs-check.mjs && npm test && npm run test:e2e`.**
+- **Before a pull request: `node scripts/check.mjs`**: every step CI runs, in CI's order (`--skip-e2e` leaves out Playwright).
 - `npm run dev`: dev server on port 5173. `npm run build` / `npm start`: production build in `build/`, port 3000.
 - `npm run check`: svelte-check + TypeScript. `npm run lint`: Prettier check, ESLint and `node scripts/version.mjs check`. `npm run format` fixes formatting.
 - `npm test`: Vitest (`src/**/*.test.ts`), then the hook tests (`.claude/hooks/*.test.mjs`). One file: `npx vitest run <path>`.
