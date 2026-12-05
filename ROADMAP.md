@@ -1,8 +1,8 @@
 # Roadmap
 
 Each milestone is a major version. Its items land as minor releases on the way; the major
-release comes when the milestone is done. Order within a section is a suggestion. What's being
-worked on right now is in `PROGRESS.md`; how things work is in `docs/SPEC.md`.
+release comes when the milestone is done. Order within a milestone is a suggestion. What's being
+worked on right now is under "Next steps" in `PROGRESS.md`.
 
 ## 2.0: Moving and signing in without a terminal
 Goal: moving to a new server, or signing in with the homelab's login, takes no terminal.
