@@ -13,7 +13,7 @@ A stable release is a release pull request that dates the section; it publishes 
 a version above the latest stable one and a CHANGELOG entry.
 
 ## Versions
-The roadmap is the `Coffee Nerd Roadmap` note in the Obsidian vault (repo `AlbertFlindt/obsidian`).
+The roadmap is `ROADMAP.md`.
 - **Patch** (1.4.0 → 1.4.1): fixes and small changes.
 - **Minor** (1.4.x → 1.5.0): a new feature.
 - **Major** (1.x → 2.0.0): a milestone in the roadmap is done. Never for anything else. A change
@@ -39,7 +39,7 @@ When asked whether it's time, check these and say which don't hold:
 Then, on a release branch:
 1. `node scripts/version.mjs release`: dates the section and sets "Latest release" in `PROGRESS.md`.
 2. Prune `PROGRESS.md`: delete what this release made true or obsolete (shipped next steps, fixed
-   issues, items now verified). List the shipped roadmap items and finished milestones in the pull request, to be checked in the vault.
+   issues, items now verified). Check the shipped items in `ROADMAP.md`, and delete a milestone once its major release is out.
 3. `npm run lint`, commit "Release X.Y.Z: <summary>", open the pull request.
 4. After the merge, confirm the release appeared (`mcp__github__get_release_by_tag`). If the
    Release workflow failed, rerun it from the Actions tab. If it never ran because CI on the merge
