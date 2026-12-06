@@ -11,6 +11,10 @@ Milestone 2.x on the way: a household shares one server.
 - **The version line in Settings** names the release alone ("Version 2.1.0"), without the date
   the app was built.
 
+### Fixed
+- **Single sign-on with Authentik** works when its issuer address is set without the trailing
+  slash Authentik shows.
+
 ## 2.0.0 (unreleased)
 
 Milestone 2.0: moving to a new server, or signing in with the homelab's login, takes no terminal.

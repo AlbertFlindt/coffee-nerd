@@ -48,9 +48,10 @@ const seeded = {
 // Single sign-on for its own file only: the other installations sign in with the password alone.
 const SINGLE_SIGN_ON: Record<string, Record<string, string>> = {
   'tab-single-sign-on.test.ts': {
-    OIDC_ISSUER: `http://localhost:${OIDC_PROVIDER_PORT}`,
+    // Authentik's issuer ends in a slash; set without it, as an address is easily copied.
+    OIDC_ISSUER: `http://localhost:${OIDC_PROVIDER_PORT}/application/o/coffee-nerd`,
     OIDC_CLIENT_ID: 'coffee-nerd',
-    OIDC_CLIENT_SECRET: 'test-only-secret',
+    OIDC_CLIENT_SECRET: 'test-only~secret.with-rfc3986_characters',
     OIDC_NAME: 'Test ID',
     TRUSTED_HEADER: 'Remote-User',
     TRUSTED_PROXY: '127.0.0.1, ::1'
