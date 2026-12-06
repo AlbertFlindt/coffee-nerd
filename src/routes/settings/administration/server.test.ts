@@ -54,8 +54,8 @@ describe('Administration', () => {
     expect(openSettings(admin).administrator).toBe(true);
     expect(openAdministration(admin)).toEqual({
       accounts: [
-        { id: adminId, name: 'Albert', isAdmin: true, you: true },
-        { id: 'second', name: 'Bea', isAdmin: false, you: false }
+        { id: adminId, name: 'Albert', isAdmin: true, waiting: false, you: true },
+        { id: 'second', name: 'Bea', isAdmin: false, waiting: false, you: false }
       ]
     });
   });
@@ -125,5 +125,66 @@ describe('Add an account', () => {
     expect(db.$client.prepare("select count(*) as n from user where name = 'Dora'").get()).toEqual({
       n: 0
     });
+  });
+});
+
+describe('Give a one-time password', () => {
+  const give = (user: ReturnType<typeof signedIn>, account: string) => {
+    const body = new FormData();
+    body.set('account', account);
+    return administration.actions.oneTimePassword({
+      locals: { user },
+      request: new Request('http://localhost/settings/administration?/oneTimePassword', {
+        method: 'POST',
+        body
+      })
+    } as never);
+  };
+  const sessionsOf = (id: string) =>
+    (
+      db.$client.prepare('select count(*) as n from session where user_id = ?').get(id) as {
+        n: number;
+      }
+    ).n;
+
+  it('the administrator gives Bea one: shown once, Bea must change it and is signed out', async () => {
+    const beaToken = createSession(db, 'second', T0);
+    const result = (await give(signedIn(adminId), 'second')) as {
+      given: { name: string; oneTimePassword: string };
+    };
+    expect(result.given.name).toBe('Bea');
+    expect(result.given.oneTimePassword).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
+    expect(validateSession(db, beaToken, T0)).toBeNull();
+    expect(sessionsOf('second')).toBe(0);
+    const page = openAdministration(signedIn(adminId)) as {
+      accounts: { name: string; waiting: boolean }[];
+    };
+    expect(page.accounts.find((a) => a.name === 'Bea')?.waiting).toBe(true);
+    expect(JSON.stringify(page)).not.toContain(result.given.oneTimePassword);
+  });
+
+  it('not for the administrator’s own account', async () => {
+    const admin = signedIn(adminId);
+    const result = (await give(admin, adminId)) as { status: number; data: object };
+    expect(result.status).toBe(400);
+    expect(result.data).toEqual({
+      accountError: 'Change your own password in Settings, or with the reset script on the server.'
+    });
+    expect(validateSession(db, createSession(db, adminId, T0), T0)?.id).toBe(adminId);
+  });
+
+  it('another account gets 403 and changes nothing', async () => {
+    const before = db.$client.prepare('select password_hash from user where id = ?').get(adminId);
+    let status: number | null = null;
+    try {
+      await give(signedIn('second'), adminId);
+    } catch (thrown) {
+      if (!isHttpError(thrown)) throw thrown;
+      status = thrown.status;
+    }
+    expect(status).toBe(403);
+    expect(db.$client.prepare('select password_hash from user where id = ?').get(adminId)).toEqual(
+      before
+    );
   });
 });

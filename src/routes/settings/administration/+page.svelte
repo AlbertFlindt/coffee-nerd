@@ -1,18 +1,39 @@
 <script lang="ts">
   // Administration: opened from Settings, for the administrator only. The accounts on the server,
-  // oldest first, "Add an account" with the new account's one-time password shown once, and the backup
-  // of the whole server. Built without a design, from the Settings rows and fields.
+  // oldest first (tap one to give it a one-time password), "Add an account" with the new account's
+  // one-time password shown once, and the backup of the whole server. Built without a design, from the
+  // Settings rows and fields; the confirmation is the ConfirmDialog of deleting a shot.
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import TextField from '#lib/components/TextField.svelte';
+  import type { SubmitFunction } from '$app/forms';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
 
-  const line = (account: { isAdmin: boolean; you: boolean }) =>
-    [account.you ? 'You' : null, account.isAdmin ? 'Administrator' : 'Account']
+  type Account = PageProps['data']['accounts'][number];
+  /** The account whose row was tapped: a confirmation asks before anything changes. */
+  let chosen = $state<Account | null>(null);
+
+  const line = (account: Account) =>
+    [
+      account.you ? 'You' : null,
+      account.isAdmin ? 'Administrator' : 'Account',
+      account.waiting ? 'Has not chosen a password yet' : null
+    ]
       .filter(Boolean)
       .join(' · ');
+
+  // A one-time password just made, for a new account or another one: shown this once.
+  const shown = $derived(form?.added ?? form?.given ?? null);
+
+  const give: SubmitFunction =
+    () =>
+    async ({ update }) => {
+      chosen = null;
+      await update();
+    };
 </script>
 
 <svelte:head><title>Administration · Coffee Nerd</title></svelte:head>
@@ -39,24 +60,34 @@
     <h2 id="accounts-title" class="cn-label">Accounts</h2>
     <ul>
       {#each data.accounts as account (account.id)}
-        <li class="account">
-          <span class="account-name">{account.name}</span>
-          <span class="account-line">{line(account)}</span>
+        <li>
+          <button class="account cn-tap" type="button" onclick={() => (chosen = account)}>
+            <span class="account-name">{account.name}</span>
+            <span class="account-line">{line(account)}</span>
+          </button>
         </li>
       {/each}
     </ul>
+    {#if form?.accountError}
+      <p class="problem" role="alert">{form.accountError}</p>
+    {/if}
   </section>
 
   <section class="add" aria-labelledby="add-title">
-    <h2 id="add-title" class="cn-label">Add an account</h2>
-    {#if form?.added}
+    <h2 id="add-title" class="cn-label">{form?.given ? 'One-time password' : 'Add an account'}</h2>
+    {#if shown}
       <!-- Shown this once: the server keeps only its hash. -->
       <div class="added" role="status">
-        <p class="added-name">One-time password for {form.added.name}</p>
-        <p class="cn-type-title password">{form.added.oneTimePassword}</p>
+        <p class="added-name">One-time password for {shown.name}</p>
+        <p class="cn-type-title password">{shown.oneTimePassword}</p>
         <p class="added-line">
-          Give it to {form.added.name} in person. {form.added.name} signs in with it, then chooses a password
-          of their own. It is shown only this once.
+          {#if form?.given}
+            Give it to {shown.name} in person. {shown.name}'s devices are signed out; {shown.name} signs
+            in with it, then chooses a new password. It is shown only this once.
+          {:else}
+            Give it to {shown.name} in person. {shown.name} signs in with it, then chooses a password
+            of their own. It is shown only this once.
+          {/if}
         </p>
       </div>
       <a class="cn-btn-secondary cn-tap done" href={resolve('/settings/administration')}>Done</a>
@@ -90,6 +121,43 @@
     </form>
   </section>
 </main>
+
+{#if chosen?.you}
+  <ConfirmDialog label="Your own password" closeLabel="Close" onclose={() => (chosen = null)}>
+    <h2 class="cn-type-heading sheet-title">This is your own account</h2>
+    <p class="note cn-type-body">
+      Change your password in Settings. If you have forgotten it, the reset script on the server
+      sets a new one.
+    </p>
+    <div class="actions">
+      <a class="cn-btn-primary cn-tap-strong link" href={resolve('/settings/password')}
+        >Change password</a
+      >
+      <button class="cn-btn-secondary cn-tap" type="button" onclick={() => (chosen = null)}
+        >Close</button
+      >
+    </div>
+  </ConfirmDialog>
+{:else if chosen}
+  <ConfirmDialog
+    label="Give a one-time password"
+    closeLabel="Keep it"
+    onclose={() => (chosen = null)}
+  >
+    <h2 class="cn-type-heading sheet-title">Give {chosen.name} a one-time password?</h2>
+    <p class="note cn-type-body">
+      {chosen.name}'s password stops working and {chosen.name} is signed out on every device. {chosen.name}
+      signs in with the new one, then chooses a new password.
+    </p>
+    <form method="POST" action="?/oneTimePassword" class="actions" use:enhance={give}>
+      <input type="hidden" name="account" value={chosen.id} />
+      <button class="cn-btn-danger cn-tap-strong" type="submit">Give a one-time password</button>
+      <button class="cn-btn-primary cn-tap-strong" type="button" onclick={() => (chosen = null)}
+        >Keep it</button
+      >
+    </form>
+  </ConfirmDialog>
+{/if}
 
 <style>
   header {
@@ -200,6 +268,30 @@
     scrollbar-width: none;
   }
 
+  .sheet-title {
+    margin: 4px 0 0;
+  }
+
+  .note {
+    margin: -8px 0 8px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--ink-soft);
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+
   .account,
   .row {
     width: 100%;
@@ -216,6 +308,7 @@
     text-align: left;
   }
 
+  .account,
   .row {
     align-items: flex-start;
   }

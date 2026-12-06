@@ -13,12 +13,23 @@ export function requireAdministrator(signedIn: SignedInUser | null): SignedInUse
   return signedIn;
 }
 
-export type AccountRow = { id: string; name: string; isAdmin: boolean };
+export type AccountRow = {
+  id: string;
+  name: string;
+  isAdmin: boolean;
+  /** Has not yet replaced the one-time password the administrator gave it. */
+  mustChangePassword: boolean;
+};
 
 /** Every account on the server, oldest first. For the administrator only: names, nothing of a journal. */
 export function listAccounts(db: Queryable): AccountRow[] {
   return db
-    .select({ id: user.id, name: user.name, isAdmin: user.isAdmin })
+    .select({
+      id: user.id,
+      name: user.name,
+      isAdmin: user.isAdmin,
+      mustChangePassword: user.mustChangePassword
+    })
     .from(user)
     .orderBy(asc(user.createdAt), asc(user.id))
     .all();

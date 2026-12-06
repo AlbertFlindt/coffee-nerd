@@ -1,5 +1,6 @@
 // Slows down password guessing: after 5 wrong passwords within 15 minutes, sign-in waits a minute.
-// Kept in memory: one process serves the one account.
+// Kept in memory, one limit for the whole server: signing in and the current password asked when
+// changing it in Settings both count, so neither is a faster way to guess.
 
 const WINDOW = 15 * 60_000;
 const MAX_FAILURES = 5;
@@ -23,3 +24,6 @@ export class SignInThrottle {
     return Math.max(0, recent[recent.length - 1] + WAIT - now);
   }
 }
+
+/** The server's one limit on password guesses (sign-in and Settings › Change password). */
+export const passwordGuesses = new SignInThrottle();

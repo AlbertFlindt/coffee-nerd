@@ -11,7 +11,7 @@ import { appState, user, userSettings } from '../db/schema';
 import { accountName, accountNameKey } from './account-name.js';
 import { hashPassword, needsRehash, verifyPassword } from './password.js';
 import { oneTimePassword } from './one-time-password';
-import { signOutEverywhere, type SignedInUser } from './session';
+import { signOutEverywhere, signOutOtherDevices, type SignedInUser } from './session';
 import type { SignInThrottle } from './throttle';
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -175,6 +175,74 @@ export async function chooseNewPassword(
         .where(eq(userSettings.userId, userId))
         .run();
     signOutEverywhere(tx, userId);
+  });
+}
+
+export type PasswordChange = 'changed' | 'wrong' | 'throttled';
+
+/**
+ * Settings › Change password: the current password, then the new one twice (at least 8 characters).
+ * The new one is checked first, which reveals nothing; the current one goes through the sign-in
+ * throttle like a sign-in, counted as a failure before it is checked, so a session cannot be used to
+ * guess it any faster than the sign-in page allows. Changed, it ends every other session of the
+ * account and keeps this device's (`keep`, its cookie token; null for a request a sign-in proxy
+ * signed in, which has none).
+ */
+export async function changePassword(
+  db: Db,
+  throttle: SignInThrottle,
+  userId: string,
+  input: { current: string; password: string; repeat: string },
+  keep: string | null,
+  now: number
+): Promise<PasswordChange> {
+  if (input.password !== input.repeat)
+    throw new AccountError('The two new passwords are not the same.');
+  if (input.password.length < MIN_PASSWORD_LENGTH)
+    throw new AccountError(`Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
+  if (throttle.retryAfter(now) > 0) return 'throttled';
+  throttle.recordFailure(now);
+  const row = db.select().from(user).where(eq(user.id, userId)).get();
+  if (!row) throw new AccountError('This account no longer exists.');
+  if (!(await verifyPassword(input.current, row.passwordHash))) return 'wrong';
+  throttle.reset();
+  const passwordHash = await hashPassword(input.password);
+  db.transaction((tx) => {
+    tx.update(user).set({ passwordHash, updatedAt: now }).where(eq(user.id, userId)).run();
+    signOutOtherDevices(tx, userId, keep);
+  });
+  return 'changed';
+}
+
+/**
+ * Administration: the administrator gives another account a new one-time password, for a forgotten
+ * password. Its old password stops working, it must choose a new one at its next sign-in, and every
+ * device of it is signed out. The password is returned once, like a new account's. Never for your own
+ * account: you change yours in Settings, or with the reset script when you have forgotten it.
+ */
+export async function giveOneTimePassword(
+  db: Db,
+  adminId: string,
+  accountId: string,
+  now: number
+): Promise<{ name: string; oneTimePassword: string }> {
+  const admin = db.select().from(user).where(eq(user.id, adminId)).get();
+  if (!admin?.isAdmin) throw new AccountError('Only the administrator can do this.');
+  if (accountId === adminId)
+    throw new AccountError(
+      'Change your own password in Settings, or with the reset script on the server.'
+    );
+  const password = oneTimePassword();
+  const passwordHash = await hashPassword(password);
+  return db.transaction((tx) => {
+    const row = tx.select().from(user).where(eq(user.id, accountId)).get();
+    if (!row) throw new AccountError('This account no longer exists.');
+    tx.update(user)
+      .set({ passwordHash, mustChangePassword: true, updatedAt: now })
+      .where(eq(user.id, accountId))
+      .run();
+    signOutEverywhere(tx, accountId);
+    return { name: row.name, oneTimePassword: password };
   });
 }
 
