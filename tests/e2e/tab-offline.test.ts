@@ -57,7 +57,8 @@ test('Home, the Journal and the shot form for every open bean are kept, with the
   const expected = ['/', '/__data.json', '/journal', '/journal/__data.json', '/shot/new'];
   for (const { id } of beans)
     expected.push(`/shot/new?bean=${id}`, `/shot/new/__data.json?bean=${id}&from=journal`);
-  await expect.poll(kept).toEqual(expect.arrayContaining(expected));
+  // Keeping every open bean's form takes a few seconds on a slow runner (CI failed at the default 5 s).
+  await expect.poll(kept, { timeout: 15_000 }).toEqual(expect.arrayContaining(expected));
   // The shot form as the Journal opens it keeps only its data: it only opens from inside the app.
   expect(await kept()).not.toContain('/shot/new?from=journal');
 });
