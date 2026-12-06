@@ -104,6 +104,10 @@ describe('Automatic backups in Administration', () => {
         download.POST({ locals: { user: signedIn('Bea') }, request: form({ name }) } as never)
       )
     ).toEqual({ status: 403 });
+    const refused = await Promise.resolve(
+      download.POST({ locals: { user: signedIn('Bea') }, request: form({ name }) } as never)
+    ).catch((thrown: { body: { message: string } }) => thrown.body.message);
+    expect(refused).toBe('Only the administrator can download the backup of this server.');
     for (const asked of ['../coffee-nerd.db', `../backups/${name}`, paths.database, ''])
       expect(
         await outcome(() =>
