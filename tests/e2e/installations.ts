@@ -50,7 +50,12 @@ const BLOCKED_PORTS = [
 ];
 
 /** The other installations' files. */
-export const UNSEEDED = ['foundation.test.ts', 'insights.test.ts', 'import.test.ts'];
+export const UNSEEDED = [
+  'foundation.test.ts',
+  'insights.test.ts',
+  'import.test.ts',
+  'restore.test.ts'
+];
 
 const stem = (file: string) => file.replace(/\.test\.ts$/, '');
 

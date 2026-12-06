@@ -107,6 +107,11 @@ const projects: PlaywrightTestConfig['projects'] = [
     name: 'import',
     testMatch: 'import.test.ts',
     use: { baseURL: 'http://localhost:4176' }
+  },
+  {
+    name: 'restore',
+    testMatch: 'restore.test.ts',
+    use: { ...seeded, baseURL: 'http://localhost:4177' }
   }
 ];
 
@@ -156,6 +161,18 @@ export default defineConfig({
         ...clock,
         DATABASE_PATH: 'test-results/e2e-import.db',
         PORT: '4176',
+        BODY_SIZE_LIMIT: '16M'
+      }
+    },
+    {
+      // Empty, in a folder of its own (as /data), where a restore keeps the earlier database.
+      command: 'rm -rf test-results/e2e-restore && node build',
+      port: 4177,
+      reuseExistingServer: !process.env.CI,
+      env: {
+        ...clock,
+        DATABASE_PATH: 'test-results/e2e-restore/coffee-nerd.db',
+        PORT: '4177',
         BODY_SIZE_LIMIT: '16M'
       }
     }

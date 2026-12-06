@@ -20,6 +20,11 @@ export const variables = defineEnvVars({
     description: 'Single sign-on: the name on the button, such as "Pocket ID".',
     schema: optional
   },
+  BODY_SIZE_LIMIT: {
+    description:
+      'The largest request adapter-node takes, such as 16M (default 512K): also the largest import or backup to restore.',
+    schema: optional
+  },
   TRUSTED_HEADER: {
     description: 'Sign-in proxy: the header that names the signed-in user, such as Remote-User.',
     schema: optional

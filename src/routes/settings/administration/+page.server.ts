@@ -1,4 +1,5 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
 import {
   AccountError,
   addAccount,
@@ -15,13 +16,18 @@ import {
   ssoMakesAccounts
 } from '#lib/server/auth/server-settings.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
-import { getDb } from '#lib/server/db/connection.ts';
+import { SESSION_COOKIE } from '#lib/server/auth/session.ts';
+import { bodySizeLimit } from '#lib/server/body-size.ts';
+import { getDb, restoreBackup } from '#lib/server/db/connection.ts';
+import { BackupProblem } from '#lib/server/db/restore.ts';
+import { user } from '#lib/server/db/schema.ts';
 import { loadSettings } from '#lib/server/db/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Administration, under Settings: for the administrator only (403 for any other account). The accounts on
 // the server (a one-time password, or removing one with its journal), "Add an account", the sign-in
-// options when the server has single sign-on, and "Download backup" (/settings/backup, checked there too).
+// options when the server has single sign-on, "Download backup" (/settings/backup, checked there too) and
+// "Restore a backup".
 export const load: PageServerLoad = ({ locals }) => {
   const admin = requireAdministrator(locals.user);
   const db = getDb();
@@ -42,7 +48,9 @@ export const load: PageServerLoad = ({ locals }) => {
           mayTurnOff: mayTurnPasswordsOff(db, sso, admin.id),
           makesAccounts: ssoMakesAccounts(db, sso)
         }
-      : null
+      : null,
+    // The largest backup the server takes, so the page can say so before sending a bigger one.
+    restoreLimit: bodySizeLimit()
   };
 };
 
@@ -131,5 +139,33 @@ export const actions: Actions = {
       if (failure instanceof AccountError) return fail(400, { signInError: failure.message });
       throw failure;
     }
+  },
+
+  // "Restore a backup": checked first, the current database kept beside it, then every device signed
+  // out, this one too (the backup has no sign-ins); its own accounts and passwords apply.
+  restore: async ({ locals, request, cookies }) => {
+    const admin = requireAdministrator(locals.user);
+    const file = (await request.formData()).get('backup');
+    if (!(file instanceof File) || file.size === 0)
+      return fail(400, { restoreError: 'Choose the file "Download backup" saved.' });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    try {
+      restoreBackup(bytes, Date.now(), (db) => {
+        // Still the administrator at the moment of the swap (not removed while the file came in).
+        const row = db
+          .select({ isAdmin: user.isAdmin })
+          .from(user)
+          .where(eq(user.id, admin.id))
+          .get();
+        if (!row?.isAdmin)
+          throw new BackupProblem('Only the administrator can restore a backup.', 403);
+      });
+    } catch (failure) {
+      if (failure instanceof BackupProblem)
+        return fail(failure.status, { restoreError: failure.message });
+      throw failure;
+    }
+    cookies.delete(SESSION_COOKIE, { path: '/' });
+    redirect(303, '/login?restored');
   }
 };

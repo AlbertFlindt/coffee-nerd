@@ -65,7 +65,9 @@ describe('Administration', () => {
       ],
       passwords: true,
       // No single sign-on: nothing to choose.
-      signIn: null
+      signIn: null,
+      // The largest backup the server takes: adapter-node's 512 KB, as BODY_SIZE_LIMIT is not set.
+      restoreLimit: 512 * 1024
     });
   });
 
