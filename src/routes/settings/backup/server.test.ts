@@ -37,11 +37,15 @@ const signedIn = (id: string) => validateSession(db, createSession(db, id, T0), 
 const backUp = (user: ReturnType<typeof signedIn>) => POST({ locals: { user } } as never);
 
 function statusOf(run: () => unknown): number | null {
+  return refusalOf(run)?.status ?? null;
+}
+
+function refusalOf(run: () => unknown): { status: number; message: string } | null {
   try {
     run();
     return null;
   } catch (thrown) {
-    if (isHttpError(thrown)) return thrown.status;
+    if (isHttpError(thrown)) return { status: thrown.status, message: thrown.body.message };
     throw thrown;
   }
 }
@@ -56,7 +60,11 @@ describe('Download backup', () => {
   });
 
   it('another account gets 403 and no file; no one signed in gets 401', () => {
-    expect(statusOf(() => backUp(signedIn('second')))).toBe(403);
+    // Said as a download, not as a page.
+    expect(refusalOf(() => backUp(signedIn('second')))).toEqual({
+      status: 403,
+      message: 'Only the administrator can download the backup of this server.'
+    });
     expect(statusOf(() => backUp(null))).toBe(401);
   });
 });
