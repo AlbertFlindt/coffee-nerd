@@ -38,6 +38,7 @@ COPY --from=build /app/drizzle ./drizzle
 # Password reset on the server: docker compose exec coffee-nerd node scripts/reset-password.mjs
 COPY --from=build /app/scripts/reset-password.mjs ./scripts/reset-password.mjs
 COPY --from=build /app/src/lib/server/auth/password.js ./src/lib/server/auth/password.js
+COPY --from=build /app/src/lib/server/auth/account-name.js ./src/lib/server/auth/account-name.js
 COPY package.json ./
 RUN mkdir -p /data && chown node:node /data
 USER node
