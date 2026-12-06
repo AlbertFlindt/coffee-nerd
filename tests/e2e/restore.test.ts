@@ -54,7 +54,16 @@ test('on "Create your account", a backup brings back a whole server; its account
   await page.goto('/');
   await expect(page).toHaveURL(/\/welcome$/);
   const choice = page.getByRole('radiogroup', { name: 'How to start' });
-  await choice.getByRole('radio', { name: 'Restore a backup' }).click();
+  await choice.getByRole('radio', { name: 'Restore backup' }).click();
+  // Every choice fits on one line at the reference width.
+  for (const radio of await choice.getByRole('radio').all())
+    expect(
+      await radio.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      })
+    ).toBe(1);
   // The backup's accounts and passwords apply: no name or password is asked for.
   await expect(page.getByLabel('Name')).toHaveCount(0);
 
@@ -68,7 +77,7 @@ test('on "Create your account", a backup brings back a whole server; its account
   await expect(page.getByRole('alert')).toHaveText(
     'This file is not a Coffee Nerd backup. Choose the file "Download backup" saved.'
   );
-  await expect(choice.getByRole('radio', { name: 'Restore a backup' })).toBeChecked();
+  await expect(choice.getByRole('radio', { name: 'Restore backup' })).toBeChecked();
 
   await page.getByLabel('Backup file').setInputFiles({
     name: backup.name,

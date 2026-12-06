@@ -3,7 +3,15 @@
 // there; only then is the current database kept beside it as coffee-nerd-before-restore-<time>.db and the
 // checked copy put in its place. Everything here is synchronous, so no request runs in between: two
 // restores, or a restore and "Create your account", take turns.
-import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  openSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -13,7 +21,11 @@ import { MIGRATIONS_FOLDER } from './paths';
 
 /** Why a backup was not restored; the message can be shown as it is. Nothing was changed. */
 export class BackupProblem extends Error {
-  constructor(message: string) {
+  /** 400 for the file; 403 when the server refuses anyone to restore now (checked at the swap). */
+  constructor(
+    message: string,
+    readonly status: 400 | 403 = 400
+  ) {
     super(message);
     this.name = 'BackupProblem';
   }
@@ -45,6 +57,71 @@ const REQUIRED_TABLES = [
   'tag',
   'shot_tag'
 ];
+
+/** The CHECK constraints in a CREATE TABLE statement, as written. */
+function checksOf(sql: string): string[] {
+  const checks: string[] = [];
+  for (const match of sql.matchAll(/\bcheck\s*\(/gi)) {
+    let depth = 0;
+    let end = match.index + match[0].length - 1;
+    for (; end < sql.length; end++) {
+      if (sql[end] === '(') depth++;
+      else if (sql[end] === ')' && --depth === 0) break;
+    }
+    checks.push(sql.slice(match.index, end + 1).replace(/\s+/g, ' '));
+  }
+  return checks;
+}
+
+/**
+ * Everything about a database's schema that changes what the app reads or writes, in a form two
+ * databases can be compared by: tables with their columns (type, default, generated), CHECK
+ * constraints, foreign keys and indexes (unique, partial, expressions); triggers and views by name.
+ * SQLite's own tables, the migrator's (its shape changed with drizzle versions; only created_at is read)
+ * and the shot_facts view (made again on every start) are left out.
+ */
+function schemaOf(db: Database.Database): unknown[] {
+  const objects = db
+    .prepare(
+      "select type, name, sql from sqlite_master where type in ('table', 'view', 'trigger') and name not like 'sqlite\\_%' escape '\\' order by type, name"
+    )
+    .all() as { type: string; name: string; sql: string | null }[];
+  return objects
+    .filter((o) => o.name !== '__drizzle_migrations')
+    .filter((o) => !(o.type === 'view' && o.name === 'shot_facts'))
+    .map((o) => {
+      if (o.type !== 'table') return [o.type, o.name];
+      const table = JSON.stringify(o.name);
+      return [
+        o.type,
+        o.name,
+        db.prepare(`pragma table_xinfo(${table})`).all(),
+        checksOf(o.sql ?? ''),
+        db.prepare(`pragma foreign_key_list(${table})`).all(),
+        (
+          db.prepare(`pragma index_list(${table})`).all() as {
+            name: string;
+            unique: number;
+            origin: string;
+            partial: number;
+          }[]
+        )
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((index) => [
+            index.name,
+            index.unique,
+            index.origin,
+            index.partial,
+            db.prepare(`pragma index_xinfo(${JSON.stringify(index.name)})`).all(),
+            // A partial index's WHERE and an index on an expression are only in its statement.
+            String(
+              db.prepare('select sql from sqlite_master where name = ?').pluck().get(index.name) ??
+                ''
+            ).replace(/\s+/g, ' ')
+          ])
+      ];
+    });
+}
 
 /** The temporary copy and the files SQLite may put beside it. */
 function removeWithLog(path: string): void {
@@ -87,30 +164,39 @@ function checkCopy(copy: string, migrationsFolder: string): void {
     raw.pragma('trusted_schema = OFF');
     if (raw.pragma('integrity_check', { simple: true }) !== 'ok')
       throw new BackupProblem(RESTORE_PROBLEMS.damaged);
-    const objects = raw.prepare('select type, name from sqlite_master').all() as {
-      type: string;
-      name: string;
-    }[];
-    const tables = new Set(objects.filter((o) => o.type === 'table').map((o) => o.name));
-    // The app makes no triggers and one view (shot_facts, made again on every start): a backup
-    // with others was changed by something else.
-    const foreign = objects.some(
-      (o) => o.type === 'trigger' || (o.type === 'view' && o.name !== 'shot_facts')
+    const tables = new Set(
+      raw.prepare("select name from sqlite_master where type = 'table'").pluck().all() as string[]
     );
-    if (foreign || !REQUIRED_TABLES.every((t) => tables.has(t)))
+    if (!REQUIRED_TABLES.every((t) => tables.has(t)))
       throw new BackupProblem(RESTORE_PROBLEMS.notBackup);
 
-    // Its migrations must all be this app's, or older: a newer backup's tables this app does not know.
-    const known = readMigrationFiles({ migrationsFolder }).map((m) => m.folderMillis);
-    const latest = Math.max(...known);
-    const applied = raw
-      .prepare('select created_at from __drizzle_migrations')
-      .pluck()
-      .all()
-      .map(Number);
+    // Its migrations must be this app's first ones, in order (the migrator only ever adds the ones
+    // after the last it finds): a newer backup has tables this app does not know.
+    const known = readMigrationFiles({ migrationsFolder }).sort(
+      (a, b) => a.folderMillis - b.folderMillis
+    );
+    const latest = known[known.length - 1].folderMillis;
+    const applied = (
+      raw.prepare('select created_at from __drizzle_migrations').pluck().all() as unknown[]
+    )
+      .map(Number)
+      .sort((a, b) => a - b);
     if (applied.some((at) => at > latest)) throw new BackupProblem(RESTORE_PROBLEMS.newer);
-    if (applied.length === 0 || applied.some((at) => !known.includes(at)))
+    if (applied.length === 0 || applied.some((at, i) => at !== known[i]?.folderMillis))
       throw new BackupProblem(RESTORE_PROBLEMS.notBackup);
+
+    // Its schema must be exactly what those migrations make: no trigger, no other view, no column
+    // default, generated column, CHECK, index or foreign key changed by something else. Compared
+    // before anything in the file runs (migrating writes to its tables).
+    const expected = new Database(':memory:');
+    try {
+      for (const migration of known.slice(0, applied.length))
+        for (const statement of migration.sql) if (statement.trim()) expected.exec(statement);
+      if (JSON.stringify(schemaOf(raw)) !== JSON.stringify(schemaOf(expected)))
+        throw new BackupProblem(RESTORE_PROBLEMS.notBackup);
+    } finally {
+      expected.close();
+    }
   } catch (problem) {
     if (problem instanceof BackupProblem) throw problem;
     // SQLite itself refused the file ("file is not a database", "database disk image is malformed").
@@ -137,6 +223,19 @@ function checkCopy(copy: string, migrationsFolder: string): void {
     throw new BackupProblem(RESTORE_PROBLEMS.damaged);
   } finally {
     db?.$client.close();
+  }
+}
+
+/** Makes a rename in `folder` survive a power cut (where the file system allows it). */
+function syncFolder(folder: string): void {
+  let fd: number | undefined;
+  try {
+    fd = openSync(folder, 'r');
+    fsyncSync(fd);
+  } catch {
+    // Not every file system lets a folder be synced; the rename itself is still atomic.
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
 }
 
@@ -173,10 +272,18 @@ export function swapIn(
     throw problem;
   }
   current.$client.close();
-  // A clean close leaves no log; one left by another process belongs to the old file.
-  rmSync(`${databasePath}-wal`, { force: true });
-  rmSync(`${databasePath}-shm`, { force: true });
-  renameSync(checked, databasePath);
+  try {
+    // A clean close leaves no log; one left by another process belongs to the old file and must
+    // never be read as the backup's.
+    rmSync(`${databasePath}-wal`, { force: true });
+    rmSync(`${databasePath}-shm`, { force: true });
+    // Same folder, so one atomic rename: the path always names a whole database, the old or the new.
+    renameSync(checked, databasePath);
+  } catch (problem) {
+    removeWithLog(checked);
+    throw problem;
+  }
+  syncFolder(dirname(databasePath));
   const db = openDatabase(databasePath, migrationsFolder);
   db.$client.exec('delete from session');
   return { db, kept };

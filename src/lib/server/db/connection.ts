@@ -33,8 +33,16 @@ export function restoreBackup(bytes: Uint8Array, now: number, allowed?: (db: Db)
     instance = db;
     return kept;
   } catch (failure) {
-    // The app goes on with the database that is in place now.
-    if (!current.$client.open) instance = openDatabase(DATABASE_PATH);
+    // The app goes on with the database that is in place now; should even that not open, the next
+    // getDb() tries again rather than every request using the closed connection.
+    if (!current.$client.open) {
+      instance = undefined;
+      try {
+        getDb();
+      } catch (reopen) {
+        console.error('The database could not be opened again after a failed restore', reopen);
+      }
+    }
     throw failure;
   }
 }

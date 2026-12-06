@@ -79,7 +79,7 @@ describe('Restore a backup on "Create your account"', () => {
     const answers = await Promise.all([firstRun(backupOf('Albert')), firstRun(backupOf('Eve'))]);
     expect(answers).toEqual([
       { status: 303, location: '/login?restored' },
-      { status: 400, data: { start: 'restore', error: 'This server already has an account.' } }
+      { status: 403, data: { start: 'restore', error: 'This server already has an account.' } }
     ]);
     expect(names()).toEqual(['Albert']);
   });

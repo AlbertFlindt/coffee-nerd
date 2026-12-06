@@ -24,7 +24,7 @@
   const CHOICES: { value: Start; label: string }[] = [
     { value: 'new', label: 'New journal' },
     { value: 'move', label: 'Move my journal' },
-    { value: 'restore', label: 'Restore a backup' }
+    { value: 'restore', label: 'Restore backup' }
   ];
 
   function choose(value: Start) {

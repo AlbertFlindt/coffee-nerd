@@ -157,10 +157,12 @@ export const actions: Actions = {
           .from(user)
           .where(eq(user.id, admin.id))
           .get();
-        if (!row?.isAdmin) throw new BackupProblem('Only the administrator can restore a backup.');
+        if (!row?.isAdmin)
+          throw new BackupProblem('Only the administrator can restore a backup.', 403);
       });
     } catch (failure) {
-      if (failure instanceof BackupProblem) return fail(400, { restoreError: failure.message });
+      if (failure instanceof BackupProblem)
+        return fail(failure.status, { restoreError: failure.message });
       throw failure;
     }
     cookies.delete(SESSION_COOKIE, { path: '/' });

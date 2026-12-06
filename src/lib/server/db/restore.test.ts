@@ -117,6 +117,59 @@ describe('checking a backup before it is restored', () => {
     expect(problemOf(() => checkBackup(readFileSync(file), path))).toBe(RESTORE_PROBLEMS.notBackup);
   });
 
+  it.each([
+    ['a column the app does not have', 'alter table user add column x integer', null],
+    ['a view the app never makes', 'create view everyone as select * from user', null],
+    ['a unique index taken away', 'drop index user_name_key_unique', null],
+    ['an index of its own', 'create index extra on shot (brewed_at)', null]
+  ])('refuses a backup whose schema was changed: %s', (_, change, more) => {
+    const { folder, path } = server();
+    const file = join(dir, `schema-${counter++}.db`);
+    writeFileSync(file, backupOf('Bea'));
+    const raw = new Database(file);
+    raw.exec(change);
+    if (more) raw.exec(more);
+    raw.close();
+    expect(problemOf(() => checkBackup(readFileSync(file), path))).toBe(RESTORE_PROBLEMS.notBackup);
+    expect(leftovers(folder)).toEqual([]);
+  });
+
+  it.each([
+    ['user', '`is_admin` integer DEFAULT false', '`is_admin` integer DEFAULT true'],
+    ['server_settings', '"server_settings"."id" = 1', '1']
+  ])('refuses a backup whose %s table was changed in place: %s', (table, from, to) => {
+    const { path } = server();
+    const file = join(dir, `rebuilt-${counter++}.db`);
+    writeFileSync(file, backupOf('Bea'));
+    const raw = new Database(file);
+    const sql = raw
+      .prepare('select sql from sqlite_master where name = ?')
+      .pluck()
+      .get(table) as string;
+    expect(sql).toContain(from);
+    raw.unsafeMode(true);
+    raw.pragma('writable_schema = on');
+    raw
+      .prepare('update sqlite_master set sql = ? where name = ?')
+      .run(sql.replace(from, to), table);
+    raw.close();
+    expect(problemOf(() => checkBackup(readFileSync(file), path))).toBe(RESTORE_PROBLEMS.notBackup);
+  });
+
+  it('refuses a backup that skipped a migration (the migrator would never add it)', () => {
+    const { path } = server();
+    const file = join(dir, `gap-${counter++}.db`);
+    writeFileSync(file, backupOf('Bea'));
+    const raw = new Database(file);
+    raw
+      .prepare(
+        'delete from __drizzle_migrations where created_at = (select min(created_at) from __drizzle_migrations)'
+      )
+      .run();
+    raw.close();
+    expect(problemOf(() => checkBackup(readFileSync(file), path))).toBe(RESTORE_PROBLEMS.notBackup);
+  });
+
   it('refuses a backup from a newer Coffee Nerd, whose migrations this server does not have', () => {
     const { folder, path } = server();
     const file = join(dir, `newer-${counter++}.db`);

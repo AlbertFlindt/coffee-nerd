@@ -27,11 +27,11 @@ export const actions: Actions = {
         // Checked again at the moment of the swap: two first visits may race, or one may have just
         // created an account.
         restoreBackup(new Uint8Array(await file.arrayBuffer()), Date.now(), (db) => {
-          if (hasAccount(db)) throw new BackupProblem('This server already has an account.');
+          if (hasAccount(db)) throw new BackupProblem('This server already has an account.', 403);
         });
       } catch (failure) {
         if (failure instanceof BackupProblem)
-          return fail(400, { ...again, error: failure.message });
+          return fail(failure.status, { ...again, error: failure.message });
         throw failure;
       }
       cookies.delete(SESSION_COOKIE, { path: '/' });
