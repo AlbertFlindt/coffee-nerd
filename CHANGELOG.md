@@ -23,6 +23,10 @@ Milestone 2.x on the way: a household shares one server.
   password at its next sign-in.
 
 ### Changed
+- **Ready for several at once.** Wrong passwords are limited per account name and per address
+  instead of once for the whole server, so one person mistyping no longer makes everyone wait,
+  and signing in to your own account no longer clears the count of guesses at another. Saves
+  from several people at the same moment wait their turn instead of failing.
 - **Download backup** moved from Settings into Administration, for the administrator only: the
   file holds every account's journal and password. Everyone keeps their own journal with
   **Export everything**.

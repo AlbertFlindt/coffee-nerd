@@ -31,6 +31,7 @@ export const ALONE = [
   'tab-plain-http.test.ts',
   'tab-queue.test.ts',
   'tab-settings.test.ts',
+  'tab-several-at-once.test.ts',
   'tab-single-sign-on.test.ts',
   'tab-tags.test.ts',
   'tab-update.test.ts',

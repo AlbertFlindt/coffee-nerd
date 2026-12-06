@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 import Database from 'better-sqlite3';
 import { accountName, accountNameKey } from '../src/lib/server/auth/account-name.js';
 import { hashPassword } from '../src/lib/server/auth/password.js';
+import { setUpConnection } from '../src/lib/server/db/sqlite.js';
 
 const MIN_LENGTH = 8;
 const path = process.env.DATABASE_PATH || './data/coffee-nerd.db';
@@ -45,6 +46,8 @@ function fail(message) {
 }
 
 const db = new Database(path, { fileMustExist: true });
+// Waits for the app's writes rather than failing while it runs (sqlite.js).
+setUpConnection(db);
 // The administrator first (the oldest, should there be several), then the other accounts, oldest first.
 const users = db.prepare('select id, name from user order by is_admin desc, created_at, id').all();
 if (users.length === 0) fail('There is no account yet. Open the app to create it.');

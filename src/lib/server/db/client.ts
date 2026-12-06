@@ -9,6 +9,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { accountNameKey } from '../auth/account-name.js';
 import { MIGRATIONS_FOLDER } from './paths';
 import { rematchRecipesByDose } from './rematch';
+import { setUpConnection } from './sqlite.js';
 import * as schema from './schema';
 
 export type Db = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
@@ -19,8 +20,7 @@ export type Queryable = BaseSQLiteDatabase<'sync', RunResult, typeof schema>;
 export function openDatabase(path: string, migrationsFolder = MIGRATIONS_FOLDER): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const client = new Database(path);
-  client.pragma('journal_mode = WAL');
-  client.pragma('foreign_keys = ON');
+  setUpConnection(client);
   const db = drizzle(client, { schema });
   // Views are made after migrating, so a migration can rebuild the tables they read (schema.ts).
   client.exec('drop view if exists shot_facts');

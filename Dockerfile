@@ -39,6 +39,7 @@ COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/scripts/reset-password.mjs ./scripts/reset-password.mjs
 COPY --from=build /app/src/lib/server/auth/password.js ./src/lib/server/auth/password.js
 COPY --from=build /app/src/lib/server/auth/account-name.js ./src/lib/server/auth/account-name.js
+COPY --from=build /app/src/lib/server/db/sqlite.js ./src/lib/server/db/sqlite.js
 COPY package.json ./
 RUN mkdir -p /data && chown node:node /data
 USER node

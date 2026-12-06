@@ -70,6 +70,13 @@ The app then walks you through your machine, grinder, basket, My Setup and first
 ### Behind a reverse proxy
 Point your proxy to port 3000 and forward `X-Forwarded-Proto`, so the sign-in cookie is marked secure. If the proxy changes the host name, forward `X-Forwarded-Host` too, or forms are refused.
 
+Wrong passwords are limited per account name (5 in 15 minutes) and per address (20). Behind a proxy every request comes from the proxy's address, so the second limit is shared by everyone unless you tell the app where the browser's address is. If the app is reachable only through the proxy and no forward-auth proxy (below) is set:
+
+```yaml
+ADDRESS_HEADER: X-Forwarded-For   # the header your proxy sets
+XFF_DEPTH: 1                      # how many proxies are in front of the app
+```
+
 ### Single sign-on
 Sign in with your homelab's login as well as the password, which keeps working. Set it on the container's `environment:`, restart, then sign in with the password and link it under Settings › **Sign-in**. Nothing signs in until it is linked there.
 

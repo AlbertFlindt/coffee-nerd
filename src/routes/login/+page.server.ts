@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { attemptSignIn } from '#lib/server/auth/account.ts';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '#lib/server/auth/session.ts';
-import { passwordGuesses as throttle } from '#lib/server/auth/throttle.ts';
+import { clientAddress, passwordGuesses as throttle } from '#lib/server/auth/throttle.ts';
 import { getDb } from '#lib/server/db/connection.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -30,7 +30,7 @@ function ssoProblem(name: string, problem: string | null): string | null {
 }
 
 export const actions: Actions = {
-  default: async ({ request, cookies }) => {
+  default: async ({ request, cookies, getClientAddress }) => {
     const form = await request.formData();
     const name = String(form.get('name') ?? '');
     const now = Date.now();
@@ -38,8 +38,11 @@ export const actions: Actions = {
     const attempt = await attemptSignIn(
       db,
       throttle,
-      name,
-      String(form.get('password') ?? ''),
+      {
+        name,
+        password: String(form.get('password') ?? ''),
+        address: clientAddress(getClientAddress)
+      },
       now
     );
     if (attempt.outcome === 'throttled')
