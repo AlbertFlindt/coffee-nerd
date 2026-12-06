@@ -9,7 +9,10 @@ import type { RequestHandler } from './$types';
 // "Download backup" in Administration: the whole database as one file, without sign-ins. It holds every
 // account's journal and password hash, so only the administrator gets it (403 for anyone else).
 export const POST: RequestHandler = ({ locals }) => {
-  const admin = requireAdministrator(locals.user);
+  const admin = requireAdministrator(
+    locals.user,
+    'Only the administrator can download the backup of this server.'
+  );
   const db = getDb();
   const { timeZone } = loadSettings(db, admin.id);
   return download(

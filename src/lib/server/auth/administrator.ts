@@ -6,10 +6,19 @@ import type { Queryable } from '../db/client';
 import { user } from '../db/schema';
 import type { SignedInUser } from './session';
 
-/** The signed-in administrator; 401 when no one is signed in, 403 for any other account. */
-export function requireAdministrator(signedIn: SignedInUser | null): SignedInUser {
+/** What a 403 says when another account opens an administrator page. */
+export const ADMINISTRATOR_PAGE = 'Only the administrator can open this page.';
+
+/**
+ * The signed-in administrator; 401 when no one is signed in, 403 for any other account, saying
+ * `refusal` (a page's by default; a download or an action says what it refused).
+ */
+export function requireAdministrator(
+  signedIn: SignedInUser | null,
+  refusal = ADMINISTRATOR_PAGE
+): SignedInUser {
   if (!signedIn) error(401);
-  if (!signedIn.isAdmin) error(403, 'Only the administrator can open this page.');
+  if (!signedIn.isAdmin) error(403, refusal);
   return signedIn;
 }
 
