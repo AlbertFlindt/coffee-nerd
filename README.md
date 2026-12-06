@@ -38,7 +38,7 @@
 | **Sign-in**   | A password, and single sign-on with your homelab's login (OpenID Connect or a sign-in proxy).              |
 
 ## Requirements
-- A x86-64 server with Docker.
+- A server with Docker, 64-bit: x86-64 (amd64) or ARM (arm64: a Raspberry Pi 4 or 5 with a 64-bit OS, most NAS). Docker pulls the image for your server by itself.
 - For installing on a phone and using it offline setup a reverse proxy for https.
 
 ## Installation

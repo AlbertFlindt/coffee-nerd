@@ -87,13 +87,25 @@ jobs:
             test-results/
           retention-days: 7
 
-  docker:
-    name: Docker image
-    runs-on: ubuntu-24.04
+  docker-build:
+    # Each architecture is built and tested natively on its own runner (no emulation), so every
+    # image the publish jobs push ran here first.
+    name: Docker image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: docker build --tag coffee-nerd:ci .
+      - name: The image is built for ${{ matrix.arch }}
+        run: test "$(docker image inspect --format '{{.Architecture}}' coffee-nerd:ci)" = "${{ matrix.arch }}"
       - name: Container serves /health
         run: |
           docker run --detach --name coffee-nerd --publish 3000:3000 coffee-nerd:ci
@@ -118,16 +130,27 @@ jobs:
         if: >-
           github.event_name == 'push'
           || github.event.pull_request.head.repo.full_name == github.repository
-        run: docker save coffee-nerd:ci | gzip > coffee-nerd.tar.gz
+        run: docker save coffee-nerd:ci | gzip > coffee-nerd-${{ matrix.arch }}.tar.gz
       - uses: actions/upload-artifact@v7
         if: >-
           github.event_name == 'push'
           || github.event.pull_request.head.repo.full_name == github.repository
         with:
-          name: image
-          path: coffee-nerd.tar.gz
+          name: image-${{ matrix.arch }}
+          path: coffee-nerd-${{ matrix.arch }}.tar.gz
           retention-days: 1
           compression-level: 0
+
+  docker:
+    # The required check: passes only when the image built and passed on every architecture.
+    name: Docker image
+    needs: docker-build
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every architecture passed
+        run: test "${{ needs.docker-build.result }}" = success
 
   version:
     # Every merge that changes the app publishes a pre-release of the version on main, so such a
@@ -171,7 +194,8 @@ jobs:
     name: Publish image
     # Every merge to main becomes ghcr.io/<owner>/coffee-nerd:sha-<commit>, which the release
     # workflow tags as :pre-release, or as :X.Y.Z, :latest and :pre-release for a stable release (image-cleanup.yml
-    # deletes the others). It is the image the Docker image job tested, not a new build.
+    # deletes the others). It holds the amd64 and arm64 images the Docker image jobs tested, not
+    # new builds.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [checks, e2e, docker]
     runs-on: ubuntu-24.04
@@ -180,22 +204,29 @@ jobs:
       contents: read
       packages: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
       - uses: actions/download-artifact@v8
         with:
-          name: image
-      - run: gunzip -c coffee-nerd.tar.gz | docker load
+          pattern: image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+      - id: tag
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Push
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker tag coffee-nerd:ci "$image:sha-${GITHUB_SHA::7}"
-          docker push "$image:sha-${GITHUB_SHA::7}"
+        uses: ./.github/actions/push-image
+        with:
+          tag: ${{ steps.tag.outputs.tag }}
+          tarballs: ${{ runner.temp }}/images
 
   publish-pr:
     name: Publish pull request image
     # Every pull request from this repository becomes ghcr.io/<owner>/coffee-nerd:pr-<number>, renewed
-    # on each push once the tests pass, to try on a test server before merging. The build it replaces is deleted; pr-image-cleanup.yml deletes the last one when the
-    # pull request is merged or closed.
+    # on each push once the tests pass, to try on a test server before merging (amd64 and arm64).
+    # The build it replaces is deleted; pr-image-cleanup.yml deletes the last one when the pull
+    # request is merged or closed.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs: [checks, e2e, docker]
     runs-on: ubuntu-24.04
@@ -203,24 +234,37 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
       - uses: actions/download-artifact@v8
         with:
-          name: image
-      - run: gunzip -c coffee-nerd.tar.gz | docker load
+          pattern: image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
-      - name: Push, then delete the build it replaces
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
+      - name: Find the build it replaces
+        id: before
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
           versions="/users/${{ github.repository_owner }}/packages/container/coffee-nerd/versions"
-          tagged() { gh api --paginate "$versions" --jq ".[] | select(.metadata.container.tags | index(\"pr-$PR\")) | .id"; }
-          before=$(tagged)
-          docker tag coffee-nerd:ci "$image:pr-$PR"
-          docker push "$image:pr-$PR"
-          if [ -n "$before" ] && [ "$before" != "$(tagged)" ]; then
-            gh api --method DELETE "$versions/$before"
-            echo "Deleted the previous pr-$PR build (version $before)."
+          echo "id=$(gh api --paginate "$versions" --jq ".[] | select(.metadata.container.tags | index(\"pr-$PR\")) | .id")" >> "$GITHUB_OUTPUT"
+      - name: Push
+        uses: ./.github/actions/push-image
+        with:
+          tag: pr-${{ github.event.pull_request.number }}
+          tarballs: ${{ runner.temp }}/images
+      # Its amd64 and arm64 images are left untagged; image-cleanup.yml deletes them.
+      - name: Delete the build it replaces
+        env:
+          BEFORE: ${{ steps.before.outputs.id }}
+        run: |
+          versions="/users/${{ github.repository_owner }}/packages/container/coffee-nerd/versions"
+          tagged=$(gh api --paginate "$versions" --jq ".[] | select(.metadata.container.tags | index(\"pr-$PR\")) | .id")
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "$tagged" ]; then
+            gh api --method DELETE "$versions/$BEFORE"
+            echo "Deleted the previous pr-$PR build (version $BEFORE)."
           fi

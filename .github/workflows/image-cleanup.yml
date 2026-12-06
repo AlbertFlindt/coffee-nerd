@@ -5,10 +5,11 @@ name: Image cleanup
 # pre-release, see release.yml) and the images of open pull requests. After each release run it deletes:
 # - older releases, and old version-named pre-release images (:X.Y.Z-pre, from before
 #   :pre-release);
-# - commit images (sha-<commit>, the old :main, untagged) older than an hour, unless a kept release
-#   points to them: release.yml tags a release as a manifest list that points to the sha-<commit>
-#   image, so deleting that image would break the release. The hour leaves time for release.yml to
-#   tag the newest one;
+# - commit images (sha-<commit>, the old :main, untagged) older than an hour, unless a kept tag
+#   points to them. Every tag is a manifest list (see .github/actions/push-image) that points to
+#   an untagged image per architecture (amd64, arm64), so deleting those would break the tag: the
+#   images that a kept release or an open pull request's tag points to are kept. The hour leaves
+#   time for release.yml to tag the newest commit image;
 # - pull request images whose pull request is closed (pr-image-cleanup.yml can miss one when a pull
 #   request is merged before its image is pushed).
 # A pull request that changes this file runs it as a dry run: it lists what it would delete.
@@ -60,9 +61,9 @@ jobs:
             def release: test("^[0-9]+\\.[0-9]+\\.[0-9]+(-pre(\\.[0-9]+)?)?$");
             def build: startswith("sha-") or . == "main";'
 
-          # Images a kept release's manifest list points to.
+          # Images the manifest list of a kept release or a pull request points to.
           : > "$RUNNER_TEMP/protected"
-          for digest in $(jq -r --slurpfile kept "$RUNNER_TEMP/kept.json" "$defs"' select(any(.tags[]; kept)) | .digest' "$RUNNER_TEMP/versions.jsonl"); do
+          for digest in $(jq -r --slurpfile kept "$RUNNER_TEMP/kept.json" "$defs"' select(any(.tags[]; kept or startswith("pr-"))) | .digest' "$RUNNER_TEMP/versions.jsonl"); do
             docker buildx imagetools inspect --raw "$image@$digest" \
               | jq -r '.manifests[]?.digest' >> "$RUNNER_TEMP/protected"
           done

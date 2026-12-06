@@ -1,0 +1,47 @@
+name: Push the tested images as one multi-platform tag
+description: >-
+  Loads the image tarballs the Docker image jobs saved (one per architecture), pushes each, and
+  tags them together as ghcr.io/<owner>/coffee-nerd:<tag>, a manifest list that Docker resolves to
+  the server's architecture. The per-architecture images are pushed under the same tag one after
+  the other, so once the list takes the tag they are untagged and only reachable through it.
+  image-cleanup.yml keeps the images a kept tag points to. Needs a docker login to ghcr.io.
+inputs:
+  tag:
+    description: The tag to publish, e.g. sha-1234567 or pr-12
+    required: true
+  tarballs:
+    description: Directory holding coffee-nerd-<arch>.tar.gz for every architecture
+    required: true
+  platforms:
+    description: The architectures the tag must hold
+    default: amd64 arm64
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        DIR: ${{ inputs.tarballs }}
+        PLATFORMS: ${{ inputs.platforms }}
+      run: |
+        set -euo pipefail
+        image="ghcr.io/${GITHUB_REPOSITORY,,}"
+        sources=()
+        for arch in $PLATFORMS; do
+          gunzip -c "$DIR/coffee-nerd-$arch.tar.gz" | docker load
+          loaded=$(docker image inspect --format '{{.Architecture}}' coffee-nerd:ci)
+          [ "$loaded" = "$arch" ] || { echo "::error::coffee-nerd-$arch.tar.gz holds a $loaded image."; exit 1; }
+          docker tag coffee-nerd:ci "$image:$TAG"
+          docker push "$image:$TAG"
+          digest=$(docker buildx imagetools inspect "$image:$TAG" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "$arch: $digest"
+          sources+=("$image@$digest")
+          docker rmi coffee-nerd:ci "$image:$TAG" >/dev/null
+        done
+        docker buildx imagetools create --tag "$image:$TAG" "${sources[@]}"
+        docker buildx imagetools inspect "$image:$TAG"
+        # The tag must list exactly these platforms (attestations, if any, show as unknown).
+        got=$(docker buildx imagetools inspect --raw "$image:$TAG" \
+          | jq -r '[.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort | join(" ")')
+        want=$(echo "$PLATFORMS" | tr ' ' '\n' | sort | paste -sd ' ')
+        [ "$got" = "$want" ] || { echo "::error::$image:$TAG holds $got, not $want."; exit 1; }
