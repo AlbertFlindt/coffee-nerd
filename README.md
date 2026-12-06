@@ -70,10 +70,10 @@ The app then walks you through your machine, grinder, basket, My Setup and first
 ### Behind a reverse proxy
 Point your proxy to port 3000 and forward `X-Forwarded-Proto`, so the sign-in cookie is marked secure. If the proxy changes the host name, forward `X-Forwarded-Host` too, or forms are refused.
 
-Wrong passwords are limited per account name (5 in 15 minutes) and per address (20). Behind a proxy every request comes from the proxy's address, so the second limit is shared by everyone unless you tell the app where the browser's address is. If the app is reachable only through the proxy and no forward-auth proxy (below) is set:
+Wrong passwords are limited per account name (5 in 15 minutes) and per address (20). Behind a proxy every request comes from the proxy's address, so the second limit is shared by everyone unless you tell the app where the browser's address is. Do this only if the app is reachable through the proxy alone (anyone else could send the header), and not with a forward-auth proxy (below): that one is trusted by the address the connection comes from, so the app refuses to start with both set, and the address limit is then the proxy's.
 
 ```yaml
-ADDRESS_HEADER: X-Forwarded-For   # the header your proxy sets
+ADDRESS_HEADER: X-Forwarded-For   # the header your proxy sets; never together with TRUSTED_HEADER
 XFF_DEPTH: 1                      # how many proxies are in front of the app
 ```
 
@@ -89,7 +89,7 @@ OIDC_CLIENT_SECRET: <the client secret>
 OIDC_NAME: Pocket ID                   # the name on the button
 ```
 
-**A forward-auth proxy** (Tinyauth, Authelia, oauth2-proxy …) that names the signed-in user in a header: set the header and the address the proxy connects from (IP or CIDR, comma-separated). Only requests from those addresses may sign in by header, so the app must not also be reachable around the proxy, and `ADDRESS_HEADER` must not be set.
+**A forward-auth proxy** (Tinyauth, Authelia, oauth2-proxy …) that names the signed-in user in a header: set the header and the address the proxy connects from (IP or CIDR, comma-separated). Only requests from those addresses may sign in by header, so the app must not also be reachable around the proxy, and `ADDRESS_HEADER` must not be set (the app refuses to start with it).
 
 ```yaml
 TRUSTED_HEADER: Remote-User

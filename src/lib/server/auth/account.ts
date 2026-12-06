@@ -205,7 +205,7 @@ export async function changePassword(
     throw new AccountError('Choose a new password other than your current one.');
   const row = db.select().from(user).where(eq(user.id, userId)).get();
   if (!row) throw new AccountError('This account no longer exists.');
-  const attempt = { account: row.nameKey, address: from.address };
+  const attempt = { account: row.nameKey, address: from.address, exists: true };
   if (throttle.retryAfter(attempt, now) > 0) return 'throttled';
   throttle.recordFailure(attempt, now);
   if (!(await verifyPassword(input.current, row.passwordHash))) return 'wrong';
@@ -287,7 +287,12 @@ export async function attemptSignIn(
   input: { name: string; password: string; address: string },
   now: number
 ): Promise<SignInAttempt> {
-  const attempt = { account: accountNameKey(input.name), address: input.address };
+  const attempt = {
+    account: accountNameKey(input.name),
+    address: input.address,
+    // Looked up for every name, so a name no account has takes no less time.
+    exists: accountNamed(db, input.name) !== undefined
+  };
   if (throttle.retryAfter(attempt, now) > 0) return { outcome: 'throttled' };
   throttle.recordFailure(attempt, now);
   const signedIn = await signIn(db, input.name, input.password);

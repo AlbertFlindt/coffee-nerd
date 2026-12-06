@@ -133,4 +133,16 @@ describe('memory', () => {
     throttle.recordFailure({ account: 'later', address: 'later' }, T0 + 16 * MINUTE);
     expect(throttle.keys).toBe(2);
   });
+
+  it("cannot be used to push an account's failures out: a flood of other names leaves them counted", async () => {
+    await wrong('Albert', 5);
+    // Someone with many addresses sends wrong passwords for more names than are kept.
+    for (let i = 0; i < 12_000; i++)
+      throttle.recordFailure({ account: `flood-${i}`, address: `10.0.${i >> 8}.${i & 255}` }, T0);
+    expect(await attempt('Albert', 'espresso-at-dawn', ELSEWHERE)).toBe('throttled');
+    // Once 15 minutes old they go, like any other.
+    expect(await attempt('Albert', 'espresso-at-dawn', ELSEWHERE, T0 + 15 * MINUTE)).toBe(
+      'signed_in'
+    );
+  });
 });

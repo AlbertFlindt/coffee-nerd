@@ -5,7 +5,8 @@
 // - per address the request comes from: after 20 wrong passwords within 15 minutes, whatever the
 //   names, that address waits a minute, so trying a few passwords at each of many names is no faster.
 //   Behind a reverse proxy every request comes from the proxy's address unless ADDRESS_HEADER says
-//   where to read the browser's; then this limit is one for everyone behind the proxy.
+//   where to read the browser's; then this limit is one for everyone behind the proxy. ADDRESS_HEADER
+//   and a sign-in proxy (TRUSTED_HEADER) exclude each other: the server refuses to start with both.
 // Signing in and the current password asked on Change password both count. An attempt counts before
 // its password is checked, so many sent at once are limited like many sent one after another. A right
 // password takes back only its own attempt: no other failure is cleared, not even its account's,
@@ -18,15 +19,22 @@ export const ADDRESS_FAILURES = 20;
 /** At most this many names, and as many addresses, are kept; the longest quiet ones go first. */
 const MAX_KEYS = 10_000;
 
-/** Failure times per key, each list holding only the last 15 minutes. */
+/**
+ * Failure times per key, each list holding only the last 15 minutes. Kept keys (the names of existing
+ * accounts) are never pushed out by the cap, only by time: otherwise sending wrong passwords for
+ * 10,000 made-up names, from many addresses, would wipe an account's failures and buy fresh guesses.
+ * There are at most as many of them as there are accounts.
+ */
 class FailureLog {
   private failures = new Map<string, number[]>();
+  private kept = new Map<string, number[]>();
 
   constructor(private readonly max: number) {}
 
   private recent(key: string, now: number): number[] {
-    const times = (this.failures.get(key) ?? []).filter((t) => now - t < WINDOW);
-    if (times.length === 0) this.failures.delete(key);
+    const map = this.kept.has(key) ? this.kept : this.failures;
+    const times = (map.get(key) ?? []).filter((t) => now - t < WINDOW);
+    if (times.length === 0) map.delete(key);
     return times;
   }
 
@@ -36,38 +44,44 @@ class FailureLog {
     return Math.max(0, recent[recent.length - 1] + WAIT - now);
   }
 
-  record(key: string, now: number): void {
+  record(key: string, now: number, keep = false): void {
     const times = [...this.recent(key, now), now];
-    // Re-inserted, so the map runs from the key that failed longest ago to the latest.
+    // Re-inserted, so each map runs from the key that failed longest ago to the latest.
     this.failures.delete(key);
-    this.failures.set(key, times);
-    this.sweep(now);
+    this.kept.delete(key);
+    (keep ? this.kept : this.failures).set(key, times);
+    this.sweep(this.failures, now, MAX_KEYS);
+    this.sweep(this.kept, now, Infinity);
   }
 
   withdraw(key: string, at: number): void {
-    const times = this.failures.get(key);
+    const map = this.kept.has(key) ? this.kept : this.failures;
+    const times = map.get(key);
     const index = times?.lastIndexOf(at) ?? -1;
     if (index < 0) return;
     times!.splice(index, 1);
-    if (times!.length === 0) this.failures.delete(key);
+    if (times!.length === 0) map.delete(key);
   }
 
   /** Drops keys from the front while their last failure has expired or there are too many. */
-  private sweep(now: number): void {
-    for (const [key, times] of this.failures) {
+  private sweep(map: Map<string, number[]>, now: number, max: number): void {
+    for (const [key, times] of map) {
       const expired = times.length === 0 || now - times[times.length - 1] >= WINDOW;
-      if (!expired && this.failures.size <= MAX_KEYS) break;
-      this.failures.delete(key);
+      if (!expired && map.size <= max) break;
+      map.delete(key);
     }
   }
 
   get size(): number {
-    return this.failures.size;
+    return this.failures.size + this.kept.size;
   }
 }
 
-/** Who an attempt is from and for: the account name's key and the request's address. */
-export type Attempt = { account: string; address: string };
+/**
+ * Who an attempt is from and for: the account name's key and the request's address; `exists` when an
+ * account has that name, so its failures are kept whatever else comes in.
+ */
+export type Attempt = { account: string; address: string; exists?: boolean };
 
 export class SignInThrottle {
   private accounts = new FailureLog(ACCOUNT_FAILURES);
@@ -82,7 +96,7 @@ export class SignInThrottle {
   }
 
   recordFailure(attempt: Attempt, now: number): void {
-    this.accounts.record(attempt.account, now);
+    this.accounts.record(attempt.account, now, attempt.exists);
     this.addresses.record(addressKey(attempt.address), now);
   }
 

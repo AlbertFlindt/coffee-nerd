@@ -136,10 +136,10 @@ test('two accounts saving shots at the same moment: every shot is saved, each in
   const statuses = await Promise.all([sendShots(demo, EACH), sendShots(bea, EACH)]);
   expect(statuses.flat()).toEqual(Array(2 * EACH).fill(303));
 
-  const after = { demo: shotsOf('Demo'), bea: shotsOf('Bea') };
-  expect(after.demo.shots).toBe(before.shots + 3 + EACH);
-  expect(after.bea).toEqual({ shots: 3 + EACH, beans: ['Bea’s bean'] });
-  expect(after.demo.beans).not.toContain('Bea’s bean');
+  // A save the phone kept to send later (the shot queue) may land a moment after its "Shot saved".
+  await expect.poll(() => shotsOf('Demo').shots).toBe(before.shots + 3 + EACH);
+  await expect.poll(() => shotsOf('Bea')).toEqual({ shots: 3 + EACH, beans: ['Bea’s bean'] });
+  expect(shotsOf('Demo').beans).not.toContain('Bea’s bean');
 
   // Each journal shows its own shots only.
   await bea.goto('/journal');

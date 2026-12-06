@@ -63,7 +63,8 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
 - **A one-time password does not expire:** it works until it is replaced, however long it sits on
   paper. The administrator can give a new one at any time, which ends the old one.
 - **Sign-in limits live in memory:** a restart forgets them. Behind a reverse proxy the per-address
-  limit is one for everyone unless `ADDRESS_HEADER` is set (README).
+  limit is one for everyone unless `ADDRESS_HEADER` is set (README; never with a sign-in proxy).
+  A wrong password a minute keeps that name waiting (SPEC §3, Sign-in limits).
 - **The backup copies every account** on the server, password hashes included, so only the administrator can download it.
 - **Import:** outside Docker, `node build` takes files up to 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 - **Editing a shot on an exact tie** between two recipes: the form and the server can pick a
