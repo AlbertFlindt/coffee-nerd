@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type Db } from '../db/client';
 import { createAccount } from './account';
 import {
+  issuerUpToSlash,
   linkedSignIns,
   oidcIdentity,
   proxyUserOf,
@@ -23,6 +24,33 @@ const OIDC = {
   OIDC_CLIENT_SECRET: 'not-a-real-secret'
 };
 const PROXY = { TRUSTED_HEADER: 'Remote-User', TRUSTED_PROXY: '172.18.0.0/16, 10.0.0.5, fd00::1' };
+
+describe('the issuer the provider names', () => {
+  it("Authentik's issuer ends in a slash; an address copied without it still finds the provider", () => {
+    const configured = new URL('https://auth.home.example/application/o/coffee-nerd');
+    const named = 'https://auth.home.example/application/o/coffee-nerd/';
+    expect(issuerUpToSlash(configured, named)?.href).toBe(named);
+  });
+
+  it('an address with a slash the provider does not use finds it too', () => {
+    const configured = new URL('https://sso.home.example/realms/home/');
+    expect(issuerUpToSlash(configured, 'https://sso.home.example/realms/home')?.href).toBe(
+      'https://sso.home.example/realms/home'
+    );
+  });
+
+  it('a different issuer is still refused', () => {
+    const configured = new URL('https://auth.home.example/application/o/coffee-nerd/');
+    expect(issuerUpToSlash(configured, 'https://auth.home.example/application/o/other/')).toBe(
+      null
+    );
+    expect(issuerUpToSlash(configured, 'https://evil.example/application/o/coffee-nerd')).toBe(
+      null
+    );
+    expect(issuerUpToSlash(configured, undefined)).toBe(null);
+    expect(issuerUpToSlash(configured, 'not a url')).toBe(null);
+  });
+});
 
 describe('single sign-on settings', () => {
   it('with no single sign-on variables, only the password signs in', () => {

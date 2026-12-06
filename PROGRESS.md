@@ -32,9 +32,9 @@ request template.
 
 **Not verified:**
 - The arm64 image on a real Raspberry Pi or NAS: CI builds and tests it on GitHub's arm64 runner.
-- Single sign-on against a real provider or proxy: CI signs in through a test OpenID Connect provider
-  (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine, not Pocket ID, Authelia,
-  Authentik or Tinyauth.
+- Single sign-on against a running Pocket ID, Authelia, Authentik or Tinyauth: the README setups are
+  written from each one's docs and checked against the code, and CI signs in through a test provider
+  with their quirks (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine.
 - Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
   Safari's engine (`tests/e2e/safari-shot.test.ts`); WebKit doesn't run on the Arch development machine.
 
