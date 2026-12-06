@@ -7,16 +7,24 @@ import { SESSION_COOKIE, sessionCookieOptions, validateSession } from '#lib/serv
 import { proxyUserOf, userByProxyUser } from '#lib/server/auth/single-sign-on.ts';
 import { passwordSignInOn, ssoMakesAccounts } from '#lib/server/auth/server-settings.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
+import { automaticBackups } from '#lib/server/backups/automatic.ts';
 import { getDb } from '#lib/server/db/connection.ts';
 import { firstStep, stepUrl } from '#lib/server/first-run.ts';
 import { CHOOSE_PASSWORD, OFFLINE_COPY_HEADER } from '#lib/offline.ts';
 
 // Open the database, apply migrations and read the sign-in settings at startup, so a broken database
-// or a half-set single sign-on fails fast.
+// or a half-set single sign-on fails fast. Then the automatic backups start (never in the build or in
+// Vitest, which do not run this either way).
 export const init: ServerInit = () => {
-  if (building) return;
+  if (building || process.env.VITEST) return;
   getDb();
   ssoConfig();
+  try {
+    automaticBackups.start();
+  } catch (problem) {
+    // Backups never keep the server from starting; Administration shows what they lack.
+    console.error('Automatic backups could not start', problem);
+  }
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

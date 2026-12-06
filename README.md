@@ -157,6 +157,7 @@ Run `docker compose pull && docker compose up -d`. Your shots stay in the `data`
 
 ## Back up and restore
 **Back up** in the app: Settings › **Administration** › **Download backup** saves the whole database as one file, `coffee-nerd-backup-<date>.db`. Only the administrator (the first account) has it. Keep it somewhere private: it holds every account's journal, including the passwords in scrambled form. Everyone else keeps their own journal with **Export everything**.
+**Automatic backups:** every night at 03:00 (the administrator's time zone) the server also writes a backup into `/data/backups` and keeps the last 7, as `coffee-nerd-automatic-backup-<date>.db`. They are listed in Settings › **Administration** › **Automatic backups**, each to download or restore. Keep `/data` on a volume (the compose file above mounts `data:/data`). The backups live on that same volume, so a lost disk takes them too: copy them somewhere else as well, for example `docker compose cp coffee-nerd:/data/backups ./coffee-nerd-backups` from a nightly job on another machine. If a backup fails (a full disk), Administration says so.
 **Export shots**: a CSV for spreadsheets
 **Export everything**: Export everything to a  JSON.
 

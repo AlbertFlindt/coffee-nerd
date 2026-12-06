@@ -67,7 +67,9 @@ describe('Administration', () => {
       // No single sign-on: nothing to choose.
       signIn: null,
       // The largest backup the server takes: adapter-node's 512 KB, as BODY_SIZE_LIMIT is not set.
-      restoreLimit: 512 * 1024
+      restoreLimit: 512 * 1024,
+      // automatic.test.ts tests these on a folder of its own.
+      automatic: expect.objectContaining({ next: expect.stringMatching(/ at 03:00$/) })
     });
   });
 
