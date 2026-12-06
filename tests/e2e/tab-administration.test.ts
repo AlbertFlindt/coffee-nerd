@@ -109,6 +109,28 @@ test('the administrator opens Administration from Settings, sees the accounts an
   await page.getByRole('link', { name: /^Accounts and backup/ }).click();
   await expect(page.getByText('Administration needs a connection.')).toBeVisible();
   await page.context().setOffline(false);
+
+  // Opened online, then offline: "Download backup" downloads nothing, the page stays and its
+  // "Offline" line says why (the service worker answers the form, docs/SPEC.md §6).
+  await page.goto('/settings/administration');
+  await expect(page.getByRole('heading', { name: 'Administration', level: 1 })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.context().setOffline(true);
+  let downloaded = false;
+  page.on('download', () => (downloaded = true));
+  await page.getByRole('button', { name: /^Download backup/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: /offline/i })).toHaveText(
+    'You are offline. This needs a connection, so nothing was changed.'
+  );
+  await expect(page.getByRole('heading', { name: 'Administration', level: 1 })).toBeVisible();
+  expect(downloaded).toBe(false);
+  // Back online, it downloads again.
+  await page.context().setOffline(false);
+  const [again] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /^Download backup/ }).click()
+  ]);
+  expect(again.suggestedFilename()).toMatch(/^coffee-nerd-backup-\d{4}-\d{2}-\d{2}\.db$/);
   await page.context().close();
 });
 
@@ -129,6 +151,9 @@ test('another account sees no Administration or backup and gets 403 on both', as
   const backup = await page.request.post('/settings/backup', { headers: { origin } });
   expect(backup.status()).toBe(403);
   expect(backup.headers()['content-type']).not.toContain('sqlite');
+  expect(await backup.text()).toContain(
+    'Only the administrator can download the backup of this server.'
+  );
 
   const response = await page.goto('/settings/administration');
   expect(response?.status()).toBe(403);
