@@ -98,26 +98,38 @@ The app asks for the `openid` scope only, sends the secret as HTTP basic auth an
   ```
 - **Authentik**: Applications › New Application, provider type OAuth2/OpenID, client type Confidential, a strict redirect URI as above. Keep a signing key (RS256), no encryption key and the subject mode "Based on the User's hashed ID". `OIDC_ISSUER` is the provider's **OpenID Configuration Issuer**, `https://<authentik>/application/o/<application slug>/`.
 
-**A forward-auth proxy** (Tinyauth, Authelia, oauth2-proxy …) that names the signed-in user in a header: set the header and the address the proxy connects from (IP or CIDR, comma-separated). Only requests from those addresses may sign in by header, so the app must not also be reachable around the proxy, and `ADDRESS_HEADER` must not be set.
+**A forward-auth proxy** (Tinyauth, Authelia, oauth2-proxy …) that names the signed-in user in a header: set the header and the address the proxy connects from (IP or CIDR, comma-separated). Coffee Nerd believes that header from those addresses, so:
+
+- **Every request** to the app goes through the forward-auth check: no paths left out of it, and the app not reachable around the proxy.
+- **The proxy replaces a `Remote-User` the browser sends** with the one from the auth answer, or removes it. Otherwise anybody can sign in by sending the header. Traefik's `authResponseHeaders` does this, Caddy's `copy_headers` from 2.11.2 on; the `request_header` line below covers older versions.
+- **Docker:** give the network the proxy and the app share a fixed subnet (`ipam: config: - subnet: 172.30.0.0/24` under `networks:`), so the proxy's address stays inside `TRUSTED_PROXY` across restarts. `ADDRESS_HEADER` must not be set.
 
 ```yaml
 TRUSTED_HEADER: Remote-User
-TRUSTED_PROXY: 172.18.0.0/16
+TRUSTED_PROXY: 172.30.0.0/24
 ```
 
-- **Tinyauth** answers the forward-auth request with `Remote-User` (the username; after a login provider, its `preferred_username`), which the reverse proxy must copy onto the request. `TRUSTED_PROXY` is the reverse proxy's address, not Tinyauth's.
+- **Tinyauth** answers the forward-auth request with `Remote-User` (the username; after a login provider, its `preferred_username`), which the reverse proxy copies onto the request. `TRUSTED_PROXY` is the reverse proxy's address, not Tinyauth's.
   ```yaml
   # Traefik: labels on the Tinyauth container
   traefik.http.middlewares.tinyauth.forwardauth.address: http://tinyauth:3000/api/auth/traefik
   traefik.http.middlewares.tinyauth.forwardauth.authResponseHeaders: remote-user
+  # and on the Coffee Nerd container, so its router uses it
+  traefik.http.routers.coffee-nerd.middlewares: tinyauth
   ```
   ```
-  # Caddy: in the Coffee Nerd site block
-  forward_auth tinyauth:3000 {
-      uri /api/auth/caddy
-      copy_headers Remote-User
+  # Caddy: the Coffee Nerd site block
+  coffee.example.home {
+      # route keeps this order: drop the browser's header, ask Tinyauth, pass on
+      route {
+          request_header -Remote-User
+          forward_auth tinyauth:3000 {
+              uri /api/auth/caddy
+              copy_headers Remote-User
+          }
+          reverse_proxy coffee-nerd:3000
+      }
   }
-  reverse_proxy coffee-nerd:3000
   ```
 
 Signing out of Coffee Nerd behind such a proxy signs you straight back in; sign out at the proxy.

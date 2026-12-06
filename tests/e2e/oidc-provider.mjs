@@ -19,6 +19,11 @@ const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 20
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test', use: 'sig', alg: 'RS256' };
 const codes = new Map();
 
+const formEncode = (value) =>
+  encodeURIComponent(value).replace(
+    /[-_.!~*'()]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
 const b64 = (value) => Buffer.from(value).toString('base64url');
 function idToken(claims) {
   const head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'test' }));
@@ -92,8 +97,10 @@ createServer(async (req, res) => {
       (req.headers.authorization ?? '').replace(/^Basic /, ''),
       'base64'
     ).toString();
-    const [id, secret] = basic.split(':').map(decodeURIComponent);
-    if (id !== CLIENT_ID || secret !== CLIENT_SECRET)
+    // client_secret_basic form-encodes id and secret first (RFC 6749 §2.3.1), so the secret's
+    // "-._~" arrive as %2D %2E %5F %7E: only that form is accepted, as Authelia decodes it.
+    const [id, secret] = basic.split(':');
+    if (id !== formEncode(CLIENT_ID) || secret !== formEncode(CLIENT_SECRET))
       return send(res, 401, { error: 'invalid_client' });
     const grant = codes.get(form.get('code'));
     codes.delete(form.get('code'));
