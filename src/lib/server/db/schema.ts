@@ -40,6 +40,8 @@ const libraryItem = () => ({
 export const user = sqliteTable('user', {
   id: id(),
   name: text('name').notNull(),
+  /** The name ignoring case (auth/account-name.js): unique, so two accounts never share a name (docs/SPEC.md §3). */
+  nameKey: text('name_key').notNull().unique(),
   email: text('email'), // optional, unused for now
   passwordHash: text('password_hash').notNull(),
   /** The linked OpenID Connect identity: the issuer and its subject, `<issuer> <sub>` (docs/SPEC.md §3). */
@@ -48,6 +50,8 @@ export const user = sqliteTable('user', {
   proxyUser: text('proxy_user').unique(),
   /** The administrator: sees Administration in Settings (docs/SPEC.md §3). The first account is one. */
   isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
+  /** Signed in with a one-time password: every page leads to "Choose a new password" until one is set (docs/SPEC.md §3). */
+  mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
   ...timestamps
 });
 

@@ -7,7 +7,7 @@ import { SESSION_COOKIE, sessionCookieOptions, validateSession } from '#lib/serv
 import { proxyUserOf, userByProxyUser } from '#lib/server/auth/single-sign-on.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
 import { getDb } from '#lib/server/db/connection.ts';
-import { OFFLINE_COPY_HEADER } from '#lib/offline.ts';
+import { CHOOSE_PASSWORD, OFFLINE_COPY_HEADER } from '#lib/offline.ts';
 
 // Open the database, apply migrations and read the sign-in settings at startup, so a broken database
 // or a half-set single sign-on fails fast.
@@ -51,7 +51,14 @@ const respond: Handle = async ({ event, resolve }) => {
   }
 
   if (event.locals.user) {
-    if (pathname === '/login' || pathname === '/welcome') redirect(303, '/');
+    // Signed in with a one-time password: every page and every change, whichever way the account
+    // signed in, leads to choosing a new password until one is set; signing out still works.
+    if (event.locals.user.mustChangePassword) {
+      if (pathname !== CHOOSE_PASSWORD && pathname !== '/logout') redirect(303, CHOOSE_PASSWORD);
+      return resolve(event);
+    }
+    if (pathname === '/login' || pathname === '/welcome' || pathname === CHOOSE_PASSWORD)
+      redirect(303, '/');
     return resolve(event);
   }
   // Everything except /health needs the account. First run: create it; afterwards: sign in, with the

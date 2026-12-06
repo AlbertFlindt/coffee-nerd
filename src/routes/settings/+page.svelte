@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings: opened by the gear on Home. The dose, yield and time steps, the
-  // backup, the exports and the import, single sign-on when the server has it, Administration for the
+  // exports and the import, single sign-on when the server has it, Administration for the
   // administrator, "Sign out", which ends this device's session, and the version. Built without a design.
   // Signing out clears the phone, and asks first while shots wait to be sent.
   import { enhance } from '$app/forms';
@@ -26,11 +26,6 @@
     { name: 'time', label: 'Time', unit: 's' }
   ];
   const DATA = [
-    {
-      action: '/settings/backup',
-      name: 'Download backup',
-      line: 'A copy of everything, to keep safe'
-    },
     {
       action: '/settings/export-shots',
       name: 'Export shots',
@@ -218,8 +213,8 @@
     <section aria-labelledby="administration-title">
       <h2 id="administration-title" class="cn-label">Administration</h2>
       <a class="data cn-tap" href={resolve('/settings/administration')}>
-        <span class="data-name">Accounts</span>
-        <span class="data-line">Everyone who uses this server</span>
+        <span class="data-name">Accounts and backup</span>
+        <span class="data-line">Who uses this server, and a copy of it all</span>
       </a>
     </section>
   {/if}

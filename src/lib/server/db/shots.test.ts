@@ -185,7 +185,14 @@ describe('saveShot', () => {
     save(first);
     const other = newId(T0);
     db.insert(user)
-      .values({ id: other, name: 'Other', passwordHash: 'x', createdAt: T0, updatedAt: T0 })
+      .values({
+        id: other,
+        name: 'Other',
+        nameKey: 'other',
+        passwordHash: 'x',
+        createdAt: T0,
+        updatedAt: T0
+      })
       .run();
     expect(() => saveFormShot(db, other, first, T0 + MINUTE)).toThrow(ShotRejected);
   });
@@ -563,7 +570,7 @@ function seedOtherAccount() {
   const stamps = { createdAt: now, updatedAt: now };
   const userId = newId(now);
   db.insert(user)
-    .values({ id: userId, name: 'Other', passwordHash: 'x', ...stamps })
+    .values({ id: userId, name: 'Other', nameKey: 'other', passwordHash: 'x', ...stamps })
     .run();
   insertBuiltInTags(db, userId, now);
   const machineId = newId(now);

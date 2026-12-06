@@ -172,7 +172,8 @@ describe('linked sign-ins', () => {
     expect(userByOidc(db, oidcIdentity('https://id.home.example', 'abc'))).toEqual({
       id: userId,
       name: 'Albert',
-      isAdmin: true
+      isAdmin: true,
+      mustChangePassword: false
     });
     expect(userByOidc(db, oidcIdentity('https://other.example', 'abc'))).toBeNull();
     expect(linkedSignIns(db, userId).oidc).toBe(true);

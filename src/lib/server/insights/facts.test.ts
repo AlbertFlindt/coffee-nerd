@@ -122,7 +122,14 @@ describe('loadShotFacts', () => {
     const otherBean = newId(T0);
     const otherRecipe = newId(T0);
     db.insert(user)
-      .values({ id: otherUser, name: 'Other', passwordHash: 'x', createdAt: T0, updatedAt: T0 })
+      .values({
+        id: otherUser,
+        name: 'Other',
+        nameKey: 'other',
+        passwordHash: 'x',
+        createdAt: T0,
+        updatedAt: T0
+      })
       .run();
     db.insert(bean)
       .values({
