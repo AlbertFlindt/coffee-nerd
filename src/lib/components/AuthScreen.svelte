@@ -17,7 +17,8 @@
   }: {
     title: string;
     intro: string;
-    action: string;
+    /** The primary action; none when the page has no form to send (password sign-in off). */
+    action?: string;
     /** One caption under the primary action. */
     note: string;
     error?: string;
@@ -25,7 +26,7 @@
     upload?: boolean;
     /** Another way in, under the primary action (single sign-on). */
     alternative?: Snippet;
-    children: Snippet;
+    children?: Snippet;
   } = $props();
 </script>
 
@@ -41,16 +42,20 @@
       <h1 class="cn-type-title">{title}</h1>
       <p class="cn-type-body intro">{intro}</p>
     </hgroup>
-    <div class="fields">
-      {@render children()}
-    </div>
+    {#if children}
+      <div class="fields">
+        {@render children()}
+      </div>
+    {/if}
   </div>
 
   <div class="bottom">
     {#if error}
       <p class="problem" role="alert">{error}</p>
     {/if}
-    <button class="cn-btn-primary cn-tap-strong" type="submit">{action}</button>
+    {#if action}
+      <button class="cn-btn-primary cn-tap-strong" type="submit">{action}</button>
+    {/if}
     {@render alternative?.()}
     <p class="cn-type-caption note">{note}</p>
   </div>

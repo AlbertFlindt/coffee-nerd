@@ -1,12 +1,14 @@
 import { building } from '$app/env';
 import { redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
-import { hasAccount } from '#lib/server/auth/account.ts';
+import { hasAccount, makeSsoAccount } from '#lib/server/auth/account.ts';
 import { isCrossSiteWrite } from '#lib/server/auth/csrf.ts';
 import { SESSION_COOKIE, sessionCookieOptions, validateSession } from '#lib/server/auth/session.ts';
 import { proxyUserOf, userByProxyUser } from '#lib/server/auth/single-sign-on.ts';
+import { passwordSignInOn, ssoMakesAccounts } from '#lib/server/auth/server-settings.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
 import { getDb } from '#lib/server/db/connection.ts';
+import { firstStep, stepUrl } from '#lib/server/first-run.ts';
 import { CHOOSE_PASSWORD, OFFLINE_COPY_HEADER } from '#lib/offline.ts';
 
 // Open the database, apply migrations and read the sign-in settings at startup, so a broken database
@@ -45,15 +47,25 @@ const respond: Handle = async ({ event, resolve }) => {
   // Without a session, a sign-in proxy that names the linked account signs in this one request; no
   // session is kept, so signing out at the proxy, or another user there, counts at once
   // (docs/SPEC.md §3, `user`).
+  // With "Single sign-on makes accounts" on, a name no account linked gets an account of its own
+  // (after the first account exists, which "Create your account" makes).
+  const sso = ssoConfig();
   if (!event.locals.user) {
-    const proxied = proxyUserOf(ssoConfig().proxy, event.request.headers, event.getClientAddress());
+    const proxied = proxyUserOf(sso.proxy, event.request.headers, event.getClientAddress());
     event.locals.user = proxied ? userByProxyUser(db, proxied) : null;
+    if (proxied && !event.locals.user && hasAccount(db) && ssoMakesAccounts(db, sso)) {
+      event.locals.user = await makeSsoAccount(db, { proxyUser: proxied }, proxied, Date.now());
+      // A new journal begins the step-by-step start.
+      const step = firstStep(db, event.locals.user.id);
+      if (step && event.request.method === 'GET') redirect(303, stepUrl(step));
+    }
   }
 
   if (event.locals.user) {
     // Signed in with a one-time password: every page and every change, whichever way the account
-    // signed in, leads to choosing a new password until one is set; signing out still works.
-    if (event.locals.user.mustChangePassword) {
+    // signed in, leads to choosing a new password until one is set; signing out still works. Not
+    // while password sign-in is off: no password could be used, so none is asked for.
+    if (event.locals.user.mustChangePassword && passwordSignInOn(db, sso)) {
       if (pathname !== CHOOSE_PASSWORD && pathname !== '/logout') redirect(303, CHOOSE_PASSWORD);
       return resolve(event);
     }

@@ -76,7 +76,8 @@ export async function startOidc(
 }
 
 export type OidcResult =
-  | { outcome: 'identified'; identity: string; purpose: OidcPurpose }
+  /** `name`: what the provider calls the person, for an account single sign-on makes. */
+  | { outcome: 'identified'; identity: string; name: string; purpose: OidcPurpose }
   | { outcome: 'failed'; purpose: OidcPurpose }
   /** This browser started no sign-in, or it was used already (the Back button, a reload). */
   | { outcome: 'not-started' };
@@ -113,6 +114,7 @@ export async function finishOidc(
     return {
       outcome: 'identified',
       identity: oidcIdentity(claims.iss, claims.sub),
+      name: claimName(claims.preferred_username) ?? claimName(claims.name) ?? '',
       purpose: pending.purpose
     };
   } catch (problem) {
@@ -120,3 +122,5 @@ export async function finishOidc(
     return { outcome: 'failed', purpose: pending.purpose };
   }
 }
+
+const claimName = (value: unknown) => (typeof value === 'string' && value.trim() ? value : null);

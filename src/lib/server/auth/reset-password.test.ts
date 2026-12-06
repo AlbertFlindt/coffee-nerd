@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/client';
 import { eq } from 'drizzle-orm';
-import { session, user } from '../db/schema';
+import { serverSettings, session, user } from '../db/schema';
 import { addAccount, createAccount } from './account';
 import { verifyPassword } from './password.js';
 import { createSession } from './session';
@@ -118,5 +118,16 @@ describe('scripts/reset-password.mjs', () => {
     const named = reset(path, 'ase-password\nase-password\n', 'A\u030ASE');
     expect(named.status, named.stderr).toBe(0);
     expect(await verifyPassword('ase-password', hashOf(ase.id))).toBe(true);
+  });
+
+  it('turns password sign-in back on: the way in when single sign-on is gone or broken', async () => {
+    const path = join(dir, 'passwords-off.db');
+    const db = openDatabase(path);
+    await createAccount(db, { name: 'Albert', password: 'old-password', timeZone: 'UTC' }, T0);
+    db.update(serverSettings).set({ passwordSignIn: false }).run();
+    const result = reset(path, 'new-password\nnew-password\n');
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/Password sign-in was off and is on again/);
+    expect(db.select().from(serverSettings).get()!.passwordSignIn).toBe(true);
   });
 });

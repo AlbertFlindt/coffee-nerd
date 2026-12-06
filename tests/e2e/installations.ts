@@ -21,6 +21,7 @@ export const CHAIN = [
 /** Seeded files with an installation of their own. */
 export const ALONE = [
   'tab-accounts.test.ts',
+  'tab-admin-settings.test.ts',
   'tab-administration.test.ts',
   'tab-app.test.ts',
   'tab-draft.test.ts',

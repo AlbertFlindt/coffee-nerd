@@ -69,11 +69,22 @@ if (password !== repeat) fail('The two passwords are not the same. Nothing was c
 
 const hash = await hashPassword(password);
 const now = Date.now();
+let turnedOn = false;
 db.transaction(() => {
   // Typed here by the account's owner (or for them), so it is not a one-time password.
   db.prepare(
     'update user set password_hash = ?, must_change_password = 0, updated_at = ? where id = ?'
   ).run(hash, now, account.id);
   db.prepare('delete from session where user_id = ?').run(account.id);
+  // The emergency way in: password sign-in, if the administrator turned it off, is on again
+  // (docs/SPEC.md §3, `server_settings`). The table is there once the app has started this version.
+  if (db.prepare("select 1 from sqlite_master where name = 'server_settings'").get())
+    turnedOn =
+      db
+        .prepare(
+          'update server_settings set password_sign_in = 1, updated_at = ? where password_sign_in = 0'
+        )
+        .run(now).changes > 0;
 })();
 console.log(`Password changed for ${account.name}. Every device of ${account.name} is signed out.`);
+if (turnedOn) console.log('Password sign-in was off and is on again.');

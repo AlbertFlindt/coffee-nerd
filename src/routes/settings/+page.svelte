@@ -161,10 +161,12 @@
 
   <section aria-labelledby="sign-in-title">
     <h2 id="sign-in-title" class="cn-label">Sign-in</h2>
-    <a class="data cn-tap" href={resolve('/settings/password')}>
-      <span class="data-name">Change password</span>
-      <span class="data-line">Asks for your current one first</span>
-    </a>
+    {#if data.passwords}
+      <a class="data cn-tap" href={resolve('/settings/password')}>
+        <span class="data-name">Change password</span>
+        <span class="data-line">Asks for your current one first</span>
+      </a>
+    {/if}
     {#if data.signIn}
       {@const { oidc, proxy } = data.signIn}
       {#if oidc}

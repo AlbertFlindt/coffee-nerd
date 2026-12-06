@@ -49,14 +49,14 @@ describe('the administrator', () => {
   it('the account made on "Create your account" is the administrator', async () => {
     const id = await firstAccount();
     expect(listAccounts(db)).toEqual([
-      { id, name: 'Albert', isAdmin: true, mustChangePassword: false }
+      { id, name: 'Albert', isAdmin: true, mustChangePassword: false, shots: 0 }
     ]);
   });
 
   it('the seeded demo account is the administrator', () => {
     const { userId } = seedReferenceSetup(db, { now: T0, name: 'Demo', passwordHash: 'x' });
     expect(listAccounts(db)).toEqual([
-      { id: userId, name: 'Demo', isAdmin: true, mustChangePassword: false }
+      { id: userId, name: 'Demo', isAdmin: true, mustChangePassword: false, shots: 0 }
     ]);
   });
 
@@ -85,12 +85,12 @@ describe('the administrator', () => {
     expect(statusOf(() => requireAdministrator(null))).toBe(401);
   });
 
-  it('the account list holds every account, oldest first, and nothing of their journals', async () => {
+  it('the account list holds every account, oldest first, and of their journals only how many shots', async () => {
     const adminId = await firstAccount();
     const otherId = await secondAccount();
     expect(listAccounts(db)).toEqual([
-      { id: adminId, name: 'Albert', isAdmin: true, mustChangePassword: false },
-      { id: otherId, name: 'Bea', isAdmin: false, mustChangePassword: false }
+      { id: adminId, name: 'Albert', isAdmin: true, mustChangePassword: false, shots: 0 },
+      { id: otherId, name: 'Bea', isAdmin: false, mustChangePassword: false, shots: 0 }
     ]);
   });
 });

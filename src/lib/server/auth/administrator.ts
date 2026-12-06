@@ -1,9 +1,9 @@
 // The administrator: the accounts with `is_admin` (docs/SPEC.md §3, `user`). Every administrator page
 // and action checks it on the server; hiding the way there is never the only guard.
-import { asc } from 'drizzle-orm';
+import { asc, sql } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import type { Queryable } from '../db/client';
-import { user } from '../db/schema';
+import { shot, user } from '../db/schema';
 import type { SignedInUser } from './session';
 
 /** The signed-in administrator; 401 when no one is signed in, 403 for any other account. */
@@ -19,16 +19,22 @@ export type AccountRow = {
   isAdmin: boolean;
   /** Has not yet replaced the one-time password the administrator gave it. */
   mustChangePassword: boolean;
+  /** How many shots its journal holds: what "Remove account and journal" would delete. */
+  shots: number;
 };
 
-/** Every account on the server, oldest first. For the administrator only: names, nothing of a journal. */
+/**
+ * Every account on the server, oldest first. For the administrator only: names and how many shots
+ * each journal holds (said before removing one), nothing else of a journal.
+ */
 export function listAccounts(db: Queryable): AccountRow[] {
   return db
     .select({
       id: user.id,
       name: user.name,
       isAdmin: user.isAdmin,
-      mustChangePassword: user.mustChangePassword
+      mustChangePassword: user.mustChangePassword,
+      shots: sql<number>`(select count(*) from ${shot} where ${shot.ownerId} = ${user.id})`
     })
     .from(user)
     .orderBy(asc(user.createdAt), asc(user.id))

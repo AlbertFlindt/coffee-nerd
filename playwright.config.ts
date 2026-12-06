@@ -18,7 +18,7 @@ import { latestWednesdayMorning } from './tests/e2e/clock';
 //   data only: the files that build on each other's shots run as a chain on one database, each other file
 //   on its own copy, so it can run alone (`npx playwright test --project=seeded:tab-queue`);
 // - "insights" adds the seeded shot history (npm run db:seed -- --history) for Insights;
-// - "seeded:tab-single-sign-on" also signs in with the test OpenID Connect provider
+// - "seeded:tab-single-sign-on" and "seeded:tab-admin-settings" also sign in with the test OpenID Connect provider
 //   (tests/e2e/oidc-provider.mjs) and trusts a sign-in proxy header from this machine;
 // - "import" starts empty and moves the shot history from "insights" into it with "Export everything" and
 //   "Import everything".
@@ -46,15 +46,17 @@ const seeded = {
   deviceScaleFactor: 2
 };
 // Single sign-on for its own file only: the other installations sign in with the password alone.
+const WITH_SSO = {
+  OIDC_ISSUER: `http://localhost:${OIDC_PROVIDER_PORT}`,
+  OIDC_CLIENT_ID: 'coffee-nerd',
+  OIDC_CLIENT_SECRET: 'test-only-secret',
+  OIDC_NAME: 'Test ID',
+  TRUSTED_HEADER: 'Remote-User',
+  TRUSTED_PROXY: '127.0.0.1, ::1'
+};
 const SINGLE_SIGN_ON: Record<string, Record<string, string>> = {
-  'tab-single-sign-on.test.ts': {
-    OIDC_ISSUER: `http://localhost:${OIDC_PROVIDER_PORT}`,
-    OIDC_CLIENT_ID: 'coffee-nerd',
-    OIDC_CLIENT_SECRET: 'test-only-secret',
-    OIDC_NAME: 'Test ID',
-    TRUSTED_HEADER: 'Remote-User',
-    TRUSTED_PROXY: '127.0.0.1, ::1'
-  }
+  'tab-single-sign-on.test.ts': WITH_SSO,
+  'tab-admin-settings.test.ts': WITH_SSO
 };
 const seededServer = (file: string) => {
   const database = seededDatabase(file);
