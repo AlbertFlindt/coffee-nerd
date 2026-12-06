@@ -17,6 +17,9 @@ import {
 } from '#lib/server/auth/server-settings.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
 import { SESSION_COOKIE } from '#lib/server/auth/session.ts';
+import { dateTimeFormat } from '#lib/domain/intl.ts';
+import { automaticBackups, automaticBackupsFolder } from '#lib/server/backups/automatic.ts';
+import { listBackups, openBackup } from '#lib/server/backups/files.ts';
 import { bodySizeLimit } from '#lib/server/body-size.ts';
 import { getDb, restoreBackup } from '#lib/server/db/connection.ts';
 import { BackupProblem } from '#lib/server/db/restore.ts';
@@ -27,7 +30,8 @@ import type { Actions, PageServerLoad } from './$types';
 // Administration, under Settings: for the administrator only (403 for any other account). The accounts on
 // the server (a one-time password, or removing one with its journal), "Add an account", the sign-in
 // options when the server has single sign-on, "Download backup" (/settings/backup, checked there too) and
-// "Restore a backup".
+// "Restore a backup", and the automatic backups kept in backups/ beside the database (each to download or
+// restore).
 export const load: PageServerLoad = ({ locals }) => {
   const admin = requireAdministrator(locals.user);
   const db = getDb();
@@ -50,8 +54,66 @@ export const load: PageServerLoad = ({ locals }) => {
         }
       : null,
     // The largest backup the server takes, so the page can say so before sending a bigger one.
-    restoreLimit: bodySizeLimit()
+    restoreLimit: bodySizeLimit(),
+    automatic: automaticSummary()
   };
+};
+
+/** "Sunday 6 December" for a day "2026-12-06". */
+const dayLabel = (day: string) =>
+  dateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long'
+  }).format(Date.parse(`${day}T12:00:00Z`));
+
+/** "03:00" on the administrator's clock. */
+const timeLabel = (at: number, timeZone: string) =>
+  dateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(at);
+
+/** "Monday 7 December at 03:00". */
+const momentLabel = (at: number, timeZone: string) =>
+  `${dateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: 'long' }).format(at)} at ${timeLabel(at, timeZone)}`;
+
+/** "1.2 MB", "640 KB". */
+function sizeLabel(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Administration › Backup › Automatic backups: the kept ones, when the next runs, the last problem. */
+function automaticSummary() {
+  const { nextAt, timeZone, lastProblem } = automaticBackups.status();
+  let backups: ReturnType<typeof listBackups> = [];
+  try {
+    backups = listBackups(automaticBackupsFolder());
+  } catch (problem) {
+    console.error('Automatic backups could not be listed', problem);
+  }
+  return {
+    backups: backups.map((file) => {
+      const time = timeLabel(file.madeAt, timeZone);
+      const size = sizeLabel(file.size);
+      return { name: file.name, day: dayLabel(file.day), time, size, line: `${time} · ${size}` };
+    }),
+    next: nextAt === null ? null : momentLabel(nextAt, timeZone),
+    problem: lastProblem
+      ? `The automatic backup on ${momentLabel(lastProblem.at, timeZone)} failed. ${lastProblem.message}`
+      : null
+  };
+}
+
+/** Throws (403 at the moment of the swap) unless `adminId` is still an administrator. */
+const stillAdministrator = (adminId: string) => (db: ReturnType<typeof getDb>) => {
+  // Not removed while the file came in.
+  const row = db.select({ isAdmin: user.isAdmin }).from(user).where(eq(user.id, adminId)).get();
+  if (!row?.isAdmin) throw new BackupProblem('Only the administrator can restore a backup.', 403);
 };
 
 /** "on" or "off" from a switch's form; anything else is refused. */
@@ -150,16 +212,34 @@ export const actions: Actions = {
       return fail(400, { restoreError: 'Choose the file "Download backup" saved.' });
     const bytes = new Uint8Array(await file.arrayBuffer());
     try {
-      restoreBackup(bytes, Date.now(), (db) => {
-        // Still the administrator at the moment of the swap (not removed while the file came in).
-        const row = db
-          .select({ isAdmin: user.isAdmin })
-          .from(user)
-          .where(eq(user.id, admin.id))
-          .get();
-        if (!row?.isAdmin)
-          throw new BackupProblem('Only the administrator can restore a backup.', 403);
+      restoreBackup(bytes, Date.now(), stillAdministrator(admin.id));
+    } catch (failure) {
+      if (failure instanceof BackupProblem)
+        return fail(failure.status, { restoreError: failure.message });
+      throw failure;
+    }
+    cookies.delete(SESSION_COOKIE, { path: '/' });
+    redirect(303, '/login?restored');
+  },
+
+  // An automatic backup from Administration › Backup: the same checks, confirmation and swap as an
+  // uploaded one; only a file in the backups folder with an automatic backup's name is read.
+  restoreAutomatic: async ({ locals, request, cookies }) => {
+    const admin = requireAdministrator(locals.user);
+    const name = String((await request.formData()).get('name') ?? '');
+    const opened = await openBackup(automaticBackupsFolder(), name);
+    if (!opened)
+      return fail(404, {
+        restoreError: 'This backup is no longer on the server. Nothing was changed.'
       });
+    let bytes: Uint8Array;
+    try {
+      bytes = await opened.file.readFile();
+    } finally {
+      await opened.file.close();
+    }
+    try {
+      restoreBackup(bytes, Date.now(), stillAdministrator(admin.id));
     } catch (failure) {
       if (failure instanceof BackupProblem)
         return fail(failure.status, { restoreError: failure.message });

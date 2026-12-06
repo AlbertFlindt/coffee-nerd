@@ -3,7 +3,8 @@
   // oldest first (tap one to give it a one-time password or remove it with its journal), "Add an
   // account" with the new account's one-time password shown once, the sign-in options when the server
   // has single sign-on, and the backup of the whole server: download it, or restore one (after a
-  // confirmation; the server signs every device out, this one too). Built without a design, from the Settings
+  // confirmation; the server signs every device out, this one too); the automatic backups open in a
+  // dialog listing the kept ones, each to download or restore. Built without a design, from the Settings
   // rows and fields and the switch of the shot form's setup rows; the confirmations are the
   // ConfirmDialog of deleting a shot.
   import { enhance } from '$app/forms';
@@ -73,6 +74,38 @@
       }
       restoring = false;
       keepCurrent();
+      await update();
+    };
+  };
+
+  type Kept = PageProps['data']['automatic']['backups'][number];
+  /** The automatic backups dialog: the list, then one backup's choices, then the confirmation. */
+  let automaticOpen = $state(false);
+  let picked = $state<Kept | null>(null);
+  let confirmKept = $state(false);
+
+  function closeAutomatic() {
+    automaticOpen = false;
+    picked = null;
+    confirmKept = false;
+  }
+
+  const automaticLine = $derived.by(() => {
+    const { backups, next } = data.automatic;
+    const kept = backups.length === 1 ? '1 kept' : `${backups.length} kept`;
+    if (!next) return kept;
+    return backups.length ? `${kept} · next ${next}` : `The first one ${next}`;
+  });
+
+  const restoreKept: SubmitFunction = () => {
+    restoring = true;
+    return async ({ result, update }) => {
+      if (result.type === 'redirect') {
+        location.assign(result.location);
+        return;
+      }
+      restoring = false;
+      closeAutomatic();
       await update();
     };
   };
@@ -248,6 +281,13 @@
         />
       </label>
     </form>
+    <button class="row cn-tap" type="button" onclick={() => (automaticOpen = true)}>
+      <span class="row-name">Automatic backups</span>
+      <span class="row-line">{automaticLine}</span>
+    </button>
+    {#if data.automatic.problem}
+      <p class="problem" role="alert">{data.automatic.problem}</p>
+    {/if}
     {#if tooBig}
       <p class="problem" role="alert">
         This backup is larger than this server takes ({megabytes(data.restoreLimit)}). Restore it
@@ -281,6 +321,77 @@
         onclick={keepCurrent}>Keep it</button
       >
     </div>
+  </ConfirmDialog>
+{:else if automaticOpen}
+  <ConfirmDialog
+    label={confirmKept
+      ? 'Restore a backup'
+      : picked
+        ? `Backup of ${picked.day}`
+        : 'Automatic backups'}
+    closeLabel={confirmKept ? 'Keep it' : 'Close'}
+    onclose={closeAutomatic}
+  >
+    {#if picked && confirmKept}
+      <h2 class="cn-type-heading sheet-title">Restore this backup?</h2>
+      <p class="note cn-type-body">
+        Everything on this server is replaced by the backup of {picked.day}: every account, journal
+        and setting. The data on the server now is kept beside it as a file. Every device is signed
+        out, this one too; sign in again with an account from the backup.
+      </p>
+      <form method="POST" action="?/restoreAutomatic" class="actions" use:enhance={restoreKept}>
+        <input type="hidden" name="name" value={picked.name} />
+        <button class="cn-btn-danger cn-tap-strong" type="submit" disabled={restoring}
+          >{restoring ? 'Restoring…' : 'Restore backup'}</button
+        >
+        <button
+          class="cn-btn-primary cn-tap-strong"
+          type="button"
+          disabled={restoring}
+          onclick={closeAutomatic}>Keep it</button
+        >
+      </form>
+    {:else if picked}
+      <h2 class="cn-type-heading sheet-title">Backup of {picked.day}</h2>
+      <p class="note cn-type-body">
+        Made at {picked.time}, {picked.size}. Download it to keep a copy away from this server, or
+        restore it in place of everything on the server now.
+      </p>
+      <!-- A plain form, so the browser saves the file and the page stays. -->
+      <form method="POST" action="/settings/backup/automatic" class="actions">
+        <input type="hidden" name="name" value={picked.name} />
+        <button class="cn-btn-secondary cn-tap" type="submit">Download</button>
+        <button class="cn-btn-secondary cn-tap" type="button" onclick={() => (confirmKept = true)}
+          >Restore this backup</button
+        >
+        <button class="cn-btn-quiet cn-tap" type="button" onclick={() => (picked = null)}
+          >Back</button
+        >
+      </form>
+    {:else}
+      <h2 class="cn-type-heading sheet-title">Automatic backups</h2>
+      <p class="note cn-type-body">
+        Every night at 03:00 the server keeps a backup in the backups folder beside its data; the
+        last 7 are kept.{data.automatic.next ? ` Next: ${data.automatic.next}.` : ''}
+      </p>
+      {#if data.automatic.backups.length}
+        <ul class="kept">
+          {#each data.automatic.backups as backup (backup.name)}
+            <li>
+              <button class="row cn-tap" type="button" onclick={() => (picked = backup)}>
+                <span class="row-name">{backup.day}</span>
+                <span class="row-line">{backup.line}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="note cn-type-body">None yet.</p>
+      {/if}
+      <div class="actions">
+        <button class="cn-btn-quiet cn-tap" type="button" onclick={closeAutomatic}>Close</button>
+      </div>
+    {/if}
   </ConfirmDialog>
 {:else if chosen?.you}
   <ConfirmDialog label="Your own password" closeLabel="Close" onclose={() => (chosen = null)}>

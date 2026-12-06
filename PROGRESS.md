@@ -8,7 +8,7 @@ Puck prep, Tags), My setup, Home, Insights, the step-by-step start, offline use 
 app, Settings with steps, exports and import, and single sign-on (OpenID Connect and a
 sign-in proxy header) beside the password. The first account is the administrator; only it sees
 Administration (the server's accounts, adding one, giving one a new one-time password or removing it
-with its journal, sign-in options when single sign-on is set up, and downloading or restoring the backup) in Settings. Everyone changes their own password in Settings.
+with its journal, sign-in options when single sign-on is set up, downloading or restoring the backup, and the nightly automatic backups in `/data/backups`, the last 7 kept) in Settings. Everyone changes their own password in Settings.
 Every journal is private to its account. For contributors: `CONTRIBUTING.md`,
 `CODE_OF_CONDUCT.md`, and in `.github/` the bug report and feature request forms and the pull
 request template.
@@ -42,7 +42,7 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified"), then release 2.0.0.
-2. 2.x (`ROADMAP.md`): nightly backups into `/data/backups`, listed in Administration.
+2. Merge the 2.x stack bottom-up (#119 … automatic-backups), then release 2.1.0.
 
 ## Known issues / limitations
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
@@ -69,6 +69,8 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
   signs in unlinked; they link first. Removing an account cannot be undone outside a backup.
 - **The backup copies every account** on the server, password hashes included, so only the administrator can download it.
 - **Restoring a backup** keeps the earlier database in `/data` (`coffee-nerd-before-restore-*.db`) until the operator deletes it; a backup over `BODY_SIZE_LIMIT` needs the README's terminal steps.
+- **Automatic backups** sit on the data volume (README: copy them elsewhere); their last failure is
+  kept in memory, so a restart forgets it until the next run fails again.
 - **Import:** outside Docker, `node build` takes files up to 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 - **Editing a shot on an exact tie** between two recipes: the form and the server can pick a
   different recipe for the tag.

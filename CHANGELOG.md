@@ -23,6 +23,8 @@ Milestone 2.x on the way: a household shares one server.
 - **Restore a backup in the app:** in Administration, or on "Create your account" of a new server.
   The file is checked first; the data on the server now is kept beside it in `/data`, and every
   device is signed out. The terminal steps in the README remain for very large backups.
+- **Automatic backups:** every night the server keeps a backup in `/data/backups`, the last 7, listed
+  in Administration to download or restore.
 - **Change password** in Settings: the current password, then the new one twice. Your other
   devices are signed out; this one stays signed in.
 - **Give a one-time password.** The administrator taps another account in Administration to give it

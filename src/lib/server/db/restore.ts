@@ -3,19 +3,12 @@
 // there; only then is the current database kept beside it as coffee-nerd-before-restore-<time>.db and the
 // checked copy put in its place. Everything here is synchronous, so no request runs in between: two
 // restores, or a restore and "Create your account", take turns.
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  openSync,
-  renameSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs';
+import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { syncFolder } from '../backups/files';
 import { openDatabase, type Db } from './client';
 import { MIGRATIONS_FOLDER } from './paths';
 
@@ -223,19 +216,6 @@ function checkCopy(copy: string, migrationsFolder: string): void {
     throw new BackupProblem(RESTORE_PROBLEMS.damaged);
   } finally {
     db?.$client.close();
-  }
-}
-
-/** Makes a rename in `folder` survive a power cut (where the file system allows it). */
-function syncFolder(folder: string): void {
-  let fd: number | undefined;
-  try {
-    fd = openSync(folder, 'r');
-    fsyncSync(fd);
-  } catch {
-    // Not every file system lets a folder be synced; the rename itself is still atomic.
-  } finally {
-    if (fd !== undefined) closeSync(fd);
   }
 }
 

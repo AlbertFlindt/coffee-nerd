@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
@@ -174,4 +174,64 @@ test('in Administration, after a confirmation: the current data is kept and ever
   await other.close();
   // The backup's account signs in.
   await signIn(page);
+});
+
+test('automatic backups are listed in Administration, to download or restore', async ({ page }) => {
+  // Two nights' backups in this installation's backups folder, as the server writes them (its
+  // scheduler is tested in src/lib/server/backups; it runs at night and on a start a day later).
+  const folder = join(DATA, 'backups');
+  mkdirSync(folder, { recursive: true });
+  for (const day of ['2026-12-04', '2026-12-05'])
+    writeFileSync(join(folder, `coffee-nerd-automatic-backup-${day}.db`), backup.buffer);
+  // Not one of its own: never listed.
+  writeFileSync(join(folder, 'notes.txt'), 'the operator’s');
+
+  await fixClock(page.context());
+  await signIn(page);
+  await page.goto('/settings/administration');
+  await page.getByLabel('Name').fill('Eve');
+  await page.getByRole('button', { name: 'Add an account' }).click();
+  await page.getByRole('link', { name: 'Done' }).click();
+  expect(accounts()).toEqual(['Demo', 'Eve']);
+
+  const row = page.getByRole('button', { name: /^Automatic backups/ });
+  await expect(row).toContainText(/2 kept · next \w+day \d+ \w+ at 03:00/);
+  await row.click();
+  const list = page.getByRole('dialog', { name: 'Automatic backups' });
+  await expect(list.getByRole('button', { name: /day \d/ })).toHaveText([
+    /Saturday 5 December\s*\d\d:\d\d · \d+(\.\d)? (KB|MB)/,
+    /Friday 4 December/
+  ]);
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.screenshot({ path: 'screenshots/AutomaticBackups-list.png' });
+
+  await list.getByRole('button', { name: /Saturday 5 December/ }).click();
+  const one = page.getByRole('dialog', { name: 'Backup of Saturday 5 December' });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    one.getByRole('button', { name: 'Download' }).click()
+  ]);
+  expect(download.suggestedFilename()).toBe('coffee-nerd-automatic-backup-2026-12-05.db');
+  expect(readFileSync(await download.path())).toEqual(backup.buffer);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.screenshot({ path: 'screenshots/AutomaticBackups-backup.png' });
+
+  await one.getByRole('button', { name: 'Restore this backup' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Restore a backup' });
+  await expect(confirm).toContainText(
+    'Everything on this server is replaced by the backup of Saturday 5 December'
+  );
+  await expect(confirm.getByRole('button', { name: 'Restore backup' })).toHaveClass(
+    /cn-btn-danger/
+  );
+  await confirm.getByRole('button', { name: 'Restore backup' }).click();
+  await expect(page).toHaveURL(/\/login\?restored$/);
+  expect(accounts()).toEqual(['Demo']);
+  // The backups stay; the operator's file is untouched.
+  expect(readdirSync(folder).sort()).toEqual([
+    'coffee-nerd-automatic-backup-2026-12-04.db',
+    'coffee-nerd-automatic-backup-2026-12-05.db',
+    'notes.txt'
+  ]);
 });
