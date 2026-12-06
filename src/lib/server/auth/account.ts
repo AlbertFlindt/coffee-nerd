@@ -182,7 +182,8 @@ export type PasswordChange = 'changed' | 'wrong' | 'throttled';
 
 /**
  * Settings › Change password: the current password, then the new one twice (at least 8 characters).
- * The new one is checked first, which reveals nothing; the current one goes through the sign-in
+ * The new one is checked first (and must differ from the current one), which reveals nothing; the
+ * current one goes through the sign-in
  * throttle like a sign-in, counted as a failure before it is checked, so a session cannot be used to
  * guess it any faster than the sign-in page allows. Changed, it ends every other session of the
  * account and keeps this device's (`keep`, its cookie token; null for a request a sign-in proxy
@@ -200,12 +201,15 @@ export async function changePassword(
     throw new AccountError('The two new passwords are not the same.');
   if (input.password.length < MIN_PASSWORD_LENGTH)
     throw new AccountError(`Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
+  // Typed side by side, so saying so reveals nothing about the current password.
+  if (input.password === input.current)
+    throw new AccountError('Choose a new password other than your current one.');
   if (throttle.retryAfter(now) > 0) return 'throttled';
   throttle.recordFailure(now);
   const row = db.select().from(user).where(eq(user.id, userId)).get();
   if (!row) throw new AccountError('This account no longer exists.');
   if (!(await verifyPassword(input.current, row.passwordHash))) return 'wrong';
-  throttle.reset();
+  throttle.withdraw(now);
   const passwordHash = await hashPassword(input.password);
   db.transaction((tx) => {
     tx.update(user).set({ passwordHash, updatedAt: now }).where(eq(user.id, userId)).run();
@@ -287,7 +291,8 @@ export async function attemptSignIn(
   throttle.recordFailure(now);
   const signedIn = await signIn(db, name, password);
   if (!signedIn) return { outcome: 'wrong' };
-  throttle.reset();
+  // Only this attempt is taken back: other failures, perhaps guesses at another account, stay.
+  throttle.withdraw(now);
   return { outcome: 'signed_in', user: signedIn };
 }
 

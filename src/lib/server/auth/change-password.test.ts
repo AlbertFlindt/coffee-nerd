@@ -127,6 +127,30 @@ describe('changing your own password', () => {
   });
 });
 
+describe('changing your own password, and the sign-in limit', () => {
+  it('refuses a new password that is the current one', async () => {
+    expect(
+      await refusal(() =>
+        change({ current: 'espresso-at-dawn', password: 'espresso-at-dawn' }, null)
+      )
+    ).toBe('Choose a new password other than your current one.');
+    expect(throttle.retryAfter(T0)).toBe(0);
+  });
+
+  it("does not clear another account's wrong passwords", async () => {
+    for (let i = 0; i < 4; i++) await attemptSignIn(db, throttle, 'Bea', `guess-${i}-xx`, T0);
+    expect(await change({ current: 'espresso-at-dawn', password: 'lungo-at-night' }, null)).toBe(
+      'changed'
+    );
+    expect(await attemptSignIn(db, throttle, 'Bea', 'guess-4-xx', T0)).toEqual({
+      outcome: 'wrong'
+    });
+    expect(await attemptSignIn(db, throttle, 'Bea', 'guess-5-xx', T0)).toEqual({
+      outcome: 'throttled'
+    });
+  });
+});
+
 describe('giving another account a one-time password', () => {
   it('replaces its password, makes it choose a new one and signs out all its devices', async () => {
     const bea = await addAccount(db, { name: 'Bea', timeZone: 'UTC' }, T0);

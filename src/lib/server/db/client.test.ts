@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
+import { accountNamed } from '../auth/account';
 import { isDatabaseReachable, openDatabase } from './client';
 import { MIGRATIONS_FOLDER } from './paths';
 
@@ -172,7 +173,8 @@ describe('migration 0011_account_name_key', () => {
     );
     add.run('a', 'Åse', 1, 1);
     add.run('b', ' Bea ', 2, 2);
-    // The same name typed two ways, possible before names were read in NFC: both keep signing in.
+    // The same name typed two ways (only in a database edited by hand: before 0011 there was one
+    // account). The server still opens it; sign-in finds the older one by name.
     add.run('c', 'Jos\u00E9', 3, 3);
     add.run('d', 'Jose\u0301', 4, 4);
     old.$client.close();
@@ -185,6 +187,7 @@ describe('migration 0011_account_name_key', () => {
       { id: 'c', name_key: 'jos\u00E9' },
       { id: 'd', name_key: 'jose\u0301' }
     ]);
+    expect(accountNamed(db, 'Jose\u0301')?.id).toBe('c');
     expect(() =>
       db.$client
         .prepare(
