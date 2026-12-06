@@ -4,6 +4,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self as sw } from '$app/service-worker';
 import {
+  CHOOSE_PASSWORD,
   dataUrl,
   isDownload,
   isKeptPage,
@@ -23,7 +24,14 @@ const PAGES = `pages-${version}`;
 // The built scripts and styles, the icons and the manifest.
 const ASSETS = new Set([...immutable, ...assets].map(({ path }) => `/${path}`));
 // Pages that are never kept: signing in and out, and the service worker's own list.
-const NEVER_KEPT = new Set(['/login', '/welcome', '/logout', '/health', '/offline']);
+const NEVER_KEPT = new Set([
+  '/login',
+  '/welcome',
+  '/logout',
+  '/health',
+  '/offline',
+  CHOOSE_PASSWORD
+]);
 // Keeping the pages again at most this often while moving around; always after a change.
 const KEEP_EVERY = 60_000;
 // A server that has not answered by then counts as offline.
@@ -149,12 +157,16 @@ function isPage(request: Request, url: URL) {
   return request.mode === 'navigate' || url.pathname.endsWith('/__data.json');
 }
 
-/** Whether a page's data answers with a redirect to signing in, or a page did. */
+/**
+ * Whether a page's data answers with a redirect to signing in, or a page did. Choosing a new password
+ * counts too: until it is chosen the account has no pages to keep.
+ */
 async function signedOut(response: Response) {
-  if (response.redirected) return ['/login', '/welcome'].includes(new URL(response.url).pathname);
+  if (response.redirected)
+    return ['/login', '/welcome', CHOOSE_PASSWORD].includes(new URL(response.url).pathname);
   if (!response.headers.get('content-type')?.includes('json')) return false;
   const text = await response.clone().text();
-  return /^\{"type":"redirect","location":"\/(login|welcome)"/.test(text);
+  return /^\{"type":"redirect","location":"\/(login|welcome|choose-password)"/.test(text);
 }
 
 /**

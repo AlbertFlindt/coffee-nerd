@@ -14,6 +14,12 @@ export const NO_CHANGE_ACTION_DATA = JSON.stringify([{}]);
 
 const DATA_SUFFIX = '/__data.json';
 
+/**
+ * "Choose a new password": while an account must replace its one-time password, every page and change
+ * leads here (docs/SPEC.md §3, `user`). Never kept on the phone, and the phone keeps nothing meanwhile.
+ */
+export const CHOOSE_PASSWORD = '/choose-password';
+
 /** The cache key of a page or its data: the path and its query in a fixed order, without SvelteKit's own. */
 export function pageKey(url: URL): string {
   const query = [...url.searchParams].filter(([key]) => !key.startsWith('x-sveltekit-'));

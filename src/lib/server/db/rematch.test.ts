@@ -111,7 +111,7 @@ describe('migration 0007 and the merge, on a database from before doses were mat
     // The seed writes today's columns; columns from migrations after 0007 are there only while it does.
     // (Dropping a column checks the views, and shot_facts already names 0007's shot dose: they step
     // aside meanwhile.)
-    const LATER_USER_COLUMNS = ['oidc_subject', 'proxy_user', 'is_admin'];
+    const LATER_USER_COLUMNS = ['oidc_subject', 'proxy_user', 'is_admin', 'must_change_password'];
     for (const column of LATER_USER_COLUMNS)
       old.$client.exec(`alter table user add ${column} text`);
     const seeded = seedReferenceSetup(old, { now: T0, name: 'Demo', passwordHash: 'x' });

@@ -65,6 +65,8 @@ export function importEverything(
     tx.delete(tagPairKept).where(eq(tagPairKept.ownerId, ownerId)).run();
     tx.delete(tagMerged).where(eq(tagMerged.ownerId, ownerId)).run();
     tx.delete(tag).where(eq(tag.ownerId, ownerId)).run();
+    // The journal is empty now: an id of the file that is already here belongs to another account.
+    refuseOtherAccounts(tx, ownerId, data);
 
     insertAll(data.gear, (rows) => tx.insert(gear).values(rows.map(owned)).run());
     insertAll(data.prepSteps, (rows) => tx.insert(prepStep).values(rows.map(owned)).run());
@@ -99,6 +101,24 @@ export function importEverything(
       .run();
     return { shots: data.shots.length, beans: data.beans.length, gear: data.gear.length };
   });
+}
+
+/** Throws OTHER_ACCOUNT when a row of the file has an id another account on this server uses. */
+function refuseOtherAccounts(tx: Queryable, ownerId: string, data: ImportData): void {
+  const rowsOf = [
+    [gear, data.gear],
+    [prepStep, data.prepSteps],
+    [routine, data.routines],
+    [bean, data.beans],
+    [tag, data.tags],
+    [recipe, data.recipes],
+    [shot, data.shots]
+  ] as const;
+  for (const [table, rows] of rowsOf)
+    for (const { id } of rows as readonly { id: string }[]) {
+      const found = tx.select({ ownerId: table.ownerId }).from(table).where(eq(table.id, id)).get();
+      if (found && found.ownerId !== ownerId) throw new ImportError(OTHER_ACCOUNT);
+    }
 }
 
 export const OTHER_ACCOUNT =

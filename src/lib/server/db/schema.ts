@@ -48,6 +48,8 @@ export const user = sqliteTable('user', {
   proxyUser: text('proxy_user').unique(),
   /** The administrator: sees Administration in Settings (docs/SPEC.md §3). The first account is one. */
   isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
+  /** Signed in with a one-time password: every page leads to "Choose a new password" until one is set (docs/SPEC.md §3). */
+  mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
   ...timestamps
 });
 

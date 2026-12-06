@@ -25,7 +25,7 @@ Node 26 (`.nvmrc`). SvelteKit 3: config lives in `vite.config.ts`, env vars are 
   server starts (`npm run db:migrate` without starting it); the database is `DATABASE_PATH` (default `./data/coffee-nerd.db`).
 - `npm run db:seed`: fill an empty database with the reference setup (sign in as "Demo" / "coffee-nerd"). Development and screenshots only.
 - `docker compose up --build`: the production image on port 3000, data in the `/data` volume.
-  `docker compose exec coffee-nerd node scripts/reset-password.mjs` sets a new password and signs out every device.
+  `docker compose exec coffee-nerd node scripts/reset-password.mjs [name]` sets a new password (the administrator's, or the named account's) and signs out its devices.
 - `npm run icons`: draw the home-screen icons in `static/icons/` from the logo, after the logo changes.
 - `node design-system/build-tokens.mjs`, then `node scripts/app-colors.mjs` (manifest and `theme-color`): after `tokens.json` changes in a design-system sync.
 - `node scripts/version.mjs get|check|bump X.Y.Z|notes`: the release version (see the `release` skill).

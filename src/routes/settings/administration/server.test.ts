@@ -73,3 +73,57 @@ describe('Administration', () => {
     expect(status).toBe(403);
   });
 });
+
+describe('Add an account', () => {
+  const add = (user: ReturnType<typeof signedIn>, name: string) => {
+    const body = new FormData();
+    body.set('name', name);
+    return administration.actions.add({
+      locals: { user },
+      request: new Request('http://localhost/settings/administration?/add', {
+        method: 'POST',
+        body
+      })
+    } as never);
+  };
+
+  it('the administrator adds an account and gets its one-time password once', async () => {
+    const result = (await add(signedIn(adminId), 'Carl')) as {
+      added: { name: string; oneTimePassword: string };
+    };
+    expect(result.added.name).toBe('Carl');
+    expect(result.added.oneTimePassword).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
+    const carl = db.$client
+      .prepare('select is_admin, must_change_password, password_hash from user where name = ?')
+      .get('Carl') as { is_admin: number; must_change_password: number; password_hash: string };
+    expect(carl).toMatchObject({ is_admin: 0, must_change_password: 1 });
+    expect(carl.password_hash).not.toContain(result.added.oneTimePassword);
+    // The list shows it; the page itself never shows a one-time password again.
+    const page = openAdministration(signedIn(adminId)) as { accounts: { name: string }[] };
+    expect(page.accounts.map((a) => a.name)).toEqual(['Albert', 'Bea', 'Carl']);
+    expect(JSON.stringify(page)).not.toContain(result.added.oneTimePassword);
+  });
+
+  it('a name already taken, ignoring case, is refused with the name kept in the field', async () => {
+    const result = (await add(signedIn(adminId), 'carl')) as {
+      status: number;
+      data: { name: string; error: string };
+    };
+    expect(result.status).toBe(400);
+    expect(result.data).toEqual({ name: 'carl', error: 'There is already an account named Carl.' });
+  });
+
+  it('another account gets 403 and adds nothing', async () => {
+    let status: number | null = null;
+    try {
+      await add(signedIn('second'), 'Dora');
+    } catch (thrown) {
+      if (!isHttpError(thrown)) throw thrown;
+      status = thrown.status;
+    }
+    expect(status).toBe(403);
+    expect(db.$client.prepare("select count(*) as n from user where name = 'Dora'").get()).toEqual({
+      n: 0
+    });
+  });
+});

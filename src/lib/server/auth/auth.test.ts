@@ -122,7 +122,8 @@ describe('signing in', () => {
     expect(await signIn(db, ' albert ', 'espresso-at-dawn')).toEqual({
       id: userId,
       name: 'Albert',
-      isAdmin: true
+      isAdmin: true,
+      mustChangePassword: false
     });
   });
 
@@ -150,7 +151,8 @@ describe('sessions', () => {
     expect(validateSession(db, token, T0 + DAY)).toEqual({
       id: userId,
       name: 'Albert',
-      isAdmin: true
+      isAdmin: true,
+      mustChangePassword: false
     });
     expect(db.select().from(session).get()?.id).not.toBe(token);
   });
@@ -230,7 +232,7 @@ describe('attemptSignIn', () => {
     await attemptSignIn(db, throttle, 'Albert', 'wrong-guess', T0);
     expect(await attemptSignIn(db, throttle, 'Albert', 'espresso-at-dawn', T0)).toEqual({
       outcome: 'signed_in',
-      user: { id: userId, name: 'Albert', isAdmin: true }
+      user: { id: userId, name: 'Albert', isAdmin: true, mustChangePassword: false }
     });
     expect(throttle.retryAfter(T0)).toBe(0);
   });

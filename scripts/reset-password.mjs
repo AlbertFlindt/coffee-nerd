@@ -1,6 +1,7 @@
-// Sets a new password for the account and signs out every device.
-// On the server: docker compose exec coffee-nerd node scripts/reset-password.mjs
-// Locally: DATABASE_PATH=./data/coffee-nerd.db node scripts/reset-password.mjs
+// Sets a new password for an account and signs out its devices: the administrator's, or the account
+// named after the script (ignoring case).
+// On the server: docker compose exec coffee-nerd node scripts/reset-password.mjs [name]
+// Locally: DATABASE_PATH=./data/coffee-nerd.db node scripts/reset-password.mjs [name]
 // Reads the new password twice: hidden at a terminal, or as two lines on standard input.
 import { createInterface } from 'node:readline';
 import Database from 'better-sqlite3';
@@ -43,9 +44,15 @@ function fail(message) {
 }
 
 const db = new Database(path, { fileMustExist: true });
-const users = db.prepare('select id, name from user').all();
+// The administrator first (the oldest, should there be several), then the other accounts, oldest first.
+const users = db.prepare('select id, name from user order by is_admin desc, created_at, id').all();
 if (users.length === 0) fail('There is no account yet. Open the app to create it.');
-const [account] = users;
+const wanted = process.argv[2]?.trim().toLowerCase();
+const account = wanted ? users.find((u) => u.name.toLowerCase() === wanted) : users[0];
+if (!account)
+  fail(
+    `No account is named ${process.argv[2].trim()}. Accounts: ${users.map((u) => u.name).join(', ')}.`
+  );
 
 const [password, repeat] = await readPasswords(account.name);
 
@@ -55,11 +62,10 @@ if (password !== repeat) fail('The two passwords are not the same. Nothing was c
 const hash = await hashPassword(password);
 const now = Date.now();
 db.transaction(() => {
-  db.prepare('update user set password_hash = ?, updated_at = ? where id = ?').run(
-    hash,
-    now,
-    account.id
-  );
+  // Typed here by the account's owner (or for them), so it is not a one-time password.
+  db.prepare(
+    'update user set password_hash = ?, must_change_password = 0, updated_at = ? where id = ?'
+  ).run(hash, now, account.id);
   db.prepare('delete from session where user_id = ?').run(account.id);
 })();
-console.log('Password changed. Every device is signed out.');
+console.log(`Password changed for ${account.name}. Every device of ${account.name} is signed out.`);
