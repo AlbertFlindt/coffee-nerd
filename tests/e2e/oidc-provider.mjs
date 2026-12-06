@@ -1,20 +1,29 @@
 // A small OpenID Connect provider for the single sign-on tests, standing in for Pocket ID, Authelia or
 // Authentik: discovery, an authorize page where the test picks who signs in, the token endpoint with
 // PKCE and client authentication, and RS256 ID tokens. Test use only; nothing in the app imports it.
+// It copies quirks of the real providers: an issuer with a path and a trailing slash, as Authentik's
+// (the app is set up without the slash), a secret with RFC 3986 characters, as Authelia generates, which
+// client_secret_basic sends URL-encoded, and the audience as a list.
 //   node tests/e2e/oidc-provider.mjs   (PORT, default 4300)
 import { createHash, createSign, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
 const PORT = Number(process.env.PORT ?? 4300);
-const ISSUER = `http://localhost:${PORT}`;
+const BASE = '/application/o/coffee-nerd';
+const ISSUER = `http://localhost:${PORT}${BASE}/`;
 export const CLIENT_ID = 'coffee-nerd';
-export const CLIENT_SECRET = 'test-only-secret';
+export const CLIENT_SECRET = 'test-only~secret.with-rfc3986_characters';
 const PEOPLE = { albert: 'Albert', stranger: 'Someone else' };
 
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test', use: 'sig', alg: 'RS256' };
 const codes = new Map();
 
+const formEncode = (value) =>
+  encodeURIComponent(value).replace(
+    /[-_.!~*'()]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
 const b64 = (value) => Buffer.from(value).toString('base64url');
 function idToken(claims) {
   const head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'test' }));
@@ -36,22 +45,23 @@ async function readForm(req) {
 
 createServer(async (req, res) => {
   const url = new URL(req.url, ISSUER);
-  if (url.pathname === '/.well-known/openid-configuration')
+  const path = url.pathname.startsWith(`${BASE}/`) ? url.pathname.slice(BASE.length) : null;
+  if (path === '/.well-known/openid-configuration')
     return send(res, 200, {
       issuer: ISSUER,
-      authorization_endpoint: `${ISSUER}/authorize`,
-      token_endpoint: `${ISSUER}/token`,
-      jwks_uri: `${ISSUER}/jwks`,
+      authorization_endpoint: `${ISSUER}authorize`,
+      token_endpoint: `${ISSUER}token`,
+      jwks_uri: `${ISSUER}jwks`,
       response_types_supported: ['code'],
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: ['RS256'],
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['client_secret_basic']
     });
-  if (url.pathname === '/jwks') return send(res, 200, { keys: [jwk] });
+  if (path === '/jwks') return send(res, 200, { keys: [jwk] });
 
   // The sign-in page: one link per person; "as" picks who signs in.
-  if (url.pathname === '/authorize') {
+  if (path === '/authorize') {
     const p = url.searchParams;
     if (p.get('client_id') !== CLIENT_ID || p.get('code_challenge_method') !== 'S256')
       return send(res, 400, 'bad request', 'text/plain');
@@ -81,14 +91,16 @@ createServer(async (req, res) => {
     return res.end();
   }
 
-  if (url.pathname === '/token' && req.method === 'POST') {
+  if (path === '/token' && req.method === 'POST') {
     const form = await readForm(req);
     const basic = Buffer.from(
       (req.headers.authorization ?? '').replace(/^Basic /, ''),
       'base64'
     ).toString();
-    const [id, secret] = basic.split(':').map(decodeURIComponent);
-    if (id !== CLIENT_ID || secret !== CLIENT_SECRET)
+    // client_secret_basic form-encodes id and secret first (RFC 6749 §2.3.1), so the secret's
+    // "-._~" arrive as %2D %2E %5F %7E: only that form is accepted, as Authelia decodes it.
+    const [id, secret] = basic.split(':');
+    if (id !== formEncode(CLIENT_ID) || secret !== formEncode(CLIENT_SECRET))
       return send(res, 401, { error: 'invalid_client' });
     const grant = codes.get(form.get('code'));
     codes.delete(form.get('code'));
@@ -107,7 +119,7 @@ createServer(async (req, res) => {
       id_token: idToken({
         iss: ISSUER,
         sub: grant.sub,
-        aud: CLIENT_ID,
+        aud: [CLIENT_ID],
         iat: now,
         exp: now + 300,
         nonce: grant.nonce
