@@ -3,6 +3,14 @@
 All notable changes to Coffee Nerd. Each version is a tag and a GitHub release; the version at the
 top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each merge).
 
+## 2.1.0 (unreleased)
+
+Milestone 2.x on the way: a household shares one server.
+
+### Changed
+- **The version line in Settings** names the release alone ("Version 2.1.0"), without the date
+  the app was built.
+
 ## 2.0.0 (unreleased)
 
 Milestone 2.0: moving to a new server, or signing in with the homelab's login, takes no terminal.

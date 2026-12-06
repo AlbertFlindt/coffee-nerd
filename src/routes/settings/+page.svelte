@@ -3,7 +3,6 @@
   // backup, the exports and the import, single sign-on when the server has it, "Sign out", which ends this device's session, and the
   // version. Built without a design.
   // Signing out clears the phone, and asks first while shots wait to be sent.
-  import { version } from '$app/env';
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -218,7 +217,7 @@
   <form class="sign-out" method="POST" action="/logout" onsubmit={signOut}>
     <button class="cn-btn-secondary cn-tap" type="submit" disabled={leaving}>Sign out</button>
   </form>
-  <p class="version cn-caption">{versionText(__APP_VERSION__, version)}</p>
+  <p class="version cn-caption">{versionText(__APP_VERSION__)}</p>
 </main>
 
 {#if asking}

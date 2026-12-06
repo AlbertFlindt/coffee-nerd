@@ -40,8 +40,7 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified"), then release 2.0.0.
-2. 2.x (`ROADMAP.md`): the version line in Settings without the build date.
-3. 2.x: the first account as administrator. Decide first how more accounts are added: a
+2. 2.x (`ROADMAP.md`): the first account as administrator. Decide first how more accounts are added: a
    one-time password or an invite link.
 
 ## Known issues / limitations
