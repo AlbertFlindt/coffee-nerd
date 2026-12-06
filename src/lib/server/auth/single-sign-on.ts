@@ -132,6 +132,18 @@ export function publicOrigin(request: Request, url: URL): string {
   return `${isHttps(request) ? 'https' : 'http'}://${host}`;
 }
 
+/**
+ * The issuer the provider names in its settings, when it differs from the configured one only by a
+ * trailing slash (Authentik's ends in "/", an address copied without it does not); otherwise null, and
+ * the provider stays refused.
+ */
+export function issuerUpToSlash(configured: URL, named: unknown): URL | null {
+  if (typeof named !== 'string' || !URL.canParse(named)) return null;
+  const provider = new URL(named);
+  const bare = (url: URL) => url.href.replace(/\/$/, '');
+  return provider.href !== configured.href && bare(provider) === bare(configured) ? provider : null;
+}
+
 /** The identity an OpenID Connect provider signs in, as stored: its issuer and its subject. */
 export const oidcIdentity = (issuer: string, subject: string) => `${issuer} ${subject}`;
 

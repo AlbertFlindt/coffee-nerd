@@ -1,6 +1,7 @@
 name: PR image cleanup
 
 # A closed pull request's image (ghcr.io/<owner>/coffee-nerd:pr-<number>, see ci.yml) is removed.
+# That deletes its manifest list; image-cleanup.yml deletes the amd64 and arm64 images it pointed to.
 on:
   pull_request:
     types: [closed]

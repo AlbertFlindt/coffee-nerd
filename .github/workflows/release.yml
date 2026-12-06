@@ -8,8 +8,9 @@ name: Release
 # server never has to change its tag. Older pre-releases are deleted with their git tags.
 #
 # Run it by hand (Actions > Release > Run workflow) with a commit on main when CI on that merge
-# didn't finish (cancelled, stuck) and so never started this: it builds the image if CI didn't push
-# it, checks that it serves /health, and releases as above. Releasing an older version after a newer
+# didn't finish (cancelled, stuck) and so never started this: if CI didn't push the image, it builds
+# it for amd64 and arm64 (each on its own runner), checks that each serves /health, pushes them as
+# sha-<commit>, and releases as above. Releasing an older version after a newer
 # pre-release leaves that pre-release and :pre-release where they are.
 on:
   workflow_run:
@@ -31,10 +32,75 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pushed:
+    # Run by hand: is sha-<commit> already a manifest list of exactly amd64 and arm64 (as
+    # .github/actions/push-image pushes it)? An older single-architecture image doesn't count: it
+    # is built again, so a release never publishes one architecture alone.
+    name: Is the image pushed?
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      pushed: ${{ steps.check.outputs.pushed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+      - id: check
+        run: |
+          set -o pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$(git rev-parse --short=7 HEAD)"
+          got=$(docker buildx imagetools inspect --raw "$image" 2>/dev/null \
+            | jq -r '[.manifests[]? | select(.platform.os == "linux") | .platform.architecture] | sort | join(" ")' || true)
+          echo "$image holds: ${got:-nothing}"
+          if [ "$got" = "amd64 arm64" ]; then pushed=true; else pushed=false; fi
+          echo "pushed=$pushed" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Image (${{ matrix.arch }})
+    needs: pushed
+    if: needs.pushed.outputs.pushed == 'false'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+      - name: Build it and check that it serves /health
+        run: |
+          docker build --tag coffee-nerd:ci .
+          test "$(docker image inspect --format '{{.Architecture}}' coffee-nerd:ci)" = "${{ matrix.arch }}"
+          docker run --detach --name coffee-nerd --publish 3000:3000 coffee-nerd:ci
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://localhost:3000/health; then
+              docker save coffee-nerd:ci | gzip > coffee-nerd-${{ matrix.arch }}.tar.gz; exit 0
+            fi
+            sleep 1
+          done
+          docker logs coffee-nerd
+          exit 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image-${{ matrix.arch }}
+          path: coffee-nerd-${{ matrix.arch }}.tar.gz
+          retention-days: 1
+          compression-level: 0
+
   release:
+    needs: [pushed, image]
     if: >-
-      github.event_name == 'workflow_dispatch'
-      || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      always()
+      && ((github.event_name == 'workflow_dispatch' && needs.pushed.result == 'success'
+          && (needs.pushed.outputs.pushed == 'true' || needs.image.result == 'success'))
+        || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -44,6 +110,11 @@ jobs:
         with:
           ref: ${{ env.SHA_INPUT }}
           fetch-depth: 0
+      # This workflow's own actions, from main: the commit being released may predate them.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+          path: .workflow
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
@@ -53,22 +124,20 @@ jobs:
           git merge-base --is-ancestor "$sha" origin/main \
             || { echo "::error::$sha is not on main."; exit 1; }
           echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "TAG=sha-${sha::7}" >> "$GITHUB_ENV"
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
-      - name: Build the image CI didn't push
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-${SHA::7}"
-          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
-            echo "$image exists."; exit 0
-          fi
-          docker build --tag "$image" .
-          docker run --detach --name coffee-nerd --publish 3000:3000 "$image"
-          for i in $(seq 1 30); do
-            if curl --silent --fail http://localhost:3000/health; then docker push "$image"; exit 0; fi
-            sleep 1
-          done
-          docker logs coffee-nerd
-          exit 1
+      - uses: actions/download-artifact@v8
+        if: github.event_name == 'workflow_dispatch' && needs.pushed.outputs.pushed == 'false'
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+      - name: Push the image CI didn't push
+        if: github.event_name == 'workflow_dispatch' && needs.pushed.outputs.pushed == 'false'
+        uses: ./.workflow/.github/actions/push-image
+        with:
+          tag: ${{ env.TAG }}
+          tarballs: ${{ runner.temp }}/images
       - name: Publish a stable release or a pre-release
         id: release
         env:
