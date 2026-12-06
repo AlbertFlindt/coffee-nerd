@@ -265,11 +265,22 @@ export async function giveOneTimePassword(
   });
 }
 
-/** A name made from what single sign-on says, made unique: "Bea", then "Bea 2", "Bea 3" … */
+/**
+ * A name made from what single sign-on says, made unique: "Bea", then "Bea 2", "Bea 3" … Whoever
+ * controls the provider's `preferred_username` (or the proxy's header) chooses it, so it is folded
+ * (NFKC: fullwidth "Ｂｅａ" is "Bea") and stripped of control and invisible format characters (a
+ * zero-width space, a right-to-left override), so that it can never pass for an existing name in
+ * Administration. Letters of other scripts that merely look alike (Cyrillic "Веа") are a different
+ * name and stay; Administration's list shows every account, so a look-alike is a second row there.
+ */
 function unusedName(tx: Queryable, wanted: string): string {
   const base =
-    accountName(wanted)
-      .replace(/\s+/g, ' ')
+    accountName(
+      wanted
+        .normalize('NFKC')
+        .replace(/\s+/g, ' ')
+        .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    )
       .slice(0, MAX_NAME_LENGTH - 4)
       .trim() || 'Account';
   if (!accountNamed(tx, base)) return base;

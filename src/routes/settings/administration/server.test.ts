@@ -24,6 +24,7 @@ const administration = await import('./+page.server');
 const settings = await import('../+page.server');
 const login = await import('../../login/+page.server');
 const password = await import('../password/+page.server');
+const choosePassword = await import('../../choose-password/+page.server');
 
 const T0 = Date.UTC(2026, 11, 6, 9, 0);
 const adminId = await createAccount(
@@ -314,6 +315,27 @@ describe('Administration › Sign-in', () => {
         getClientAddress: () => '192.0.2.9'
       } as never)
     ).toMatchObject({ status: 403 });
+    // Choose a new password too: a password chosen now could not be used either.
+    db.$client.prepare('update user set must_change_password = 1 where id = ?').run('second');
+    const chosen = new FormData();
+    chosen.set('password', 'bea-chooses-this');
+    chosen.set('repeat', 'bea-chooses-this');
+    expect(
+      await choosePassword.actions.default({
+        locals: { user: signedIn('second') },
+        request: new Request('http://localhost/choose-password', { method: 'POST', body: chosen }),
+        cookies: { get: () => undefined, set: () => {} }
+      } as never)
+    ).toMatchObject({ status: 403 });
+    expect(
+      db.$client.prepare('select must_change_password from user where id = ?').pluck().get('second')
+    ).toBe(1);
+    expect(
+      await thrownStatus(async () =>
+        choosePassword.load({ locals: { user: signedIn('second') } } as never)
+      )
+    ).toBe(303);
+    db.$client.prepare('update user set must_change_password = 0 where id = ?').run('second');
     expect(await post('add', signedIn(adminId), { name: 'Eve' })).toMatchObject({ status: 403 });
     expect(await post('oneTimePassword', signedIn(adminId), { account: 'second' })).toMatchObject({
       status: 403

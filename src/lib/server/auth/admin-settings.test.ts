@@ -256,6 +256,19 @@ describe('single sign-on making accounts', () => {
     expect(db.select().from(user).where(eq(user.proxyUser, 'cleo')).all()).toHaveLength(1);
   });
 
+  it('a name single sign-on gives cannot pass for an existing one with invisible or look-alike characters', async () => {
+    const { db } = seeded();
+    await addAccount(db, { name: 'Bea', timeZone: 'UTC' }, T0);
+    const made = (subject: string, name: string) =>
+      makeSsoAccount(db, { oidcSubject: oidcIdentity(ISSUER, subject) }, name, T0);
+    // A zero-width space, a right-to-left override, fullwidth letters, a line break.
+    expect((await made('1', 'Be\u200Ba')).name).toBe('Bea 2');
+    expect((await made('2', '\u202Ebea')).name).toBe('bea 3');
+    expect((await made('3', '\uFF22\uFF45\uFF41')).name).toBe('Bea 4');
+    expect((await made('4', 'B\u0000e\na')).name).toBe('Be a');
+    expect((await made('5', '\u200B\u2060')).name).toBe('Account');
+  });
+
   it('takes a plain name when single sign-on gives none', async () => {
     const { db } = seeded();
     expect((await makeSsoAccount(db, { proxyUser: 'x' }, '   ', T0)).name).toBe('Account');
