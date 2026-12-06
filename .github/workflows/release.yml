@@ -32,9 +32,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pushed:
+    # Run by hand: is sha-<commit> already a manifest list of exactly amd64 and arm64 (as
+    # .github/actions/push-image pushes it)? An older single-architecture image doesn't count: it
+    # is built again, so a release never publishes one architecture alone.
+    name: Is the image pushed?
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      pushed: ${{ steps.check.outputs.pushed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+      - id: check
+        run: |
+          set -o pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$(git rev-parse --short=7 HEAD)"
+          got=$(docker buildx imagetools inspect --raw "$image" 2>/dev/null \
+            | jq -r '[.manifests[]? | select(.platform.os == "linux") | .platform.architecture] | sort | join(" ")' || true)
+          echo "$image holds: ${got:-nothing}"
+          if [ "$got" = "amd64 arm64" ]; then pushed=true; else pushed=false; fi
+          echo "pushed=$pushed" >> "$GITHUB_OUTPUT"
+
   image:
     name: Image (${{ matrix.arch }})
-    if: github.event_name == 'workflow_dispatch'
+    needs: pushed
+    if: needs.pushed.outputs.pushed == 'false'
     strategy:
       matrix:
         include:
@@ -44,23 +69,11 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
-    outputs:
-      pushed: ${{ steps.exists.outputs.pushed }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha }}
-      - name: Is the image pushed already?
-        id: exists
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$(git rev-parse --short=7 HEAD)"
-          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
-            echo "$image exists."; echo "pushed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "pushed=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Build it and check that it serves /health
-        if: steps.exists.outputs.pushed == 'false'
         run: |
           docker build --tag coffee-nerd:ci .
           test "$(docker image inspect --format '{{.Architecture}}' coffee-nerd:ci)" = "${{ matrix.arch }}"
@@ -74,7 +87,6 @@ jobs:
           docker logs coffee-nerd
           exit 1
       - uses: actions/upload-artifact@v7
-        if: steps.exists.outputs.pushed == 'false'
         with:
           name: image-${{ matrix.arch }}
           path: coffee-nerd-${{ matrix.arch }}.tar.gz
@@ -82,10 +94,11 @@ jobs:
           compression-level: 0
 
   release:
-    needs: image
+    needs: [pushed, image]
     if: >-
       always()
-      && ((github.event_name == 'workflow_dispatch' && needs.image.result == 'success')
+      && ((github.event_name == 'workflow_dispatch' && needs.pushed.result == 'success'
+          && (needs.pushed.outputs.pushed == 'true' || needs.image.result == 'success'))
         || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
           && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-24.04
@@ -114,13 +127,13 @@ jobs:
           echo "TAG=sha-${sha::7}" >> "$GITHUB_ENV"
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
       - uses: actions/download-artifact@v8
-        if: github.event_name == 'workflow_dispatch' && needs.image.outputs.pushed == 'false'
+        if: github.event_name == 'workflow_dispatch' && needs.pushed.outputs.pushed == 'false'
         with:
           pattern: image-*
           merge-multiple: true
           path: ${{ runner.temp }}/images
       - name: Push the image CI didn't push
-        if: github.event_name == 'workflow_dispatch' && needs.image.outputs.pushed == 'false'
+        if: github.event_name == 'workflow_dispatch' && needs.pushed.outputs.pushed == 'false'
         uses: ./.workflow/.github/actions/push-image
         with:
           tag: ${{ env.TAG }}

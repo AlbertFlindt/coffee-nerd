@@ -1,10 +1,9 @@
 name: Push the tested images as one multi-platform tag
 description: >-
   Loads the image tarballs the Docker image jobs saved (one per architecture), pushes each, and
-  tags them together as ghcr.io/<owner>/coffee-nerd:<tag>, a manifest list that Docker resolves to
-  the server's architecture. The per-architecture images are pushed under the same tag one after
-  the other, so once the list takes the tag they are untagged and only reachable through it.
-  image-cleanup.yml keeps the images a kept tag points to. Needs a docker login to ghcr.io.
+  only then tags them together as ghcr.io/<owner>/coffee-nerd:<tag>, a manifest list that Docker
+  resolves to the server's architecture. Until that last step the tag stays where it was, so it
+  never points to one architecture alone. Needs a docker login to ghcr.io.
 inputs:
   tag:
     description: The tag to publish, e.g. sha-1234567 or pr-12
@@ -31,12 +30,18 @@ runs:
           gunzip -c "$DIR/coffee-nerd-$arch.tar.gz" | docker load
           loaded=$(docker image inspect --format '{{.Architecture}}' coffee-nerd:ci)
           [ "$loaded" = "$arch" ] || { echo "::error::coffee-nerd-$arch.tar.gz holds a $loaded image."; exit 1; }
-          docker tag coffee-nerd:ci "$image:$TAG"
-          docker push "$image:$TAG"
-          digest=$(docker buildx imagetools inspect "$image:$TAG" --format '{{json .Manifest}}' | jq -r .digest)
+          # A registry can only take an image under a tag, and GHCR can't delete a tag without the
+          # image under it, so each architecture goes under one fixed scratch tag (build-amd64,
+          # build-arm64) that the next push moves on. Nobody runs those; the list holds the digest.
+          docker tag coffee-nerd:ci "$image:build-$arch"
+          docker push "$image:build-$arch" | tee "$RUNNER_TEMP/push-$arch.log"
+          digest=$(sed -n 's/^build-[a-z0-9]*: digest: \(sha256:[0-9a-f]\{64\}\) .*/\1/p' "$RUNNER_TEMP/push-$arch.log")
+          [ -n "$digest" ] || { echo "::error::docker push printed no digest for $arch."; exit 1; }
+          docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:build-$arch" \
+            | grep -qx "$image@$digest" || { echo "::error::$arch: $digest is not among the image's repo digests."; exit 1; }
           echo "$arch: $digest"
           sources+=("$image@$digest")
-          docker rmi coffee-nerd:ci "$image:$TAG" >/dev/null
+          docker rmi coffee-nerd:ci "$image:build-$arch" >/dev/null
         done
         docker buildx imagetools create --tag "$image:$TAG" "${sources[@]}"
         docker buildx imagetools inspect "$image:$TAG"

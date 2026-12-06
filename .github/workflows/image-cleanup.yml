@@ -5,13 +5,14 @@ name: Image cleanup
 # pre-release, see release.yml) and the images of open pull requests. After each release run it deletes:
 # - older releases, and old version-named pre-release images (:X.Y.Z-pre, from before
 #   :pre-release);
-# - commit images (sha-<commit>, the old :main, untagged) older than an hour, unless a kept tag
-#   points to them. Every tag is a manifest list (see .github/actions/push-image) that points to
-#   an untagged image per architecture (amd64, arm64), so deleting those would break the tag: the
-#   images that a kept release or an open pull request's tag points to are kept. The hour leaves
-#   time for release.yml to tag the newest commit image;
+# - commit images (sha-<commit>, the old :main, untagged) older than an hour, unless a tag points
+#   to them. Every tag is a manifest list (see .github/actions/push-image) that points to an
+#   untagged image per architecture (amd64, arm64), so deleting those would break the tag: they
+#   are deleted only in the run after their list is gone. The hour leaves time for release.yml to
+#   tag the newest commit image;
 # - pull request images whose pull request is closed (pr-image-cleanup.yml can miss one when a pull
 #   request is merged before its image is pushed).
+# The scratch tags build-amd64 and build-arm64 (see .github/actions/push-image) are left alone.
 # A pull request that changes this file runs it as a dry run: it lists what it would delete.
 on:
   workflow_run:
@@ -46,6 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ github.event_name == 'pull_request' }}
         run: |
+          set -o pipefail
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           versions="/users/${{ github.repository_owner }}/packages/container/coffee-nerd/versions"
           gh api --paginate "$versions" \
@@ -61,9 +63,10 @@ jobs:
             def release: test("^[0-9]+\\.[0-9]+\\.[0-9]+(-pre(\\.[0-9]+)?)?$");
             def build: startswith("sha-") or . == "main";'
 
-          # Images the manifest list of a kept release or a pull request points to.
+          # Images any tagged manifest list points to, even one deleted below: its images go in the
+          # next run, so a list whose deletion fails never points to deleted images.
           : > "$RUNNER_TEMP/protected"
-          for digest in $(jq -r --slurpfile kept "$RUNNER_TEMP/kept.json" "$defs"' select(any(.tags[]; kept or startswith("pr-"))) | .digest' "$RUNNER_TEMP/versions.jsonl"); do
+          for digest in $(jq -r 'select(.tags | length > 0) | .digest' "$RUNNER_TEMP/versions.jsonl"); do
             docker buildx imagetools inspect --raw "$image@$digest" \
               | jq -r '.manifests[]?.digest' >> "$RUNNER_TEMP/protected"
           done
@@ -84,14 +87,17 @@ jobs:
             fi
           done < <(jq -r 'select(.tags | length == 1 and (.[0] | test("^pr-[0-9]+$"))) | "\(.id) \(.tags[0][3:])"' "$RUNNER_TEMP/versions.jsonl")
 
-          deleted=0
+          deleted=0 failed=0
           while read -r id tags; do
             [ -n "$id" ] || continue
             if [ "$DRY_RUN" = true ]; then
               echo "Would delete $tags (version $id)."
+            elif gh api --method DELETE "$versions/$id" >/dev/null; then
+              echo "Deleted $tags (version $id)."
             else
-              gh api --method DELETE "$versions/$id" && echo "Deleted $tags (version $id)."
+              echo "::error::Could not delete $tags (version $id)."; failed=$((failed + 1)); continue
             fi
             deleted=$((deleted + 1))
           done <<< "$old"$'\n'"$closed"
           echo "$deleted versions $([ "$DRY_RUN" = true ] && echo 'would be' || echo) deleted."
+          [ "$failed" = 0 ]
