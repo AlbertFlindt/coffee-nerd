@@ -34,7 +34,7 @@
 | **Home**      | The last shot, bean freshness, this week, the best recipe for your bean and your dial-in progress.         |
 | **Insights**  | What you like, your progress, dial-in and fair comparisons, with σ and distributions.                      |
 | **Offline**   | Install it on your phone's home screen. It opens offline and sends shots saved offline later.              |
-| **Your data** | A full backup in one file, exports as CSV and JSON, and import of the JSON on a new server.                |
+| **Your data** | A full backup in one file (administrator), exports as CSV and JSON, and import of the JSON on a new server. |
 | **Sign-in**   | A password, and single sign-on with your homelab's login (OpenID Connect or a sign-in proxy).              |
 
 ## Requirements
@@ -100,7 +100,7 @@ Run `docker compose pull && docker compose up -d`. Your shots stay in the `data`
 **Start over:** stop the app and delete its `data` volume (`docker volume rm coffee-nerd_data`).
 
 ## Back up and restore
-**Back up** in the app: Settings › **Download backup** saves the whole database as one file, `coffee-nerd-backup-<date>.db`. Keep it somewhere private: it holds everything, including your password in scrambled form.
+**Back up** in the app: Settings › **Accounts and backup** › **Download backup** saves the whole database as one file, `coffee-nerd-backup-<date>.db`. Only the administrator (the first account) has it. Keep it somewhere private: it holds every account's journal, including the passwords in scrambled form. Everyone else keeps their own journal with **Export everything**.
 **Export shots**: a CSV for spreadsheets
 **Export everything**: Export everything to a  JSON.
 

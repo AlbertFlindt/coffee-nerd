@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Administration: opened from Settings, for the administrator only. For now the accounts on the
-  // server, oldest first. Built without a design, from the Settings rows.
+  // Administration: opened from Settings, for the administrator only. The accounts on the server,
+  // oldest first, and the backup of the whole server. Built without a design, from the Settings rows.
   import { resolve } from '$app/paths';
   import type { PageProps } from './$types';
 
@@ -43,6 +43,17 @@
       {/each}
     </ul>
   </section>
+
+  <section class="backup" aria-labelledby="backup-title">
+    <h2 id="backup-title" class="cn-label">Backup</h2>
+    <!-- A plain form, so the browser saves the file and the page stays. -->
+    <form method="POST" action="/settings/backup">
+      <button class="row cn-tap" type="submit">
+        <span class="row-name">Download backup</span>
+        <span class="row-line">Every account on this server as one file, to keep safe</span>
+      </button>
+    </form>
+  </section>
 </main>
 
 <style>
@@ -75,20 +86,23 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+    gap: var(--space-5);
     padding: var(--space-2) var(--space-5) var(--space-3);
   }
 
   section {
-    flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
   }
 
+  section.backup {
+    flex: none;
+  }
+
   /* Only the list scrolls, without a visible scrollbar. */
   ul {
-    flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -100,7 +114,9 @@
     scrollbar-width: none;
   }
 
-  .account {
+  .account,
+  .row {
+    width: 100%;
     min-height: 64px;
     display: flex;
     flex-direction: column;
@@ -108,16 +124,24 @@
     gap: 2px;
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-md);
+    border: none;
     background: var(--surface);
     color: var(--ink);
+    text-align: left;
   }
 
-  .account-name {
+  .row {
+    align-items: flex-start;
+  }
+
+  .account-name,
+  .row-name {
     font-size: 15px;
     font-weight: 600;
   }
 
-  .account-line {
+  .account-line,
+  .row-line {
     font-size: 13px;
     color: var(--ink-muted);
   }

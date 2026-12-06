@@ -4,8 +4,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { seededDatabase } from './installations';
 import { fixClock } from './clock';
 
-// Settings: the dose, yield and time steps, the backup and the
-// exports. Each test leaves the steps as it found them. The page is saved to screenshots/.
+// Settings: the dose, yield and time steps and the exports. Each test leaves the steps as it found them. The page is saved to screenshots/.
 test.describe.configure({ mode: 'serial' });
 
 const DATABASE = seededDatabase(import.meta.url);
@@ -53,8 +52,10 @@ test('Settings: steps, your data, Sign out and the version, on one screen', asyn
   await expect(steps('Dose').getByRole('radio', { checked: true })).toHaveText('0.1 g');
   await expect(steps('Yield').getByRole('radio', { checked: true })).toHaveText('0.1 g');
   await expect(steps('Time').getByRole('radio', { checked: true })).toHaveText('1 s');
-  for (const name of ['Download backup', 'Export shots', 'Export everything', 'Sign out'])
+  for (const name of ['Export shots', 'Export everything', 'Sign out'])
     await expect(page.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
+  // The backup holds every account: it is in Administration (tab-administration.test.ts).
+  await expect(page.getByRole('button', { name: /^Download backup/ })).toHaveCount(0);
   // The demo journal has entries: an import adds to it what it doesn't have yet.
   await expect(page.getByLabel('Import everything')).toBeEnabled();
   await expect(page.locator('label', { hasText: 'Import everything' })).toContainText(
@@ -90,22 +91,6 @@ test('a step tapped in Settings is saved at once and used by the shot form', asy
   await expect(steps('Time').getByRole('radio', { name: '1 s', exact: true })).toBeChecked();
 });
 
-test('"Download backup" saves a copy of the database without sign-ins', async () => {
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: /^Download backup/ }).click()
-  ]);
-  expect(file.suggestedFilename()).toMatch(/^coffee-nerd-backup-\d{4}-\d{2}-\d{2}\.db$/);
-  const backup = new Database(await file.path(), { readonly: true });
-  try {
-    expect(backup.prepare('select count(*) as n from shot').get()).toEqual({ n: count('shot') });
-    expect(backup.prepare('select count(*) as n from session').get()).toEqual({ n: 0 });
-  } finally {
-    backup.close();
-  }
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-});
-
 test('"Export shots" saves a CSV file with one row per shot', async () => {
   const [file] = await Promise.all([
     page.waitForEvent('download'),
@@ -139,7 +124,7 @@ test('offline, the steps and the downloads need a connection and change nothing'
   await expect(steps('Dose').getByRole('radio', { name: '0.1 g', exact: true })).toBeChecked();
   let downloaded = false;
   page.on('download', () => (downloaded = true));
-  await page.getByRole('button', { name: /^Download backup/ }).click();
+  await page.getByRole('button', { name: /^Export everything/ }).click();
   await expect(line).toHaveText(NOTHING_CHANGED);
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   expect(downloaded).toBe(false);

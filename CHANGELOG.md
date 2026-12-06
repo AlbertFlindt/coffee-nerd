@@ -13,6 +13,9 @@ Milestone 2.x on the way: a household shares one server.
   An existing installation's one account becomes the administrator when it updates.
 
 ### Changed
+- **Download backup** moved from Settings into Administration, for the administrator only: the
+  file holds every account's journal and password. Everyone keeps their own journal with
+  **Export everything**.
 - **The version line in Settings** names the release alone ("Version 2.1.0"), without the date
   the app was built.
 

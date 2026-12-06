@@ -5,9 +5,9 @@ How things work: `docs/SPEC.md`.
 ## Current state
 The whole app is built: the shot form, the Journal and shot detail, the Library (Beans, Gear,
 Puck prep, Tags), My setup, Home, Insights, the step-by-step start, offline use as an installed
-app, Settings with steps, backup, exports and import, and single sign-on (OpenID Connect and a
+app, Settings with steps, exports and import, and single sign-on (OpenID Connect and a
 sign-in proxy header) beside the password. The first account is the administrator; only it sees
-Administration (the server's accounts) in Settings. For contributors: `CONTRIBUTING.md`,
+Administration (the server's accounts and the backup) in Settings. For contributors: `CONTRIBUTING.md`,
 `CODE_OF_CONDUCT.md`, and in `.github/` the bug report and feature request forms and the pull
 request template.
 
@@ -59,7 +59,7 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
   changes since apply once the server has it. Over plain http a save that can't reach the server
   also waits on the phone.
 - **A password reset** clears a phone's kept pages only when that phone next reaches the server.
-- **The backup copies every account** on the server, password hashes included.
+- **The backup copies every account** on the server, password hashes included, so only the administrator can download it.
 - **Import:** outside Docker, `node build` takes files up to 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 - **Editing a shot on an exact tie** between two recipes: the form and the server can pick a
   different recipe for the tag.

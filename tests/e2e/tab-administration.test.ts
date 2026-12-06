@@ -6,7 +6,7 @@ import { fixClock, testNow } from './clock';
 
 // Administration: only the administrator (the seeded "Demo") sees it in Settings and can open it. A
 // second account, written straight into the database as no screen adds one yet, sees no section and
-// gets 403; the administrator then sees it listed. The administrator's pages are saved to screenshots/.
+// gets 403 on the page and on the backup; the administrator then sees it listed. The administrator's pages are saved to screenshots/.
 test.describe.configure({ mode: 'serial' });
 
 const DATABASE = seededDatabase(import.meta.url);
@@ -49,14 +49,14 @@ async function addSecondAccount() {
   }
 }
 
-test('the administrator opens Administration from Settings and sees the accounts', async ({
+test('the administrator opens Administration from Settings, sees the accounts and downloads the backup', async ({
   browser
 }) => {
   const page = await signIn(browser, 'Demo', 'coffee-nerd');
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Administration', level: 2 })).toBeVisible();
-  const row = page.getByRole('link', { name: /^Accounts/ });
-  await expect(row).toContainText('Everyone who uses this server');
+  const row = page.getByRole('link', { name: /^Accounts and backup/ });
+  await expect(row).toContainText('Who uses this server, and a copy of it all');
   await settled(page);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: 'screenshots/Settings-administrator.png' });
@@ -77,6 +77,26 @@ test('the administrator opens Administration from Settings and sees the accounts
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: 'screenshots/Administration.png' });
 
+  // "Download backup": the whole database, every account in it, without sign-ins.
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /^Download backup/ }).click()
+  ]);
+  expect(file.suggestedFilename()).toMatch(/^coffee-nerd-backup-\d{4}-\d{2}-\d{2}\.db$/);
+  const backup = new Database(await file.path(), { readonly: true });
+  const live = new Database(DATABASE, { readonly: true });
+  try {
+    const n = (db: Database.Database, table: string) =>
+      db.prepare(`select count(*) as n from ${table}`).get();
+    expect(n(backup, 'shot')).toEqual(n(live, 'shot'));
+    expect(n(backup, 'user')).toEqual(n(live, 'user'));
+    expect(n(backup, 'session')).toEqual({ n: 0 });
+  } finally {
+    backup.close();
+    live.close();
+  }
+  await expect(page.getByRole('heading', { name: 'Administration', level: 1 })).toBeVisible();
+
   // Back leads to Settings.
   await page.getByRole('link', { name: 'Back to Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
@@ -86,13 +106,15 @@ test('the administrator opens Administration from Settings and sees the accounts
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await page.context().setOffline(true);
-  await page.getByRole('link', { name: /^Accounts/ }).click();
+  await page.getByRole('link', { name: /^Accounts and backup/ }).click();
   await expect(page.getByText('Administration needs a connection.')).toBeVisible();
   await page.context().setOffline(false);
   await page.context().close();
 });
 
-test('another account sees no Administration and gets 403 on its page', async ({ browser }) => {
+test('another account sees no Administration or backup and gets 403 on both', async ({
+  browser
+}) => {
   await addSecondAccount();
   const page = await signIn(browser, SECOND.name, SECOND.password);
   await page.goto('/settings');
@@ -100,6 +122,13 @@ test('another account sees no Administration and gets 403 on its page', async ({
   await expect(page.getByRole('heading', { name: 'Your data', level: 2 })).toBeVisible();
   await expect(page.getByText('Administration')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Accounts/ })).toHaveCount(0);
+  // No backup, which holds every account; Export everything holds this account's own data.
+  await expect(page.getByRole('button', { name: /^Download backup/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Export everything/ })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  const backup = await page.request.post('/settings/backup', { headers: { origin } });
+  expect(backup.status()).toBe(403);
+  expect(backup.headers()['content-type']).not.toContain('sqlite');
 
   const response = await page.goto('/settings/administration');
   expect(response?.status()).toBe(403);
