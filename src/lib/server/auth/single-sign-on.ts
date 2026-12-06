@@ -154,7 +154,7 @@ export function linkedSignIns(db: Db, userId: string): Linked {
 export function userByOidc(db: Db, identity: string): SignedInUser | null {
   return (
     db
-      .select({ id: user.id, name: user.name })
+      .select({ id: user.id, name: user.name, isAdmin: user.isAdmin })
       .from(user)
       .where(eq(user.oidcSubject, identity))
       .get() ?? null
@@ -164,8 +164,11 @@ export function userByOidc(db: Db, identity: string): SignedInUser | null {
 /** The account that linked this proxy name (exactly as the proxy sends it), or null. */
 export function userByProxyUser(db: Db, name: string): SignedInUser | null {
   return (
-    db.select({ id: user.id, name: user.name }).from(user).where(eq(user.proxyUser, name)).get() ??
-    null
+    db
+      .select({ id: user.id, name: user.name, isAdmin: user.isAdmin })
+      .from(user)
+      .where(eq(user.proxyUser, name))
+      .get() ?? null
   );
 }
 

@@ -7,6 +7,7 @@ import {
   dataUrl,
   isDownload,
   isKeptPage,
+  isNeverKeptPage,
   NO_CHANGE_ACTION_DATA,
   OFFLINE_COPY_HEADER,
   pageKey,
@@ -218,7 +219,8 @@ async function page(event: FetchEvent, url: URL): Promise<Response> {
     }
     // Home, the Journal and the shot form are kept by keep(). Another page is kept as it is opened,
     // the page and its data both, so it opens offline from inside the app and from outside it.
-    if (response.ok && !isKeptPage(url.pathname))
+    // Administration is never kept (isNeverKeptPage).
+    if (response.ok && !isKeptPage(url.pathname) && !isNeverKeptPage(url.pathname))
       event.waitUntil(keepOpened(url, response.clone(), signOuts).catch(() => {}));
     return response;
   } catch (failure) {
@@ -232,8 +234,13 @@ async function page(event: FetchEvent, url: URL): Promise<Response> {
     }
     // Moving to a page the phone does not have: the error page says so, in the shape the app expects
     // of a load that failed, with this version's name (without it the app reloads the whole page).
+    // A page that is never kept says so instead: opening it online would not help.
     return Response.json(
-      { message: 'This page is not on the phone yet. Open it once with a connection to keep it.' },
+      {
+        message: isNeverKeptPage(url.pathname)
+          ? 'Administration needs a connection.'
+          : 'This page is not on the phone yet. Open it once with a connection to keep it.'
+      },
       { status: 503, headers: { [VERSION_HEADER]: version } }
     );
   }

@@ -6,7 +6,8 @@ How things work: `docs/SPEC.md`.
 The whole app is built: the shot form, the Journal and shot detail, the Library (Beans, Gear,
 Puck prep, Tags), My setup, Home, Insights, the step-by-step start, offline use as an installed
 app, Settings with steps, backup, exports and import, and single sign-on (OpenID Connect and a
-sign-in proxy header) beside the password. For contributors: `CONTRIBUTING.md`,
+sign-in proxy header) beside the password. The first account is the administrator; only it sees
+Administration (the server's accounts) in Settings. For contributors: `CONTRIBUTING.md`,
 `CODE_OF_CONDUCT.md`, and in `.github/` the bug report and feature request forms and the pull
 request template.
 
@@ -23,13 +24,14 @@ request template.
 - The Docker image is public (2026-10-30): `ghcr.io/albertflindt/coffee-nerd:latest` downloads
   without signing in.
 - `main` is protected (2026-12-02): a ruleset with no bypass requires a pull request and the checks
-  Check, lint, test, build; End-to-end tests; Docker image; Version and changelog; No Claude session
-  links. Force pushes and deleting `main` are blocked.
+  Check, lint, test, build; End-to-end tests; Docker image (passes once the amd64 and arm64 images
+  both pass); Version and changelog; No Claude session links. Force pushes and deleting `main` are blocked.
 - The release path (2026-12-02): Release run by hand published 1.5.0 from its merge after CI there
   was cancelled. On `main`, "Publish image" pushes the image the Docker image job tested, and the
   end-to-end tests run in Playwright's container image.
 
 **Not verified:**
+- The arm64 image on a real Raspberry Pi or NAS: CI builds and tests it on GitHub's arm64 runner.
 - Single sign-on against a running Pocket ID, Authelia, Authentik or Tinyauth: the README setups are
   written from each one's docs and checked against the code, and CI signs in through a test provider
   with their quirks (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine.
@@ -39,8 +41,8 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified"), then release 2.0.0.
-2. 2.x (`ROADMAP.md`): the first account as administrator. Decide first how more accounts are added: a
-   one-time password or an invite link.
+2. 2.x (`ROADMAP.md`): the administrator adds accounts, with a one-time password (no e-mail, no public
+   address needed, and the same mechanism resets a password).
 
 ## Known issues / limitations
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
