@@ -73,6 +73,28 @@ test('Settings: steps, your data, Sign out and the version, on one screen', asyn
   await page.screenshot({ path: 'screenshots/Settings.png' });
 });
 
+test('with less height, Settings scrolls to Sign out and the version', async () => {
+  const size = page.viewportSize()!;
+  // An installed app on the reference phone loses the status and gesture bars.
+  await page.setViewportSize({ width: size.width, height: 760 });
+  try {
+    const version = page.getByText(/^Version /);
+    // A swipe, not scrollIntoView: that would also move .cn-root, which a finger cannot.
+    await page.mouse.move(size.width / 2, 400);
+    await page.mouse.wheel(0, 1000);
+    const shown = await version.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return box.bottom <= window.innerHeight && hit === el;
+    });
+    expect(shown).toBe(true);
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+  } finally {
+    await page.setViewportSize(size);
+  }
+});
+
 test('a step tapped in Settings is saved at once and used by the shot form', async () => {
   await steps('Dose').getByRole('radio', { name: '0.5 g', exact: true }).click();
   await expect(steps('Dose').getByRole('radio', { name: '0.5 g', exact: true })).toBeChecked();

@@ -45,6 +45,8 @@ Milestone 2.x on the way: a household shares one server.
 ### Fixed
 - **Single sign-on with Authentik** works when its issuer address is set without the trailing
   slash Authentik shows.
+- **The version in Settings** shows again on a phone with less room, such as the installed app:
+  Settings now scrolls to Sign out and the version instead of cutting them off.
 
 ## 2.0.0 (unreleased)
 
