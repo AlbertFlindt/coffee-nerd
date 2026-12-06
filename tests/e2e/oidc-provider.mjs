@@ -13,7 +13,7 @@ const BASE = '/application/o/coffee-nerd';
 const ISSUER = `http://localhost:${PORT}${BASE}/`;
 export const CLIENT_ID = 'coffee-nerd';
 export const CLIENT_SECRET = 'test-only~secret.with-rfc3986_characters';
-const PEOPLE = { albert: 'Albert', stranger: 'Someone else' };
+const PEOPLE = { albert: 'Albert', stranger: 'Someone else', nora: 'Nora' };
 
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test', use: 'sig', alg: 'RS256' };
@@ -79,6 +79,7 @@ createServer(async (req, res) => {
     const code = randomBytes(16).toString('hex');
     codes.set(code, {
       sub: `${as}-subject`,
+      name: PEOPLE[as] ?? as,
       nonce: p.get('nonce'),
       challenge: p.get('code_challenge'),
       redirect: p.get('redirect_uri')
@@ -119,6 +120,8 @@ createServer(async (req, res) => {
       id_token: idToken({
         iss: ISSUER,
         sub: grant.sub,
+        // What the app names an account single sign-on makes.
+        preferred_username: grant.name,
         aud: [CLIENT_ID],
         iat: now,
         exp: now + 300,

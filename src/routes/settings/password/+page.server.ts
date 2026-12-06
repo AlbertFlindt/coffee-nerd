@@ -1,21 +1,28 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { AccountError, changePassword } from '#lib/server/auth/account.ts';
 import { SESSION_COOKIE } from '#lib/server/auth/session.ts';
 import { clientAddress, passwordGuesses } from '#lib/server/auth/throttle.ts';
+import { passwordSignInOn } from '#lib/server/auth/server-settings.ts';
+import { ssoConfig } from '#lib/server/auth/sso-config.ts';
 import { getDb } from '#lib/server/db/connection.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Settings › Change password: the current password, then the new one twice. A wrong current password
 // counts toward the sign-in limits of this account and this address, like a wrong sign-in. Changing it
 // signs out the account's other devices and keeps this one.
+// With password sign-in off there is no password to change: the page goes back to Settings and the
+// server refuses the form.
 export const load: PageServerLoad = ({ locals }) => {
   if (!locals.user) error(401);
+  if (!passwordSignInOn(getDb(), ssoConfig())) redirect(303, '/settings');
   return {};
 };
 
 export const actions: Actions = {
   default: async ({ locals, request, cookies, getClientAddress }) => {
     if (!locals.user) error(401);
+    if (!passwordSignInOn(getDb(), ssoConfig()))
+      return fail(403, { error: 'Password sign-in is off on this server.' });
     const form = await request.formData();
     try {
       const outcome = await changePassword(

@@ -3,11 +3,26 @@
 // it (docs/SPEC.md §3, `user`). Every account starts as an empty, private journal with the built-in
 // flavor tags and nothing else.
 import { randomBytes } from 'node:crypto';
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import { insertBuiltInTags } from '../db/built-in-tags';
 import type { Db, Queryable } from '../db/client';
 import { newId } from '../db/ids';
-import { appState, user, userSettings } from '../db/schema';
+import {
+  appState,
+  bean,
+  gear,
+  prepStep,
+  recipe,
+  routine,
+  session,
+  shot,
+  shotTag,
+  tag,
+  tagMerged,
+  tagPairKept,
+  user,
+  userSettings
+} from '../db/schema';
 import { accountName, accountNameKey } from './account-name.js';
 import { hashPassword, needsRehash, verifyPassword } from './password.js';
 import { oneTimePassword } from './one-time-password';
@@ -247,6 +262,140 @@ export async function giveOneTimePassword(
       .run();
     signOutEverywhere(tx, accountId);
     return { name: row.name, oneTimePassword: password };
+  });
+}
+
+/**
+ * A name made from what single sign-on says, made unique: "Bea", then "Bea 2", "Bea 3" … Whoever
+ * controls the provider's `preferred_username` (or the proxy's header) chooses it, so it is folded
+ * (NFKC: fullwidth "Ｂｅａ" is "Bea") and stripped of control and invisible format characters (a
+ * zero-width space, a right-to-left override), so that it can never pass for an existing name in
+ * Administration. Letters of other scripts that merely look alike (Cyrillic "Веа") are a different
+ * name and stay; Administration's list shows every account, so a look-alike is a second row there.
+ */
+function unusedName(tx: Queryable, wanted: string): string {
+  const base =
+    accountName(
+      wanted
+        .normalize('NFKC')
+        .replace(/\s+/g, ' ')
+        .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    )
+      .slice(0, MAX_NAME_LENGTH - 4)
+      .trim() || 'Account';
+  if (!accountNamed(tx, base)) return base;
+  for (let n = 2; ; n++) {
+    const name = `${base} ${n}`;
+    if (!accountNamed(tx, name)) return name;
+  }
+}
+
+/** The administrator's time zone, which an account made by single sign-on starts in (as one added). */
+function administratorTimeZone(tx: Queryable): string {
+  const row = tx
+    .select({ timeZone: userSettings.timeZone })
+    .from(userSettings)
+    .innerJoin(user, eq(user.id, userSettings.userId))
+    .where(eq(user.isAdmin, true))
+    .orderBy(user.createdAt, user.id)
+    .get();
+  return row?.timeZone ?? 'UTC';
+}
+
+/**
+ * "Single sign-on makes accounts": an account for an identity (an OpenID Connect identity or a proxy
+ * name) that no account linked, linked to it at once. Its name is the one single sign-on gives, made
+ * unique; it is not the administrator. Its password is a random one nobody is told, stored as a hash
+ * like any other (`password_hash` stays not null, and nothing else needs to know): it signs in through
+ * single sign-on, and the administrator can give it a one-time password should it want one. Should two
+ * requests make it at once, the second finds the first's.
+ */
+export async function makeSsoAccount(
+  db: Db,
+  link: { oidcSubject: string } | { proxyUser: string },
+  wantedName: string,
+  now: number
+): Promise<SignedInUser> {
+  const passwordHash = await hashPassword(randomBytes(32).toString('base64url'));
+  const linkedTo = (tx: Queryable) =>
+    tx
+      .select()
+      .from(user)
+      .where(
+        'oidcSubject' in link
+          ? eq(user.oidcSubject, link.oidcSubject)
+          : eq(user.proxyUser, link.proxyUser)
+      )
+      .get();
+  const asSignedIn = (row: typeof user.$inferSelect): SignedInUser => ({
+    id: row.id,
+    name: row.name,
+    isAdmin: row.isAdmin,
+    mustChangePassword: row.mustChangePassword
+  });
+  return db.transaction((tx) => {
+    const existing = linkedTo(tx);
+    if (existing) return asSignedIn(existing);
+    const id = insertAccount(
+      tx,
+      {
+        name: unusedName(tx, wantedName),
+        passwordHash,
+        isAdmin: false,
+        mustChangePassword: false,
+        timeZone: administratorTimeZone(tx)
+      },
+      now
+    );
+    tx.update(user).set(link).where(eq(user.id, id)).run();
+    return asSignedIn(linkedTo(tx)!);
+  });
+}
+
+export type RemovedAccount = { name: string };
+
+/**
+ * Administration › "Remove account and journal": deletes the account and every row it owns (shots,
+ * recipes, beans, gear, routines, prep steps, tags, settings, app state, sign-ins) in one transaction.
+ * Never your own account, and never the last administrator. Other accounts' rows are never touched:
+ * every delete is scoped to this account's id.
+ */
+export function removeAccount(db: Db, adminId: string, accountId: string): RemovedAccount {
+  return db.transaction((tx) => {
+    const admin = tx.select().from(user).where(eq(user.id, adminId)).get();
+    if (!admin?.isAdmin) throw new AccountError('Only the administrator can do this.');
+    if (accountId === adminId) throw new AccountError('You cannot remove your own account.');
+    const row = tx.select().from(user).where(eq(user.id, accountId)).get();
+    if (!row) throw new AccountError('This account no longer exists.');
+    if (row.isAdmin) {
+      const others = tx
+        .select({ n: count() })
+        .from(user)
+        .where(and(eq(user.isAdmin, true), ne(user.id, accountId)))
+        .get()!.n;
+      if (others === 0) throw new AccountError('The last administrator cannot be removed.');
+    }
+    // Its rows point at each other (a shot at its recipe, My setup at gear, a rebuy at its bean), so the
+    // foreign keys are checked at the end of the transaction, when all of them are gone.
+    tx.run(sql`pragma defer_foreign_keys = on`);
+    const shotsOf = tx.select({ id: shot.id }).from(shot).where(eq(shot.ownerId, accountId));
+    const tagsOf = tx.select({ id: tag.id }).from(tag).where(eq(tag.ownerId, accountId));
+    tx.delete(shotTag).where(inArray(shotTag.shotId, shotsOf)).run();
+    tx.delete(shotTag).where(inArray(shotTag.tagId, tagsOf)).run();
+    tx.delete(shot).where(eq(shot.ownerId, accountId)).run();
+    tx.delete(recipe).where(eq(recipe.ownerId, accountId)).run();
+    tx.delete(tagPairKept).where(eq(tagPairKept.ownerId, accountId)).run();
+    tx.delete(tagMerged).where(eq(tagMerged.ownerId, accountId)).run();
+    tx.delete(tag).where(eq(tag.ownerId, accountId)).run();
+    tx.delete(appState).where(eq(appState.userId, accountId)).run();
+    tx.delete(userSettings).where(eq(userSettings.userId, accountId)).run();
+    tx.delete(bean).where(eq(bean.ownerId, accountId)).run();
+    tx.delete(routine).where(eq(routine.ownerId, accountId)).run();
+    tx.delete(prepStep).where(eq(prepStep.ownerId, accountId)).run();
+    tx.delete(gear).where(eq(gear.ownerId, accountId)).run();
+    tx.delete(session).where(eq(session.userId, accountId)).run();
+    tx.delete(user).where(eq(user.id, accountId)).run();
+    return { name: row.name };
   });
 }
 

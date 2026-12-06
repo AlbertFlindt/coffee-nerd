@@ -8,6 +8,7 @@ import {
   setProxyLink,
   userByProxyUser
 } from '#lib/server/auth/single-sign-on.ts';
+import { mayUnlink, passwordSignInOn } from '#lib/server/auth/server-settings.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
 import { getDb } from '#lib/server/db/connection.ts';
 import { loadSettings, saveStep } from '#lib/server/db/settings.ts';
@@ -34,6 +35,8 @@ export const load: PageServerLoad = (event) => {
     steps: loadSettings(db, locals.user.id).steps,
     journalEmpty: isJournalEmpty(db, locals.user.id),
     signIn: signInMethods(event, locals.user.id),
+    // Change password only while passwords sign in (Administration › Sign-in).
+    passwords: passwordSignInOn(db, ssoConfig()),
     signInProblem: signInProblem(url.searchParams.get('problem')),
     // Only the administrator sees the way to Administration; the page itself checks again.
     administrator: locals.user.isAdmin
@@ -44,7 +47,11 @@ const SIGN_IN_PROBLEMS = new Map([
   ['link-failed', 'Linking did not finish. Nothing was changed.'],
   ['link-taken', 'That account is already linked to another journal.'],
   ['proxy-missing', 'Your proxy did not name you on this visit. Nothing was changed.'],
-  ['unreachable', 'The sign-in service could not be reached. Try again later.']
+  ['unreachable', 'The sign-in service could not be reached. Try again later.'],
+  [
+    'last-way-in',
+    'Password sign-in is off, so this is your only way to sign in. Nothing was changed.'
+  ]
 ]);
 
 const signInProblem = (key: string | null) => (key && SIGN_IN_PROBLEMS.get(key)) || null;
@@ -92,8 +99,11 @@ export const actions: Actions = {
   },
 
   // Each link and unlink opens Settings afresh, which also clears an earlier problem line.
+  // Never the last way in: while password sign-in is off, an account keeps one way to sign in.
   unlinkOidc: ({ locals }) => {
     if (!locals.user) error(401);
+    if (!mayUnlink(getDb(), ssoConfig(), locals.user.id, 'oidc'))
+      redirect(303, '/settings?problem=last-way-in');
     setOidcLink(getDb(), locals.user.id, null, Date.now());
     redirect(303, '/settings');
   },
@@ -112,6 +122,8 @@ export const actions: Actions = {
 
   unlinkProxy: ({ locals }) => {
     if (!locals.user) error(401);
+    if (!mayUnlink(getDb(), ssoConfig(), locals.user.id, 'proxy'))
+      redirect(303, '/settings?problem=last-way-in');
     setProxyLink(getDb(), locals.user.id, null, Date.now());
     redirect(303, '/settings');
   },

@@ -115,8 +115,15 @@ test('the administrator gives Bea a one-time password: her device is signed out 
   await own.getByRole('button', { name: 'Close' }).click();
   await expect(own).toHaveCount(0);
 
-  // Bea forgot it: a confirmation first, and "Keep it" changes nothing.
-  await admin.getByRole('button', { name: /^Bea/ }).click();
+  // Bea forgot it: her row offers it, a confirmation follows, and "Keep it" changes nothing.
+  const giveOneTimePassword = async () => {
+    await admin.getByRole('button', { name: /^Bea/ }).click();
+    await admin
+      .getByRole('dialog', { name: 'Bea' })
+      .getByRole('button', { name: 'Give a one-time password' })
+      .click();
+  };
+  await giveOneTimePassword();
   const dialog = admin.getByRole('dialog', { name: 'Give a one-time password' });
   await expect(dialog.getByRole('heading')).toHaveText('Give Bea a one-time password?');
   await expect(dialog.getByRole('button', { name: 'Give a one-time password' })).toHaveClass(
@@ -129,7 +136,7 @@ test('the administrator gives Bea a one-time password: her device is signed out 
   await bea.reload();
   await expect(bea).not.toHaveURL(/\/login$/);
 
-  await admin.getByRole('button', { name: /^Bea/ }).click();
+  await giveOneTimePassword();
   await dialog.getByRole('button', { name: 'Give a one-time password' }).click();
   const given = admin.getByRole('status');
   await expect(given).toContainText('One-time password for Bea');

@@ -141,6 +141,8 @@ TRUSTED_PROXY: 172.30.0.0/24
 
 Signing out of Coffee Nerd behind such a proxy signs you straight back in; sign out at the proxy.
 
+Once single sign-on works, the administrator can go further in Settings › **Administration › Sign-in**: turn password sign-in off (possible only after linking single sign-on to the administrator's own account), and let single sign-on make an account for anyone it signs in who has none (off by default: with it on, everyone your provider or proxy lets through gets a journal). Locked out anyway? `scripts/reset-password.mjs` (above) sets a password and turns password sign-in back on.
+
 ## Updating
 Run `docker compose pull && docker compose up -d`. Your shots stay in the `data` volume, and database changes are applied when the app starts. Download a backup first (see below) if you want a way back.
 

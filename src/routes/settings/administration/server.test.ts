@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { BlockList } from 'node:net';
 import { join } from 'node:path';
-import { isHttpError } from '@sveltejs/kit';
+import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createAccount } from '#lib/server/auth/account.ts';
 import { createSession, validateSession } from '#lib/server/auth/session.ts';
@@ -13,12 +14,17 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const db = openDatabase(join(dir, 'administration.db'));
 
 vi.mock('#lib/server/db/connection.ts', () => ({ getDb: () => db }));
-vi.mock('#lib/server/auth/sso-config.ts', () => ({
-  ssoConfig: () => ({ oidc: null, proxy: null })
+// The server's single sign-on, changed by the tests of Administration › Sign-in.
+const sso = vi.hoisted(() => ({
+  config: { oidc: null, proxy: null } as import('#lib/server/auth/single-sign-on.ts').SsoConfig
 }));
+vi.mock('#lib/server/auth/sso-config.ts', () => ({ ssoConfig: () => sso.config }));
 
 const administration = await import('./+page.server');
 const settings = await import('../+page.server');
+const login = await import('../../login/+page.server');
+const password = await import('../password/+page.server');
+const choosePassword = await import('../../choose-password/+page.server');
 
 const T0 = Date.UTC(2026, 11, 6, 9, 0);
 const adminId = await createAccount(
@@ -54,9 +60,12 @@ describe('Administration', () => {
     expect(openSettings(admin).administrator).toBe(true);
     expect(openAdministration(admin)).toEqual({
       accounts: [
-        { id: adminId, name: 'Albert', isAdmin: true, waiting: false, you: true },
-        { id: 'second', name: 'Bea', isAdmin: false, waiting: false, you: false }
-      ]
+        { id: adminId, name: 'Albert', isAdmin: true, waiting: false, shots: 0, you: true },
+        { id: 'second', name: 'Bea', isAdmin: false, waiting: false, shots: 0, you: false }
+      ],
+      passwords: true,
+      // No single sign-on: nothing to choose.
+      signIn: null
     });
   });
 
@@ -186,5 +195,173 @@ describe('Give a one-time password', () => {
     expect(db.$client.prepare('select password_hash from user where id = ?').get(adminId)).toEqual(
       before
     );
+  });
+});
+
+/** The HTTP status an action or load throws (403, or a 303 redirect), or null. */
+async function thrownStatus(run: () => unknown): Promise<number | null> {
+  try {
+    await run();
+  } catch (thrown) {
+    if (!isHttpError(thrown) && !isRedirect(thrown)) throw thrown;
+    return thrown.status;
+  }
+  return null;
+}
+
+const post = (
+  action: string,
+  user: ReturnType<typeof signedIn>,
+  fields: Record<string, string>
+) => {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(fields)) body.set(key, value);
+  const run = administration.actions[action as keyof typeof administration.actions]!;
+  return run({
+    locals: { user },
+    request: new Request(`http://localhost/settings/administration?/${action}`, {
+      method: 'POST',
+      body
+    })
+  } as never);
+};
+
+describe('Remove account and journal', () => {
+  it('the administrator removes another account; the list no longer has it', async () => {
+    const dora = await addAccountFor('Dora');
+    const result = (await post('remove', signedIn(adminId), { account: dora })) as object;
+    expect(result).toEqual({ removed: { name: 'Dora' } });
+    const page = openAdministration(signedIn(adminId)) as { accounts: { name: string }[] };
+    expect(page.accounts.map((a) => a.name)).not.toContain('Dora');
+  });
+
+  it('never your own account', async () => {
+    const result = (await post('remove', signedIn(adminId), { account: adminId })) as {
+      status: number;
+      data: object;
+    };
+    expect(result).toMatchObject({
+      status: 400,
+      data: { accountError: 'You cannot remove your own account.' }
+    });
+  });
+
+  it('another account gets 403 and removes nothing', async () => {
+    expect(await thrownStatus(() => post('remove', signedIn('second'), { account: adminId }))).toBe(
+      403
+    );
+    expect(db.$client.prepare('select count(*) from user where id = ?').pluck().get(adminId)).toBe(
+      1
+    );
+  });
+});
+
+async function addAccountFor(name: string): Promise<string> {
+  const result = (await post('add', signedIn(adminId), { name })) as {
+    added: { name: string };
+  };
+  expect(result.added.name).toBe(name);
+  return db.$client.prepare('select id from user where name = ?').pluck().get(name) as string;
+}
+
+describe('Administration › Sign-in', () => {
+  const PROXY = {
+    oidc: null,
+    proxy: { header: 'remote-user', trusted: new BlockList() }
+  };
+  const signInWith = (name: string, pass: string) => {
+    const body = new FormData();
+    body.set('name', name);
+    body.set('password', pass);
+    return login.actions.default({
+      request: new Request('http://localhost/login', { method: 'POST', body }),
+      cookies: { set: () => {} },
+      getClientAddress: () => '192.0.2.9'
+    } as never);
+  };
+
+  it('shows only with single sign-on, and password sign-in goes off only once the administrator has it', async () => {
+    sso.config = PROXY;
+    const page = openAdministration(signedIn(adminId)) as { signIn: object };
+    expect(page.signIn).toEqual({ mayTurnOff: false, makesAccounts: false });
+    expect(await post('passwords', signedIn(adminId), { on: 'off' })).toMatchObject({
+      status: 400,
+      data: {
+        signInError:
+          'Link single sign-on to your own account in Settings first, so you can still sign in.'
+      }
+    });
+    db.$client.prepare("update user set proxy_user = 'albert' where id = ?").run(adminId);
+    expect(await post('passwords', signedIn(adminId), { on: 'off' })).toEqual({
+      signInError: null
+    });
+    expect((openAdministration(signedIn(adminId)) as { passwords: boolean }).passwords).toBe(false);
+  });
+
+  it('while off, the server refuses passwords: sign-in, Change password, new one-time passwords', async () => {
+    expect(await signInWith('Albert', 'espresso-at-dawn')).toMatchObject({
+      status: 403,
+      data: { error: 'Password sign-in is off on this server.' }
+    });
+    const body = new FormData();
+    body.set('current', 'espresso-at-dawn');
+    body.set('password', 'a-new-password');
+    body.set('repeat', 'a-new-password');
+    expect(
+      await password.actions.default({
+        locals: { user: signedIn(adminId) },
+        request: new Request('http://localhost/settings/password', { method: 'POST', body }),
+        cookies: { get: () => undefined },
+        getClientAddress: () => '192.0.2.9'
+      } as never)
+    ).toMatchObject({ status: 403 });
+    // Choose a new password too: a password chosen now could not be used either.
+    db.$client.prepare('update user set must_change_password = 1 where id = ?').run('second');
+    const chosen = new FormData();
+    chosen.set('password', 'bea-chooses-this');
+    chosen.set('repeat', 'bea-chooses-this');
+    expect(
+      await choosePassword.actions.default({
+        locals: { user: signedIn('second') },
+        request: new Request('http://localhost/choose-password', { method: 'POST', body: chosen }),
+        cookies: { get: () => undefined, set: () => {} }
+      } as never)
+    ).toMatchObject({ status: 403 });
+    expect(
+      db.$client.prepare('select must_change_password from user where id = ?').pluck().get('second')
+    ).toBe(1);
+    expect(
+      await thrownStatus(async () =>
+        choosePassword.load({ locals: { user: signedIn('second') } } as never)
+      )
+    ).toBe(303);
+    db.$client.prepare('update user set must_change_password = 0 where id = ?').run('second');
+    expect(await post('add', signedIn(adminId), { name: 'Eve' })).toMatchObject({ status: 403 });
+    expect(await post('oneTimePassword', signedIn(adminId), { account: 'second' })).toMatchObject({
+      status: 403
+    });
+  });
+
+  it('counts as on when the server starts without single sign-on', async () => {
+    sso.config = { oidc: null, proxy: null };
+    expect(await thrownStatus(() => signInWith('Albert', 'espresso-at-dawn'))).toBe(303);
+    sso.config = PROXY;
+  });
+
+  it('turns back on, and "Single sign-on makes accounts" switches; only for the administrator', async () => {
+    expect(await thrownStatus(() => post('passwords', signedIn('second'), { on: 'on' }))).toBe(403);
+    expect(await thrownStatus(() => post('makesAccounts', signedIn('second'), { on: 'on' }))).toBe(
+      403
+    );
+    await post('passwords', signedIn(adminId), { on: 'on' });
+    await post('makesAccounts', signedIn(adminId), { on: 'on' });
+    expect(openAdministration(signedIn(adminId))).toMatchObject({
+      passwords: true,
+      signIn: { mayTurnOff: true, makesAccounts: true }
+    });
+    expect(
+      await thrownStatus(() => post('makesAccounts', signedIn(adminId), { on: 'maybe' }))
+    ).toBe(400);
+    sso.config = { oidc: null, proxy: null };
   });
 });

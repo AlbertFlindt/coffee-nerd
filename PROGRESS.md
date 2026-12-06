@@ -7,8 +7,8 @@ The whole app is built: the shot form, the Journal and shot detail, the Library 
 Puck prep, Tags), My setup, Home, Insights, the step-by-step start, offline use as an installed
 app, Settings with steps, exports and import, and single sign-on (OpenID Connect and a
 sign-in proxy header) beside the password. The first account is the administrator; only it sees
-Administration (the server's accounts, adding one or giving one a new one-time password, and the backup)
-in Settings. Everyone changes their own password in Settings.
+Administration (the server's accounts, adding one, giving one a new one-time password or removing it
+with its journal, sign-in options when single sign-on is set up, and the backup) in Settings. Everyone changes their own password in Settings.
 Every journal is private to its account. For contributors: `CONTRIBUTING.md`,
 `CODE_OF_CONDUCT.md`, and in `.github/` the bug report and feature request forms and the pull
 request template.
@@ -43,7 +43,7 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified"), then release 2.0.0.
-2. 2.x (`ROADMAP.md`): administrator settings (password sign-in on/off, SSO creating accounts, removing an account).
+2. 2.x (`ROADMAP.md`): restoring a backup in Administration, then nightly backups.
 
 ## Known issues / limitations
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
@@ -66,6 +66,8 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
 - **Sign-in limits live in memory:** a restart forgets them. Behind a reverse proxy the per-address
   limit is one for everyone unless `ADDRESS_HEADER` is set (README; never with a sign-in proxy).
   A wrong password a minute keeps that name waiting (SPEC §3, Sign-in limits).
+- **Single sign-on making accounts** makes a second account for someone who already has one but
+  signs in unlinked; they link first. Removing an account cannot be undone outside a backup.
 - **The backup copies every account** on the server, password hashes included, so only the administrator can download it.
 - **Import:** outside Docker, `node build` takes files up to 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 - **Editing a shot on an exact tie** between two recipes: the form and the server can pick a

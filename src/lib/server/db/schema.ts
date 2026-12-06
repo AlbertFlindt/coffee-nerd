@@ -3,6 +3,7 @@
 // JSON columns are checked with the Zod schemas in src/lib/domain/schemas.ts before they are written.
 import { sql } from 'drizzle-orm';
 import {
+  check,
   index,
   integer,
   primaryKey,
@@ -54,6 +55,25 @@ export const user = sqliteTable('user', {
   mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
   ...timestamps
 });
+
+/**
+ * Settings for the whole server that the administrator changes in Administration (docs/SPEC.md §3,
+ * `server_settings`): one row, id 1, with a typed column per setting, made by the migration. One row
+ * rather than key/value pairs, so each setting has its type, default and NOT NULL in the database and
+ * reads as a plain column.
+ */
+export const serverSettings = sqliteTable(
+  'server_settings',
+  {
+    id: integer('id').primaryKey(),
+    /** Password sign-in; turned off only while single sign-on can sign the administrator in. */
+    passwordSignIn: integer('password_sign_in', { mode: 'boolean' }).notNull().default(true),
+    /** Single sign-on makes an account for an identity no account linked. */
+    ssoMakesAccounts: integer('sso_makes_accounts', { mode: 'boolean' }).notNull().default(false),
+    updatedAt: integer('updated_at').notNull()
+  },
+  (t) => [check('server_settings_one_row', sql`${t.id} = 1`)]
+);
 
 /** Sign-in sessions. `id` is the SHA-256 of the cookie token; the token itself is never stored. */
 export const session = sqliteTable(

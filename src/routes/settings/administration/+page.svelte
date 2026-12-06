@@ -1,8 +1,10 @@
 <script lang="ts">
   // Administration: opened from Settings, for the administrator only. The accounts on the server,
-  // oldest first (tap one to give it a one-time password), "Add an account" with the new account's
-  // one-time password shown once, and the backup of the whole server. Built without a design, from the
-  // Settings rows and fields; the confirmation is the ConfirmDialog of deleting a shot.
+  // oldest first (tap one to give it a one-time password or remove it with its journal), "Add an
+  // account" with the new account's one-time password shown once, the sign-in options when the server
+  // has single sign-on, and the backup of the whole server. Built without a design, from the Settings
+  // rows and fields and the switch of the shot form's setup rows; the confirmations are the
+  // ConfirmDialog of deleting a shot.
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -15,6 +17,16 @@
   type Account = PageProps['data']['accounts'][number];
   /** The account whose row was tapped: a confirmation asks before anything changes. */
   let chosen = $state<Account | null>(null);
+  /** What the dialog for `chosen` shows: the choices, then the confirmation of one. */
+  let step = $state<'choose' | 'oneTime' | 'remove'>('choose');
+
+  function choose(account: Account) {
+    chosen = account;
+    // With password sign-in off a one-time password could not be used: removing is the one choice.
+    step = data.passwords ? 'choose' : 'remove';
+  }
+
+  const shotCount = (n: number) => (n === 1 ? '1 shot' : `${n} shots`);
 
   const line = (account: Account) =>
     [
@@ -28,7 +40,7 @@
   // A one-time password just made, for a new account or another one: shown this once.
   const shown = $derived(form?.added ?? form?.given ?? null);
 
-  const give: SubmitFunction =
+  const close: SubmitFunction =
     () =>
     async ({ update }) => {
       chosen = null;
@@ -61,7 +73,7 @@
     <ul>
       {#each data.accounts as account (account.id)}
         <li>
-          <button class="account cn-tap" type="button" onclick={() => (chosen = account)}>
+          <button class="account cn-tap" type="button" onclick={() => choose(account)}>
             <span class="account-name">{account.name}</span>
             <span class="account-line">{line(account)}</span>
           </button>
@@ -70,8 +82,64 @@
     </ul>
     {#if form?.accountError}
       <p class="problem" role="alert">{form.accountError}</p>
+    {:else if form?.removed}
+      <p class="problem" role="status">{form.removed.name} and their journal are removed.</p>
     {/if}
   </section>
+
+  {#if data.signIn}
+    <section class="sign-in" aria-labelledby="sign-in-title">
+      <h2 id="sign-in-title" class="cn-label">Sign-in</h2>
+      <form method="POST" action="?/passwords" use:enhance>
+        <input type="hidden" name="on" value={data.passwords ? 'off' : 'on'} />
+        <div class="cn-row switch-row" class:off={!data.passwords}>
+          <span class="switch-name">
+            <span class="cn-row__label" id="passwords-label">Sign in with a password</span>
+            <span class="cn-caption">
+              {#if !data.passwords}
+                Off: only single sign-on signs in
+              {:else if data.signIn.mayTurnOff}
+                On, beside single sign-on
+              {:else}
+                Link single sign-on to your account in Settings to turn this off
+              {/if}
+            </span>
+          </span>
+          <button
+            type="submit"
+            class="cn-switch"
+            role="switch"
+            aria-checked={data.passwords}
+            aria-labelledby="passwords-label"
+            disabled={data.passwords && !data.signIn.mayTurnOff}
+          ></button>
+        </div>
+      </form>
+      <form method="POST" action="?/makesAccounts" use:enhance>
+        <input type="hidden" name="on" value={data.signIn.makesAccounts ? 'off' : 'on'} />
+        <div class="cn-row switch-row" class:off={!data.signIn.makesAccounts}>
+          <span class="switch-name">
+            <span class="cn-row__label" id="makes-label">Single sign-on makes accounts</span>
+            <span class="cn-caption">
+              {data.signIn.makesAccounts
+                ? 'Someone new who signs in gets a journal of their own'
+                : 'Only accounts linked in Settings sign in'}
+            </span>
+          </span>
+          <button
+            type="submit"
+            class="cn-switch"
+            role="switch"
+            aria-checked={data.signIn.makesAccounts}
+            aria-labelledby="makes-label"
+          ></button>
+        </div>
+      </form>
+      {#if form?.signInError}
+        <p class="problem" role="alert">{form.signInError}</p>
+      {/if}
+    </section>
+  {/if}
 
   <section class="add" aria-labelledby="add-title">
     <h2 id="add-title" class="cn-label">{form?.given ? 'One-time password' : 'Add an account'}</h2>
@@ -91,6 +159,11 @@
         </p>
       </div>
       <a class="cn-btn-secondary cn-tap done" href={resolve('/settings/administration')}>Done</a>
+    {:else if !data.passwords}
+      <p class="problem">
+        Password sign-in is off, so a one-time password could not be used. New people get an account
+        by signing in with single sign-on while “Single sign-on makes accounts” is on.
+      </p>
     {:else}
       <form method="POST" action="?/add" use:enhance>
         <TextField
@@ -140,22 +213,57 @@
   </ConfirmDialog>
 {:else if chosen}
   <ConfirmDialog
-    label="Give a one-time password"
-    closeLabel="Keep it"
+    label={step === 'remove'
+      ? 'Remove account and journal'
+      : step === 'oneTime'
+        ? 'Give a one-time password'
+        : chosen.name}
+    closeLabel={step === 'choose' ? 'Close' : 'Keep it'}
     onclose={() => (chosen = null)}
   >
-    <h2 class="cn-type-heading sheet-title">Give {chosen.name} a one-time password?</h2>
-    <p class="note cn-type-body">
-      {chosen.name}'s password stops working and {chosen.name} is signed out on every device. {chosen.name}
-      signs in with the new one, then chooses a new password.
-    </p>
-    <form method="POST" action="?/oneTimePassword" class="actions" use:enhance={give}>
-      <input type="hidden" name="account" value={chosen.id} />
-      <button class="cn-btn-danger cn-tap-strong" type="submit">Give a one-time password</button>
-      <button class="cn-btn-primary cn-tap-strong" type="button" onclick={() => (chosen = null)}
-        >Keep it</button
-      >
-    </form>
+    {#if step === 'choose'}
+      <h2 class="cn-type-heading sheet-title">{chosen.name}</h2>
+      <p class="note cn-type-body">{line(chosen)} · {shotCount(chosen.shots)}</p>
+      <div class="actions">
+        <button class="cn-btn-secondary cn-tap" type="button" onclick={() => (step = 'oneTime')}
+          >Give a one-time password</button
+        >
+        <button class="cn-btn-secondary cn-tap" type="button" onclick={() => (step = 'remove')}
+          >Remove account and journal</button
+        >
+        <button class="cn-btn-quiet cn-tap" type="button" onclick={() => (chosen = null)}
+          >Close</button
+        >
+      </div>
+    {:else if step === 'oneTime'}
+      <h2 class="cn-type-heading sheet-title">Give {chosen.name} a one-time password?</h2>
+      <p class="note cn-type-body">
+        {chosen.name}'s password stops working and {chosen.name} is signed out on every device. {chosen.name}
+        signs in with the new one, then chooses a new password.
+      </p>
+      <form method="POST" action="?/oneTimePassword" class="actions" use:enhance={close}>
+        <input type="hidden" name="account" value={chosen.id} />
+        <button class="cn-btn-danger cn-tap-strong" type="submit">Give a one-time password</button>
+        <button class="cn-btn-primary cn-tap-strong" type="button" onclick={() => (chosen = null)}
+          >Keep it</button
+        >
+      </form>
+    {:else}
+      <h2 class="cn-type-heading sheet-title">Remove {chosen.name} and their journal?</h2>
+      <p class="note cn-type-body">
+        {chosen.name}'s account and journal are deleted: {shotCount(chosen.shots)}, and every bean,
+        piece of gear, routine, flavor note and setting. {chosen.name} is signed out on every device.
+        This cannot be undone.
+      </p>
+      <form method="POST" action="?/remove" class="actions" use:enhance={close}>
+        <input type="hidden" name="account" value={chosen.id} />
+        <button class="cn-btn-danger cn-tap-strong" type="submit">Remove account and journal</button
+        >
+        <button class="cn-btn-primary cn-tap-strong" type="button" onclick={() => (chosen = null)}
+          >Keep it</button
+        >
+      </form>
+    {/if}
   </ConfirmDialog>
 {/if}
 
@@ -201,8 +309,36 @@
   }
 
   section.backup,
-  section.add {
+  section.add,
+  section.sign-in {
     flex: none;
+  }
+
+  .switch-row {
+    min-height: 64px;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .switch-name {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .switch-row.off .cn-row__label {
+    color: var(--ink-muted);
+  }
+
+  .cn-switch {
+    flex: none;
+  }
+
+  .cn-switch:disabled {
+    opacity: 0.5;
   }
 
   form {
