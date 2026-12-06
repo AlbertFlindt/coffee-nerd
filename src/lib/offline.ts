@@ -49,6 +49,15 @@ export function isKeptPage(pathname: string): boolean {
 }
 
 /**
+ * Administration is never kept on the phone: it lists the server's accounts, which is no use offline and
+ * should not outlive the administrator's visit (its data too).
+ */
+export function isNeverKeptPage(pathname: string): boolean {
+  const path = pathname.endsWith(DATA_SUFFIX) ? pathname.slice(0, -DATA_SUFFIX.length) : pathname;
+  return path === '/settings/administration' || path.startsWith('/settings/administration/');
+}
+
+/**
  * A change that waits on the phone when it cannot reach the server: saving a shot, new or
  * edited, a score from the Rate sheet, and the waiting shots themselves on their way to the server.
  */

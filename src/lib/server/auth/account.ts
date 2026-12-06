@@ -1,5 +1,5 @@
-// The one account of an installation: created on first run with a name and a password,
-// with the built-in flavor tags and nothing else.
+// The first account of an installation: created on first run with a name and a password, with the
+// built-in flavor tags and nothing else. It is the administrator.
 import { randomBytes } from 'node:crypto';
 import { count, eq } from 'drizzle-orm';
 import { insertBuiltInTags } from '../db/built-in-tags';
@@ -46,7 +46,7 @@ export async function createAccount(
     const userId = newId(now);
     const stamps = { createdAt: now, updatedAt: now };
     tx.insert(user)
-      .values({ id: userId, name, passwordHash, ...stamps })
+      .values({ id: userId, name, passwordHash, isAdmin: true, ...stamps })
       .run();
     tx.insert(userSettings)
       .values({ userId, timeZone: validTimeZone(input.timeZone), ...stamps })
@@ -80,7 +80,7 @@ export async function signIn(db: Db, name: string, password: string): Promise<Si
     const passwordHash = await hashPassword(password);
     db.update(user).set({ passwordHash }).where(eq(user.id, row.id)).run();
   }
-  return { id: row.id, name: row.name };
+  return { id: row.id, name: row.name, isAdmin: row.isAdmin };
 }
 
 export type SignInAttempt =

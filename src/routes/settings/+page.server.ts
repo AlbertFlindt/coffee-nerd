@@ -22,8 +22,8 @@ import type { StepName } from '#lib/domain/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Settings behind the gear on Home: the steps, your data (import moves a journal into an empty one, or
-// adds to this one what it doesn't have yet), single sign-on when the server has it, Sign out and the
-// version.
+// adds to this one what it doesn't have yet), single sign-on when the server has it, Administration for
+// the administrator, Sign out and the version.
 export const load: PageServerLoad = (event) => {
   const { locals, url } = event;
   if (!locals.user) error(401);
@@ -34,7 +34,9 @@ export const load: PageServerLoad = (event) => {
     steps: loadSettings(db, locals.user.id).steps,
     journalEmpty: isJournalEmpty(db, locals.user.id),
     signIn: signInMethods(event, locals.user.id),
-    signInProblem: signInProblem(url.searchParams.get('problem'))
+    signInProblem: signInProblem(url.searchParams.get('problem')),
+    // Only the administrator sees the way to Administration; the page itself checks again.
+    administrator: locals.user.isAdmin
   };
 };
 

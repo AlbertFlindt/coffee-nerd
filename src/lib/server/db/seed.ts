@@ -79,7 +79,7 @@ export type SeededIds = {
 
 /**
  * Creates the reference setup on an empty database: an account, the built-in tags, the reference gear,
- * puck prep, My setup and one open bean roasted 12 days ago. Refuses a database that already has an account.
+ * puck prep, My setup and one open bean roasted 12 days ago. The account is the administrator. Refuses a database that already has an account.
  */
 export function seedReferenceSetup(
   db: Db,
@@ -94,7 +94,7 @@ export function seedReferenceSetup(
     const stamps = { createdAt: now, updatedAt: now };
     const userId = newId(now);
     tx.insert(user)
-      .values({ id: userId, name, passwordHash, ...stamps })
+      .values({ id: userId, name, passwordHash, isAdmin: true, ...stamps })
       .run();
     insertBuiltInTags(tx, userId, now);
 

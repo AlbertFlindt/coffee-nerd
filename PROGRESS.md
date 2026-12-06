@@ -6,7 +6,8 @@ How things work: `docs/SPEC.md`.
 The whole app is built: the shot form, the Journal and shot detail, the Library (Beans, Gear,
 Puck prep, Tags), My setup, Home, Insights, the step-by-step start, offline use as an installed
 app, Settings with steps, backup, exports and import, and single sign-on (OpenID Connect and a
-sign-in proxy header) beside the password. For contributors: `CONTRIBUTING.md`,
+sign-in proxy header) beside the password. The first account is the administrator; only it sees
+Administration (the server's accounts) in Settings. For contributors: `CONTRIBUTING.md`,
 `CODE_OF_CONDUCT.md`, and in `.github/` the bug report and feature request forms and the pull
 request template.
 
@@ -40,8 +41,8 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified"), then release 2.0.0.
-2. 2.x (`ROADMAP.md`): the first account as administrator. Decide first how more accounts are added: a
-   one-time password or an invite link.
+2. 2.x (`ROADMAP.md`): the administrator adds accounts, with a one-time password (no e-mail, no public
+   address needed, and the same mechanism resets a password).
 
 ## Known issues / limitations
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
