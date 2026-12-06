@@ -8,6 +8,7 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+  const RESTORED = 'The backup is restored. Sign in with an account from it.';
 </script>
 
 <svelte:head><title>Sign in · Coffee Nerd</title></svelte:head>
@@ -15,7 +16,7 @@
 {#if data.passwords}
   <AuthScreen
     title="Sign in"
-    intro="Welcome back. Your journal is where you left it."
+    intro={data.restored ? RESTORED : 'Welcome back. Your journal is where you left it.'}
     action="Sign in"
     note="Forgot your password? The README shows how to reset it."
     error={form?.error ?? data.problem ?? undefined}
@@ -46,9 +47,11 @@
 {:else}
   <AuthScreen
     title="Sign in"
-    intro={data.oidcName
-      ? 'Welcome back. Your journal is where you left it.'
-      : 'Open Coffee Nerd through your sign-in proxy to sign in.'}
+    intro={data.restored
+      ? RESTORED
+      : data.oidcName
+        ? 'Welcome back. Your journal is where you left it.'
+        : 'Open Coffee Nerd through your sign-in proxy to sign in.'}
     note="Password sign-in is off on this server."
     error={form?.error ?? data.problem ?? undefined}
   >

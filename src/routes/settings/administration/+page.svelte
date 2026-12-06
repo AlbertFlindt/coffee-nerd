@@ -2,7 +2,8 @@
   // Administration: opened from Settings, for the administrator only. The accounts on the server,
   // oldest first (tap one to give it a one-time password or remove it with its journal), "Add an
   // account" with the new account's one-time password shown once, the sign-in options when the server
-  // has single sign-on, and the backup of the whole server. Built without a design, from the Settings
+  // has single sign-on, and the backup of the whole server: download it, or restore one (after a
+  // confirmation; the server signs every device out, this one too). Built without a design, from the Settings
   // rows and fields and the switch of the shot form's setup rows; the confirmations are the
   // ConfirmDialog of deleting a shot.
   import { enhance } from '$app/forms';
@@ -39,6 +40,42 @@
 
   // A one-time password just made, for a new account or another one: shown this once.
   const shown = $derived(form?.added ?? form?.given ?? null);
+
+  /** The backup file picked to restore: the confirmation names it before anything is sent. */
+  let restoreInput = $state<HTMLInputElement | null>(null);
+  let restoreFile = $state<string | null>(null);
+  let tooBig = $state(false);
+  let restoring = $state(false);
+
+  const megabytes = (bytes: number) => `${Math.floor(bytes / 1024 / 1024)} MB`;
+
+  function backupChosen() {
+    const file = restoreInput?.files?.[0];
+    // adapter-node refuses a bigger request before the app could say why.
+    tooBig = !!file && file.size > data.restoreLimit - 64 * 1024;
+    restoreFile = file && !tooBig ? file.name : null;
+    if (tooBig && restoreInput) restoreInput.value = '';
+  }
+
+  function keepCurrent() {
+    restoreFile = null;
+    if (restoreInput) restoreInput.value = '';
+  }
+
+  // Restored: every device is signed out, this one too. A full page load to signing in, so nothing of
+  // the earlier database stays in this page or in what the phone keeps.
+  const restore: SubmitFunction = () => {
+    restoring = true;
+    return async ({ result, update }) => {
+      if (result.type === 'redirect') {
+        location.assign(result.location);
+        return;
+      }
+      restoring = false;
+      keepCurrent();
+      await update();
+    };
+  };
 
   const close: SubmitFunction =
     () =>
@@ -192,10 +229,60 @@
         <span class="row-line">Every account on this server as one file, to keep safe</span>
       </button>
     </form>
+    <form
+      id="restore-form"
+      method="POST"
+      action="?/restore"
+      enctype="multipart/form-data"
+      use:enhance={restore}
+    >
+      <label class="row file-row cn-tap">
+        <span class="row-name">Restore a backup</span>
+        <span class="row-line">Replace everything on this server with a backup file</span>
+        <input
+          class="file"
+          type="file"
+          name="backup"
+          bind:this={restoreInput}
+          onchange={backupChosen}
+        />
+      </label>
+    </form>
+    {#if tooBig}
+      <p class="problem" role="alert">
+        This backup is larger than this server takes ({megabytes(data.restoreLimit)}). Restore it
+        with the steps in the README.
+      </p>
+    {:else if form?.restoreError}
+      <p class="problem" role="alert">{form.restoreError}</p>
+    {/if}
   </section>
 </main>
 
-{#if chosen?.you}
+{#if restoreFile}
+  <ConfirmDialog label="Restore a backup" closeLabel="Keep it" onclose={keepCurrent}>
+    <h2 class="cn-type-heading sheet-title">Restore this backup?</h2>
+    <p class="note cn-type-body">
+      Everything on this server is replaced by {restoreFile}: every account, journal and setting.
+      The data on the server now is kept beside it as a file. Every device is signed out, this one
+      too; sign in again with an account from the backup.
+    </p>
+    <div class="actions">
+      <button
+        class="cn-btn-danger cn-tap-strong"
+        type="submit"
+        form="restore-form"
+        disabled={restoring}>{restoring ? 'Restoring…' : 'Restore backup'}</button
+      >
+      <button
+        class="cn-btn-primary cn-tap-strong"
+        type="button"
+        disabled={restoring}
+        onclick={keepCurrent}>Keep it</button
+      >
+    </div>
+  </ConfirmDialog>
+{:else if chosen?.you}
   <ConfirmDialog label="Your own password" closeLabel="Close" onclose={() => (chosen = null)}>
     <h2 class="cn-type-heading sheet-title">This is your own account</h2>
     <p class="note cn-type-body">
@@ -447,6 +534,19 @@
   .account,
   .row {
     align-items: flex-start;
+  }
+
+  .file-row {
+    position: relative;
+  }
+
+  /* The file picker opens from the whole row; the input itself is not drawn. */
+  .file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .account-name,

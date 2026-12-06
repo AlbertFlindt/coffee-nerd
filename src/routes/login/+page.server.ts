@@ -19,6 +19,8 @@ export const load: PageServerLoad = ({ url }) => {
     oidcName: name,
     proxy: !!sso.proxy,
     passwords,
+    // Just after restoring a backup: its accounts sign in now.
+    restored: url.searchParams.has('restored'),
     problem: name ? ssoProblem(name, url.searchParams.get('problem'), passwords) : null
   };
 };

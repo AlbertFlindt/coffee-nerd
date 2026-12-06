@@ -20,6 +20,9 @@ Milestone 2.x on the way: a household shares one server.
   sign-in off (only once their own account has single sign-on, so never the last way in; the reset
   script turns it back on) and let single sign-on make an account for someone new.
 - **Remove an account and its journal** in Administration, after a confirmation that names what goes.
+- **Restore a backup in the app:** in Administration, or on "Create your account" of a new server.
+  The file is checked first; the data on the server now is kept beside it in `/data`, and every
+  device is signed out. The terminal steps in the README remain for very large backups.
 - **Change password** in Settings: the current password, then the new one twice. Your other
   devices are signed out; this one stays signed in.
 - **Give a one-time password.** The administrator taps another account in Administration to give it
