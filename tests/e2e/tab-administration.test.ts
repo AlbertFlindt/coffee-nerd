@@ -54,9 +54,9 @@ test('the administrator opens Administration from Settings and sees the accounts
 }) => {
   const page = await signIn(browser, 'Demo', 'coffee-nerd');
   await page.getByRole('link', { name: 'Settings' }).click();
-  const row = page.getByRole('link', { name: /^Administration/ });
-  await expect(row).toBeVisible();
-  await expect(row).toContainText('The accounts on this server');
+  await expect(page.getByRole('heading', { name: 'Administration', level: 2 })).toBeVisible();
+  const row = page.getByRole('link', { name: /^Accounts/ });
+  await expect(row).toContainText('Everyone who uses this server');
   await settled(page);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: 'screenshots/Settings-administrator.png' });
@@ -80,6 +80,15 @@ test('the administrator opens Administration from Settings and sees the accounts
   // Back leads to Settings.
   await page.getByRole('link', { name: 'Back to Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+
+  // Offline, Administration is not on the phone, and says it needs a connection.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.context().setOffline(true);
+  await page.getByRole('link', { name: /^Accounts/ }).click();
+  await expect(page.getByText('Administration needs a connection.')).toBeVisible();
+  await page.context().setOffline(false);
   await page.context().close();
 });
 
@@ -90,13 +99,26 @@ test('another account sees no Administration and gets 403 on its page', async ({
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your data', level: 2 })).toBeVisible();
   await expect(page.getByText('Administration')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Accounts/ })).toHaveCount(0);
 
   const response = await page.goto('/settings/administration');
   expect(response?.status()).toBe(403);
   await expect(page.getByText('Only the administrator can open this page.')).toBeVisible();
   // Its data is refused too.
   const data = await page.request.get('/settings/administration/__data.json');
-  expect(await data.text()).not.toContain('Demo');
+  const body = await data.text();
+  expect(body).not.toContain('Demo');
+  // SvelteKit answers page data with 200 and the page's node as the error: no accounts in it.
+  expect(JSON.parse(body)).toEqual({
+    type: 'data',
+    nodes: [
+      null,
+      {
+        type: 'error',
+        error: { status: 403, message: 'Only the administrator can open this page.' }
+      }
+    ]
+  });
   await page.context().close();
 });
 

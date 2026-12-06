@@ -234,8 +234,13 @@ async function page(event: FetchEvent, url: URL): Promise<Response> {
     }
     // Moving to a page the phone does not have: the error page says so, in the shape the app expects
     // of a load that failed, with this version's name (without it the app reloads the whole page).
+    // A page that is never kept says so instead: opening it online would not help.
     return Response.json(
-      { message: 'This page is not on the phone yet. Open it once with a connection to keep it.' },
+      {
+        message: isNeverKeptPage(url.pathname)
+          ? 'Administration needs a connection.'
+          : 'This page is not on the phone yet. Open it once with a connection to keep it.'
+      },
       { status: 503, headers: { [VERSION_HEADER]: version } }
     );
   }

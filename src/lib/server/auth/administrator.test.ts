@@ -9,7 +9,7 @@ import { createAccount, signIn } from './account';
 import { listAccounts, requireAdministrator } from './administrator';
 import { hashPassword } from './password.js';
 import { createSession, validateSession } from './session';
-import { setProxyLink, userByProxyUser } from './single-sign-on';
+import { setOidcLink, setProxyLink, userByOidc, userByProxyUser } from './single-sign-on';
 
 const dir = mkdtempSync(join(tmpdir(), 'coffee-nerd-admin-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -63,6 +63,10 @@ describe('the administrator', () => {
     expect(await signIn(db, 'Bea', 'ristretto-at-noon')).toMatchObject({ isAdmin: false });
     expect(validateSession(db, createSession(db, adminId, T0), T0)?.isAdmin).toBe(true);
     expect(validateSession(db, createSession(db, otherId, T0), T0)?.isAdmin).toBe(false);
+    setOidcLink(db, adminId, 'https://id.example albert', T0);
+    setOidcLink(db, otherId, 'https://id.example bea', T0);
+    expect(userByOidc(db, 'https://id.example albert')?.isAdmin).toBe(true);
+    expect(userByOidc(db, 'https://id.example bea')?.isAdmin).toBe(false);
     setProxyLink(db, otherId, 'bea', T0);
     expect(userByProxyUser(db, 'bea')?.isAdmin).toBe(false);
   });

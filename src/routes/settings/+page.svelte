@@ -218,8 +218,8 @@
     <section aria-labelledby="administration-title">
       <h2 id="administration-title" class="cn-label">Administration</h2>
       <a class="data cn-tap" href={resolve('/settings/administration')}>
-        <span class="data-name">Administration</span>
-        <span class="data-line">The accounts on this server</span>
+        <span class="data-name">Accounts</span>
+        <span class="data-line">Everyone who uses this server</span>
       </a>
     </section>
   {/if}
