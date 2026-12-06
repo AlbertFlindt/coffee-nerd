@@ -283,6 +283,9 @@
     flex-direction: column;
     gap: var(--space-5);
     padding: var(--space-2) var(--space-5) var(--space-3);
+    /* On a phone with less height (an installed app below the status bar, single sign-on rows,
+       Administration) the rows scroll, so Sign out and the version stay within reach. */
+    overflow-y: auto;
   }
 
   section {
