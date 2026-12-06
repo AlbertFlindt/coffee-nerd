@@ -103,7 +103,10 @@ export function waitsOffline(url: URL): boolean {
 
 /** The files Settings hands out: they change nothing, so the kept pages need no refresh. */
 export function isDownload(url: URL): boolean {
-  return ['/settings/backup', '/settings/export-shots', '/settings/export-everything'].includes(
-    url.pathname
-  );
+  return [
+    '/settings/backup',
+    '/settings/backup/automatic',
+    '/settings/export-shots',
+    '/settings/export-everything'
+  ].includes(url.pathname);
 }

@@ -5,7 +5,8 @@
 // build (hooks.server.ts starts it). A failure (a full disk) is logged and shown in Administration; the
 // server goes on and tries again the next night.
 import { randomUUID } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, rmSync, statSync, writeSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { open, rename, rm, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { asc, eq } from 'drizzle-orm';
@@ -13,6 +14,7 @@ import { dateTimeFormat } from '../../domain/intl';
 import { localDate } from '../../domain/bean';
 import type { Db } from '../db/client';
 import { backupDatabase } from '../db/export';
+import { validTimeZone } from '../auth/account';
 import { user, userSettings } from '../db/schema';
 import { backupFileName, LOCK, listBackups, pruneBackups, syncFolder } from './files';
 
@@ -25,6 +27,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const STALE_LOCK = 60 * 60 * 1000;
 /** setTimeout's longest wait (about 24.8 days). */
 const LONGEST_WAIT = 2 ** 31 - 1;
+/** When scheduling itself failed, it tries again this much later. */
+const RETRY = 60 * 60 * 1000;
 
 /** Time, injectable so tests can move it. */
 export type Clock = {
@@ -78,7 +82,7 @@ export function nextNightly(now: number, timeZone: string, hour = NIGHTLY_HOUR):
   }
 }
 
-/** The time zone of the administrator (the oldest, as the migration chose), or null with no account yet. */
+/** The (valid) time zone of the administrator (the oldest, as the migration chose), or null with no account yet. */
 export function administratorTimeZone(db: Db): string | null {
   const row = db
     .select({ timeZone: userSettings.timeZone })
@@ -87,7 +91,9 @@ export function administratorTimeZone(db: Db): string | null {
     .where(eq(user.isAdmin, true))
     .orderBy(asc(user.createdAt), asc(user.id))
     .get();
-  return row ? (row.timeZone ?? 'UTC') : null;
+  // A zone this runtime does not know (from a restored backup, or another ICU) counts as UTC, as
+  // everywhere else in the app: an unknown zone must never stop the scheduler or Administration.
+  return row ? validTimeZone(row.timeZone ?? 'UTC') : null;
 }
 
 /** What Administration says about a failed run; the log has the details. */
@@ -106,24 +112,61 @@ export type AutomaticBackupStatus = {
   nextAt: number | null;
   timeZone: string;
   lastProblem: { at: number; message: string } | null;
+  /** A run that wrote nothing because another server process held the folder's lock. */
+  lastSkipped: number | null;
 };
 
+/** Whether process `pid` runs on this machine (EPERM: it runs, as another user). */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (problem) {
+    return (problem as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 /**
- * Takes the lock file, or returns null when another process holds a fresh one. A lock older than an
- * hour belongs to a process that stopped while writing, and is taken over.
+ * Whether a lock file's holder has stopped: older than an hour; or written on this machine by a
+ * process that no longer runs, or by this process's own pid (a previous start of this container: a
+ * run of this process never overlaps another, run() sees to that).
+ */
+function isStale(content: string, since: number, now: number): boolean {
+  if (now - since >= STALE_LOCK) return true;
+  const [pid, host] = content.split(' ');
+  if (host !== hostname() || !/^\d+$/.test(pid)) return false;
+  return Number(pid) === process.pid || !isRunning(Number(pid));
+}
+
+/**
+ * Takes the lock file (pid, host, a token and the start time in it), or returns null when another
+ * process holds it. Releasing removes the file only while it is still this run's (same token).
  */
 function takeLock(folder: string, now: number): (() => void) | null {
   const path = join(folder, LOCK);
+  const content = `${process.pid} ${hostname()} ${randomUUID()} ${new Date(now).toISOString()}\n`;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const fd = openSync(path, 'wx', 0o600);
-      writeSync(fd, `${process.pid} ${new Date(now).toISOString()}\n`);
+      writeSync(fd, content);
       closeSync(fd);
-      return () => rmSync(path, { force: true });
+      return () => {
+        try {
+          if (readFileSync(path, 'utf8') === content) rmSync(path, { force: true });
+        } catch {
+          // Gone already: nothing to release.
+        }
+      };
     } catch (problem) {
       if ((problem as NodeJS.ErrnoException).code !== 'EEXIST') throw problem;
+      let held: string;
+      try {
+        held = readFileSync(path, 'utf8');
+      } catch {
+        continue; // Released in between: try again.
+      }
       const since = statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? now;
-      if (now - since < STALE_LOCK) return null;
+      if (!isStale(held, since, now)) return null;
       rmSync(path, { force: true });
     }
   }
@@ -135,6 +178,7 @@ export class AutomaticBackups {
   private soon: unknown = null;
   private running: Promise<RunResult> | null = null;
   private lastProblem: { at: number; message: string } | null = null;
+  private lastSkipped: number | null = null;
 
   constructor(
     private readonly deps: {
@@ -155,9 +199,17 @@ export class AutomaticBackups {
     this.scheduleNightly();
     // Before the first account there is nothing to back up: the first night's run makes the first.
     if (!this.safely(() => administratorTimeZone(this.deps.db()))) return;
-    const newest = this.safely(() => listBackups(this.deps.folder)[0]?.madeAt ?? null);
+    const now = this.deps.clock.now();
+    const timeZone = this.safely(() => administratorTimeZone(this.deps.db())) ?? 'UTC';
+    // The newest made up to now: one named for a later day, or made "later", proves nothing.
+    const newest = this.safely(
+      () =>
+        listBackups(this.deps.folder, localDate(now, timeZone)).find(
+          (file) => !file.future && file.madeAt <= now
+        )?.madeAt ?? null
+    );
     // Unreadable folder: try, so the problem shows in Administration.
-    if (newest == null || this.deps.clock.now() - newest >= DAY)
+    if (newest == null || now - newest >= DAY)
       this.soon = this.deps.clock.setTimeout(() => void this.run(), START_DELAY);
   }
 
@@ -171,9 +223,10 @@ export class AutomaticBackups {
     const now = this.deps.clock.now();
     const timeZone = this.safely(() => administratorTimeZone(this.deps.db())) ?? null;
     return {
-      nextAt: timeZone ? nextNightly(now, timeZone) : null,
+      nextAt: timeZone ? (this.safely(() => nextNightly(now, timeZone)) ?? null) : null,
       timeZone: timeZone ?? 'UTC',
-      lastProblem: this.lastProblem
+      lastProblem: this.lastProblem,
+      lastSkipped: this.lastSkipped
     };
   }
 
@@ -187,14 +240,22 @@ export class AutomaticBackups {
     }
   }
 
+  /** Sets the timer for the next 03:00. Never throws: if that fails, it tries again in an hour. */
   private scheduleNightly(): void {
-    const timeZone = this.safely(() => administratorTimeZone(this.deps.db())) ?? 'UTC';
-    const now = this.deps.clock.now();
-    const at = nextNightly(now, timeZone);
-    this.timer = this.deps.clock.setTimeout(
+    const { clock } = this.deps;
+    const now = clock.now();
+    let at: number;
+    try {
+      const timeZone = this.safely(() => administratorTimeZone(this.deps.db())) ?? 'UTC';
+      at = nextNightly(now, timeZone);
+    } catch (problem) {
+      this.log.error('Automatic backups could not be scheduled; trying again in an hour:', problem);
+      at = now + RETRY;
+    }
+    this.timer = clock.setTimeout(
       () => {
         // Woken early (the wait was capped, or the clock was set back): wait again.
-        if (this.deps.clock.now() < at) return this.scheduleNightly();
+        if (clock.now() < at) return this.scheduleNightly();
         void this.run().finally(() => this.scheduleNightly());
       },
       Math.min(at - now, LONGEST_WAIT)
@@ -229,7 +290,11 @@ export class AutomaticBackups {
       if (!timeZone) return 'skipped';
       mkdirSync(folder, { recursive: true, mode: 0o700 });
       release = takeLock(folder, now);
-      if (!release) return 'skipped';
+      if (!release) {
+        this.lastSkipped = now;
+        this.log.info('Automatic backup skipped: another server process is writing one.');
+        return 'skipped';
+      }
 
       const started = performance.now();
       // A consistent copy without sign-ins, as "Download backup" makes it. Synchronous: the one part
@@ -250,8 +315,9 @@ export class AutomaticBackups {
       // Made "now" on the scheduler's clock: the age the next start compares.
       await utimes(join(folder, name), now / 1000, now / 1000);
       syncFolder(folder);
-      pruneBackups(folder);
+      pruneBackups(folder, localDate(now, timeZone));
       this.lastProblem = null;
+      this.lastSkipped = null;
       this.log.info(
         `Automatic backup ${name} written (${bytes.length} bytes; copying took ${Math.round(copied)} ms).`
       );

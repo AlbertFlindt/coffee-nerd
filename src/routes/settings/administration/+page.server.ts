@@ -4,7 +4,8 @@ import {
   AccountError,
   addAccount,
   giveOneTimePassword,
-  removeAccount
+  removeAccount,
+  validTimeZone
 } from '#lib/server/auth/account.ts';
 import { listAccounts, requireAdministrator } from '#lib/server/auth/administrator.ts';
 import {
@@ -17,6 +18,7 @@ import {
 } from '#lib/server/auth/server-settings.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
 import { SESSION_COOKIE } from '#lib/server/auth/session.ts';
+import { localDate } from '#lib/domain/bean.ts';
 import { dateTimeFormat } from '#lib/domain/intl.ts';
 import { automaticBackups, automaticBackupsFolder } from '#lib/server/backups/automatic.ts';
 import { listBackups, openBackup } from '#lib/server/backups/files.ts';
@@ -87,12 +89,40 @@ function sizeLabel(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-/** Administration › Backup › Automatic backups: the kept ones, when the next runs, the last problem. */
-function automaticSummary() {
-  const { nextAt, timeZone, lastProblem } = automaticBackups.status();
+type AutomaticSummary = {
+  backups: { name: string; day: string; time: string; size: string; line: string }[];
+  next: string | null;
+  problem: string | null;
+  note: string | null;
+};
+
+/**
+ * Administration › Backup › Automatic backups: the kept ones, when the next runs, the last problem or
+ * skipped run. Never throws: the page opens whatever the folder or a stored time zone holds.
+ */
+function automaticSummary(): AutomaticSummary {
+  try {
+    return describeAutomatic();
+  } catch (problem) {
+    console.error('Automatic backups could not be described', problem);
+    return {
+      backups: [],
+      next: null,
+      problem: 'The automatic backups could not be read; the server’s log says why.',
+      note: null
+    };
+  }
+}
+
+function describeAutomatic(): AutomaticSummary {
+  const now = Date.now();
+  // A zone the administrator's settings hold that this runtime does not know reads as UTC
+  // (administratorTimeZone); validated again here so no label can throw.
+  const { nextAt, timeZone: stored, lastProblem, lastSkipped } = automaticBackups.status();
+  const timeZone = validTimeZone(stored);
   let backups: ReturnType<typeof listBackups> = [];
   try {
-    backups = listBackups(automaticBackupsFolder());
+    backups = listBackups(automaticBackupsFolder(), localDate(now, timeZone));
   } catch (problem) {
     console.error('Automatic backups could not be listed', problem);
   }
@@ -100,11 +130,16 @@ function automaticSummary() {
     backups: backups.map((file) => {
       const time = timeLabel(file.madeAt, timeZone);
       const size = sizeLabel(file.size);
-      return { name: file.name, day: dayLabel(file.day), time, size, line: `${time} · ${size}` };
+      // A clock once set wrong: named for a later day, it is not counted among the 7.
+      const line = `${time} · ${size}${file.future ? ' · dated after today, not counted' : ''}`;
+      return { name: file.name, day: dayLabel(file.day), time, size, line };
     }),
     next: nextAt === null ? null : momentLabel(nextAt, timeZone),
     problem: lastProblem
       ? `The automatic backup on ${momentLabel(lastProblem.at, timeZone)} failed. ${lastProblem.message}`
+      : null,
+    note: lastSkipped
+      ? `The automatic backup on ${momentLabel(lastSkipped, timeZone)} was skipped: another server process using this data folder was writing one.`
       : null
   };
 }

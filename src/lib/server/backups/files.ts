@@ -29,10 +29,20 @@ export function backupDay(name: string): string | null {
   return NAME.exec(name)?.[1] ?? null;
 }
 
-export type BackupFile = { name: string; day: string; size: number; madeAt: number };
+export type BackupFile = {
+  name: string;
+  day: string;
+  size: number;
+  madeAt: number;
+  /** Named for a day after `today` (a clock that was wrong): never counted among the newest. */
+  future: boolean;
+};
 
-/** The automatic backups in `folder`, newest first; none when the folder does not exist yet. */
-export function listBackups(folder: string): BackupFile[] {
+/**
+ * The automatic backups in `folder`, newest first; none when the folder does not exist yet. With
+ * `today` ("2026-12-06", the administrator's day), one named for a later day is marked `future`.
+ */
+export function listBackups(folder: string, today?: string): BackupFile[] {
   let names: string[];
   try {
     names = readdirSync(folder);
@@ -46,18 +56,27 @@ export function listBackups(folder: string): BackupFile[] {
     if (!day) continue;
     // A link is never listed (nor served: openBackup does not follow one).
     const stats: Stats | undefined = lstatSync(join(folder, name), { throwIfNoEntry: false });
-    if (stats?.isFile()) files.push({ name, day, size: stats.size, madeAt: stats.mtimeMs });
+    if (stats?.isFile())
+      files.push({
+        name,
+        day,
+        size: stats.size,
+        madeAt: stats.mtimeMs,
+        future: today !== undefined && day > today
+      });
   }
   return files.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
 }
 
 /**
- * Deletes all but the newest `keep` automatic backups, and temporary files a crash left (call it while
- * holding the lock, so no other run is writing one). Nothing else in the folder is touched. Returns
- * the names deleted.
+ * Deletes all but the newest `keep` automatic backups up to `today`, and temporary files a crash left
+ * (call it while holding the lock, so no other run is writing one). A backup named for a later day is
+ * neither counted nor deleted: a clock once set wrong must not push out the real ones. Nothing else in
+ * the folder is touched. Returns the names deleted.
  */
-export function pruneBackups(folder: string, keep = KEEP): string[] {
-  const removed = listBackups(folder)
+export function pruneBackups(folder: string, today: string, keep = KEEP): string[] {
+  const removed = listBackups(folder, today)
+    .filter((file) => !file.future)
     .slice(keep)
     .map((file) => file.name);
   for (const name of readdirSync(folder)) if (TEMPORARY.test(name)) removed.push(name);
@@ -68,7 +87,7 @@ export function pruneBackups(folder: string, keep = KEEP): string[] {
 /**
  * Opens the automatic backup `name` in `folder` for reading, or null when `name` is not exactly an
  * automatic backup's name (so never a path: no "/", no ".."), is missing, or is not a plain file (a
- * link is not followed).
+ * link is not followed, and a FIFO or device does not hold the open: O_NONBLOCK, then fstat).
  */
 export async function openBackup(
   folder: string,
@@ -77,7 +96,10 @@ export async function openBackup(
   if (!backupDay(name)) return null;
   let file: FileHandle;
   try {
-    file = await open(join(folder, name), constants.O_RDONLY | constants.O_NOFOLLOW);
+    file = await open(
+      join(folder, name),
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+    );
   } catch {
     return null;
   }

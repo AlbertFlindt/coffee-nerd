@@ -287,6 +287,8 @@
     </button>
     {#if data.automatic.problem}
       <p class="problem" role="alert">{data.automatic.problem}</p>
+    {:else if data.automatic.note}
+      <p class="problem" role="status">{data.automatic.note}</p>
     {/if}
     {#if tooBig}
       <p class="problem" role="alert">

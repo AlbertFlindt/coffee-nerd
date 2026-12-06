@@ -19,7 +19,12 @@ export const init: ServerInit = () => {
   if (building || process.env.VITEST) return;
   getDb();
   ssoConfig();
-  automaticBackups.start();
+  try {
+    automaticBackups.start();
+  } catch (problem) {
+    // Backups never keep the server from starting; Administration shows what they lack.
+    console.error('Automatic backups could not start', problem);
+  }
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,7 +73,7 @@ describe('keeping the newest 7', () => {
     expect(listBackups(backups).map((f) => f.day)).toEqual(
       [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(day)
     );
-    expect(pruneBackups(backups).sort()).toEqual(
+    expect(pruneBackups(backups, day(10)).sort()).toEqual(
       [
         name(1),
         name(2),
@@ -88,6 +89,15 @@ describe('keeping the newest 7', () => {
       ].sort()
     );
     expect(listBackups(backups)[0]).toMatchObject({ name: name(10), size: 'backup 10'.length });
+  });
+
+  it('a backup named for a later day (a clock once wrong) is neither counted nor deleted', () => {
+    const backups = folder();
+    for (let n = 1; n <= 8; n++) writeFileSync(join(backups, name(n)), `backup ${n}`);
+    writeFileSync(join(backups, 'coffee-nerd-automatic-backup-2030-01-01.db'), 'from the future');
+    expect(listBackups(backups, day(8))[0]).toMatchObject({ day: '2030-01-01', future: true });
+    expect(pruneBackups(backups, day(8))).toEqual([name(1)]);
+    expect(readdirSync(backups)).toContain('coffee-nerd-automatic-backup-2030-01-01.db');
   });
 
   it('lists nothing before the folder exists', () => {
@@ -122,6 +132,13 @@ describe('serving a backup', () => {
       name(4)
     ])
       expect(await openBackup(backups, asked)).toBeNull();
+    expect(listBackups(backups)).toEqual([]);
+  });
+
+  it('a FIFO with a backup’s name neither hangs the server nor is served', async () => {
+    const backups = folder();
+    execFileSync('mkfifo', [join(backups, name(6))]);
+    expect(await openBackup(backups, name(6))).toBeNull();
     expect(listBackups(backups)).toEqual([]);
   });
 });

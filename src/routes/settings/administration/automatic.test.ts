@@ -90,6 +90,17 @@ describe('Automatic backups in Administration', () => {
     expect(automatic.problem).toBeNull();
   });
 
+  it('opens with a stored time zone this runtime does not know, read as UTC', () => {
+    getDb().$client.prepare("update user_settings set time_zone = 'Mars/Olympus_Mons'").run();
+    try {
+      const { automatic } = load(signedIn('Albert'));
+      expect(automatic.next).toMatch(/ at 03:00$/);
+      expect(automatic.backups).toHaveLength(1);
+    } finally {
+      getDb().$client.prepare("update user_settings set time_zone = 'Europe/Copenhagen'").run();
+    }
+  });
+
   it('downloads to the administrator only, and only the folder’s own files', async () => {
     const response = (await download.POST({
       locals: { user: signedIn('Albert') },

@@ -84,6 +84,7 @@ describe('isDownload', () => {
   it('the backup and the exports are downloads, which need a connection and change nothing', () => {
     const at = (path: string) => new URL(path, 'https://cn.example');
     expect(isDownload(at('/settings/backup'))).toBe(true);
+    expect(isDownload(at('/settings/backup/automatic'))).toBe(true);
     expect(isDownload(at('/settings/export-shots'))).toBe(true);
     expect(isDownload(at('/settings/export-everything'))).toBe(true);
     expect(isDownload(at('/settings?/steps'))).toBe(false);

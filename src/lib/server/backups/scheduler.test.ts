@@ -7,7 +7,8 @@ import {
   utimesSync,
   writeFileSync
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -169,6 +170,23 @@ describe('when the nightly backup runs', () => {
   });
 });
 
+describe('a time zone this runtime does not know', () => {
+  it('counts as UTC: start, the nightly run and the next run all go on', async () => {
+    const { db, folder } = server('Mars/Olympus_Mons');
+    const clock = new TestClock(Date.UTC(2026, 11, 6, 10));
+    const backups = scheduler(db, folder, clock);
+    backups.start();
+    expect(backups.status()).toMatchObject({ timeZone: 'UTC', nextAt: Date.UTC(2026, 11, 7, 3) });
+    await clock.moveTo(clock.time + START_DELAY, backups);
+    await clock.moveTo(Date.UTC(2026, 11, 7, 3), backups);
+    expect(files(folder)).toEqual([backupName('2026-12-06'), backupName('2026-12-07')]);
+    // Still scheduled for the night after.
+    await clock.moveTo(Date.UTC(2026, 11, 8, 3), backups);
+    expect(files(folder)).toHaveLength(3);
+    backups.stop();
+  });
+});
+
 describe('never twice at once', () => {
   it('a second run while one is writing does nothing', async () => {
     const { db, folder } = server();
@@ -183,7 +201,8 @@ describe('never twice at once', () => {
     const clock = new TestClock(Date.now());
     const backups = scheduler(db, folder, clock);
     expect(await backups.run()).toBe('written');
-    writeFileSync(join(folder, LOCK), '4242 another process');
+    // Another machine's process (a second container on the same volume), started a minute ago.
+    writeFileSync(join(folder, LOCK), `4242 another-host token ${new Date().toISOString()}\n`);
     rmSync(
       join(
         folder,
@@ -192,6 +211,8 @@ describe('never twice at once', () => {
     );
     expect(await backups.run()).toBe('skipped');
     expect(files(folder)).toEqual([LOCK]);
+    // Administration says why nothing was written; the lock is someone else's, so it stays.
+    expect(backups.status().lastSkipped).toBe(clock.time);
 
     const anHourAgo = new Date(Date.now() - 2 * HOUR);
     utimesSync(join(folder, LOCK), anHourAgo, anHourAgo);
@@ -203,6 +224,23 @@ describe('never twice at once', () => {
         .subarray(0, 15)
         .toString()
     ).toBe('SQLite format 3');
+    expect(backups.status().lastSkipped).toBeNull();
+  });
+
+  it('a lock from this machine whose process stopped, or from this pid before a restart, is taken over', async () => {
+    const { db, folder } = server();
+    const backups = scheduler(db, folder, new TestClock(Date.now()));
+    expect(await backups.run()).toBe('written');
+    const dead = spawnSync('true').pid!;
+    for (const pid of [dead, process.pid]) {
+      writeFileSync(join(folder, LOCK), `${pid} ${hostname()} token ${new Date().toISOString()}\n`);
+      expect(await backups.run()).toBe('written');
+      expect(existsSync(join(folder, LOCK))).toBe(false);
+    }
+    // A running process on this machine holds it: skipped, and its lock stays.
+    writeFileSync(join(folder, LOCK), `${process.ppid} ${hostname()} token now\n`);
+    expect(await backups.run()).toBe('skipped');
+    expect(existsSync(join(folder, LOCK))).toBe(true);
   });
 });
 
