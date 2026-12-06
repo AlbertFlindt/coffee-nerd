@@ -287,8 +287,10 @@ test('sign in, stay signed in, sign out', async ({ page, context }) => {
   await page.goto('/login');
   await expect(page).toHaveURL(/\/$/);
 
-  // Sign out lives on the Settings page behind the gear on Home.
+  // Sign out lives on the Settings page behind the gear on Home. The account made on "Create your
+  // account" is the administrator, so Settings leads to Administration too.
   await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('link', { name: /^Administration/ })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/');

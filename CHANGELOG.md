@@ -7,6 +7,11 @@ top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each m
 
 Milestone 2.x on the way: a household shares one server.
 
+### Added
+- **Administration.** The first account is the server's administrator: Settings has an
+  Administration section only it sees, leading to a page listing the accounts on the server.
+  An existing installation's one account becomes the administrator when it updates.
+
 ### Changed
 - **The version line in Settings** names the release alone ("Version 2.1.0"), without the date
   the app was built.

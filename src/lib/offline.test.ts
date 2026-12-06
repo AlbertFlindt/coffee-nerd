@@ -3,6 +3,7 @@ import {
   dataUrl,
   isDownload,
   isKeptPage,
+  isNeverKeptPage,
   pageKey,
   pagePath,
   NO_CHANGE_ACTION_DATA,
@@ -86,5 +87,16 @@ describe('isDownload', () => {
     expect(isDownload(at('/settings/export-everything'))).toBe(true);
     expect(isDownload(at('/settings?/steps'))).toBe(false);
     expect(waitsOffline(at('/settings/backup'))).toBe(false);
+  });
+});
+
+describe('pages never kept on the phone', () => {
+  it('Administration and its data are never kept, other Settings pages may be', () => {
+    expect(isNeverKeptPage('/settings/administration')).toBe(true);
+    expect(isNeverKeptPage('/settings/administration/__data.json')).toBe(true);
+    expect(isNeverKeptPage('/settings/administration/accounts')).toBe(true);
+    expect(isNeverKeptPage('/settings')).toBe(false);
+    expect(isNeverKeptPage('/settings/__data.json')).toBe(false);
+    expect(isNeverKeptPage('/settings/administrationx')).toBe(false);
   });
 });

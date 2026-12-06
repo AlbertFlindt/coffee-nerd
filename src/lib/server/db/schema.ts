@@ -46,6 +46,8 @@ export const user = sqliteTable('user', {
   oidcSubject: text('oidc_subject').unique(),
   /** The linked name a trusted sign-in proxy sends in its header (docs/SPEC.md §3). */
   proxyUser: text('proxy_user').unique(),
+  /** The administrator: sees Administration in Settings (docs/SPEC.md §3). The first account is one. */
+  isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
   ...timestamps
 });
 

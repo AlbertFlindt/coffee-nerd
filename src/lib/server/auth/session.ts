@@ -11,7 +11,8 @@ export const SESSION_LIFETIME = 365 * 86_400_000;
 /** Renew at most once a day, so a visit does not write to the database on every request. */
 const RENEW_AFTER = 86_400_000;
 
-export type SignedInUser = { id: string; name: string };
+/** The signed-in account, read afresh on every request; `isAdmin` marks the administrator (docs/SPEC.md §3). */
+export type SignedInUser = { id: string; name: string; isAdmin: boolean };
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -37,6 +38,7 @@ export function validateSession(db: Db, token: string, now: number): SignedInUse
     .select({
       userId: user.id,
       name: user.name,
+      isAdmin: user.isAdmin,
       expiresAt: session.expiresAt
     })
     .from(session)
@@ -54,7 +56,7 @@ export function validateSession(db: Db, token: string, now: number): SignedInUse
       .where(and(eq(session.id, id), gt(session.expiresAt, now)))
       .run();
   }
-  return { id: row.userId, name: row.name };
+  return { id: row.userId, name: row.name, isAdmin: row.isAdmin };
 }
 
 export function signOut(db: Db, token: string): void {

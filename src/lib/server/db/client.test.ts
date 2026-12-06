@@ -117,3 +117,45 @@ describe('migration 0003_basket_brand_size', () => {
     });
   });
 });
+
+describe('migration 0009_administrator', () => {
+  /** A copy of the migrations before 0009, as a server from before administrators had them. */
+  function migrationsBefore0009() {
+    const before = mkdtempSync(join(dir, 'migrations-'));
+    cpSync(MIGRATIONS_FOLDER, before, { recursive: true });
+    rmSync(join(before, '0009_administrator.sql'));
+    const journalPath = join(before, 'meta', '_journal.json');
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+    journal.entries = journal.entries.filter((e: { idx: number }) => e.idx <= 8);
+    writeFileSync(journalPath, JSON.stringify(journal));
+    return before;
+  }
+
+  it('marks today’s one account, the oldest, as the administrator', () => {
+    const path = join(dir, 'administrator.db');
+    const old = openDatabase(path, migrationsBefore0009());
+    const add = old.$client.prepare(
+      "insert into user (id, name, password_hash, created_at, updated_at) values (?, ?, 'x', ?, ?)"
+    );
+    // Rows written straight into the database: a later one first, and two at the same time.
+    add.run('b-later', 'Later', 2, 2);
+    add.run('a-first', 'First', 1, 1);
+    add.run('a-same-time', 'Same time', 1, 1);
+    old.$client.close();
+
+    const db = openDatabase(path);
+    const rows = db.$client.prepare('select id, is_admin from user order by id').all();
+    expect(rows).toEqual([
+      { id: 'a-first', is_admin: 1 },
+      { id: 'a-same-time', is_admin: 0 },
+      { id: 'b-later', is_admin: 0 }
+    ]);
+  });
+
+  it('runs on an empty database and leaves it without accounts', () => {
+    const db = openDatabase(join(dir, 'administrator-empty.db'));
+    expect(db.$client.prepare('select count(*) as n from user').get()).toEqual({ n: 0 });
+    const columns = db.$client.prepare('pragma table_info(user)').all() as { name: string }[];
+    expect(columns.map((c) => c.name)).toContain('is_admin');
+  });
+});

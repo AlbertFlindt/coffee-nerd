@@ -7,6 +7,7 @@ import {
   dataUrl,
   isDownload,
   isKeptPage,
+  isNeverKeptPage,
   NO_CHANGE_ACTION_DATA,
   OFFLINE_COPY_HEADER,
   pageKey,
@@ -218,7 +219,8 @@ async function page(event: FetchEvent, url: URL): Promise<Response> {
     }
     // Home, the Journal and the shot form are kept by keep(). Another page is kept as it is opened,
     // the page and its data both, so it opens offline from inside the app and from outside it.
-    if (response.ok && !isKeptPage(url.pathname))
+    // Administration is never kept (isNeverKeptPage).
+    if (response.ok && !isKeptPage(url.pathname) && !isNeverKeptPage(url.pathname))
       event.waitUntil(keepOpened(url, response.clone(), signOuts).catch(() => {}));
     return response;
   } catch (failure) {

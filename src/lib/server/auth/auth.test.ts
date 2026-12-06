@@ -121,7 +121,8 @@ describe('signing in', () => {
     const userId = await account();
     expect(await signIn(db, ' albert ', 'espresso-at-dawn')).toEqual({
       id: userId,
-      name: 'Albert'
+      name: 'Albert',
+      isAdmin: true
     });
   });
 
@@ -146,7 +147,11 @@ describe('sessions', () => {
   it('a session signs you in and stores only a hash of its token', async () => {
     const userId = await account();
     const token = createSession(db, userId, T0);
-    expect(validateSession(db, token, T0 + DAY)).toEqual({ id: userId, name: 'Albert' });
+    expect(validateSession(db, token, T0 + DAY)).toEqual({
+      id: userId,
+      name: 'Albert',
+      isAdmin: true
+    });
     expect(db.select().from(session).get()?.id).not.toBe(token);
   });
 
@@ -225,7 +230,7 @@ describe('attemptSignIn', () => {
     await attemptSignIn(db, throttle, 'Albert', 'wrong-guess', T0);
     expect(await attemptSignIn(db, throttle, 'Albert', 'espresso-at-dawn', T0)).toEqual({
       outcome: 'signed_in',
-      user: { id: userId, name: 'Albert' }
+      user: { id: userId, name: 'Albert', isAdmin: true }
     });
     expect(throttle.retryAfter(T0)).toBe(0);
   });
