@@ -140,7 +140,9 @@ Run `docker compose pull && docker compose up -d`. Your shots stay in the `data`
 ## Accounts, passwords and starting over
 **More accounts:** the first account is the administrator. In Settings › **Accounts and backup**, **Add an account** takes a name and shows a one-time password once: give it to that person. They sign in with it and choose their own password. Every journal stays private; no account sees another's, the administrator's included.
 
-**Password:** `docker compose exec coffee-nerd node scripts/reset-password.mjs` sets a new one for the administrator and signs out its devices; add an account's name (`… reset-password.mjs Bea`) to reset that account instead.
+**Passwords:** everyone changes their own in Settings › **Change password** (it asks for the current one). Someone who forgot theirs: the administrator taps their account in Administration › **Give a one-time password**, which signs out their devices; they sign in with it and choose a new one.
+
+**The administrator's own password, or a lockout:** `docker compose exec coffee-nerd node scripts/reset-password.mjs` on the server sets a new one for the administrator and signs out its devices. It can also reset another account (`… reset-password.mjs Bea`) when no administrator can sign in.
 
 **Start over:** stop the app and delete its `data` volume (`docker volume rm coffee-nerd_data`).
 

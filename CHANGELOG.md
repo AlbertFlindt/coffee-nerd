@@ -16,6 +16,11 @@ Milestone 2.x on the way: a household shares one server.
   before anything else, then to the step-by-step start of a new, empty journal. Every journal stays
   private: no account sees or changes another's.
 - `scripts/reset-password.mjs` resets the administrator's password, or the account named after it.
+- **Change password** in Settings: the current password, then the new one twice. Your other
+  devices are signed out; this one stays signed in.
+- **Give a one-time password.** The administrator taps another account in Administration to give it
+  a new one-time password, for a forgotten password: its devices are signed out, and it chooses a new
+  password at its next sign-in.
 
 ### Changed
 - **Download backup** moved from Settings into Administration, for the administrator only: the

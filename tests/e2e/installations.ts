@@ -27,6 +27,7 @@ export const ALONE = [
   'tab-library-plus.test.ts',
   'tab-library-setup.test.ts',
   'tab-offline.test.ts',
+  'tab-passwords.test.ts',
   'tab-plain-http.test.ts',
   'tab-queue.test.ts',
   'tab-settings.test.ts',

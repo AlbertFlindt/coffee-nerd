@@ -48,12 +48,16 @@ function statusOf(run: () => unknown): number | null {
 describe('the administrator', () => {
   it('the account made on "Create your account" is the administrator', async () => {
     const id = await firstAccount();
-    expect(listAccounts(db)).toEqual([{ id, name: 'Albert', isAdmin: true }]);
+    expect(listAccounts(db)).toEqual([
+      { id, name: 'Albert', isAdmin: true, mustChangePassword: false }
+    ]);
   });
 
   it('the seeded demo account is the administrator', () => {
     const { userId } = seedReferenceSetup(db, { now: T0, name: 'Demo', passwordHash: 'x' });
-    expect(listAccounts(db)).toEqual([{ id: userId, name: 'Demo', isAdmin: true }]);
+    expect(listAccounts(db)).toEqual([
+      { id: userId, name: 'Demo', isAdmin: true, mustChangePassword: false }
+    ]);
   });
 
   it('every way of signing in says whether the account is the administrator', async () => {
@@ -85,8 +89,8 @@ describe('the administrator', () => {
     const adminId = await firstAccount();
     const otherId = await secondAccount();
     expect(listAccounts(db)).toEqual([
-      { id: adminId, name: 'Albert', isAdmin: true },
-      { id: otherId, name: 'Bea', isAdmin: false }
+      { id: adminId, name: 'Albert', isAdmin: true, mustChangePassword: false },
+      { id: otherId, name: 'Bea', isAdmin: false, mustChangePassword: false }
     ]);
   });
 });

@@ -1,12 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { attemptSignIn } from '#lib/server/auth/account.ts';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '#lib/server/auth/session.ts';
-import { SignInThrottle } from '#lib/server/auth/throttle.ts';
+import { passwordGuesses as throttle } from '#lib/server/auth/throttle.ts';
 import { getDb } from '#lib/server/db/connection.ts';
 import { ssoConfig } from '#lib/server/auth/sso-config.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-const throttle = new SignInThrottle();
 
 // Single sign-on, when the server has it, is a second button; a sign-in through it that came back
 // without signing in says why (docs/SPEC.md §3, `user`).

@@ -159,10 +159,14 @@
     </form>
   </section>
 
-  {#if data.signIn}
-    {@const { oidc, proxy } = data.signIn}
-    <section aria-labelledby="sign-in-title">
-      <h2 id="sign-in-title" class="cn-label">Sign-in</h2>
+  <section aria-labelledby="sign-in-title">
+    <h2 id="sign-in-title" class="cn-label">Sign-in</h2>
+    <a class="data cn-tap" href={resolve('/settings/password')}>
+      <span class="data-name">Change password</span>
+      <span class="data-line">Asks for your current one first</span>
+    </a>
+    {#if data.signIn}
+      {@const { oidc, proxy } = data.signIn}
       {#if oidc}
         <!-- Linking leaves for the provider, so a plain form; unlinking stays on the page. -->
         {#if oidc.linked}
@@ -203,11 +207,11 @@
           </div>
         {/if}
       {/if}
-      {#if data.signInProblem}
-        <p class="data-line problem" role="alert">{data.signInProblem}</p>
-      {/if}
-    </section>
-  {/if}
+    {/if}
+    {#if data.signInProblem}
+      <p class="data-line problem" role="alert">{data.signInProblem}</p>
+    {/if}
+  </section>
 
   {#if data.administrator}
     <section aria-labelledby="administration-title">

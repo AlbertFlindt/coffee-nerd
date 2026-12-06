@@ -33,9 +33,11 @@ export function openDatabase(path: string, migrationsFolder = MIGRATIONS_FOLDER)
 
 /**
  * Sets `user.name_key` to the key app code computes (migration 0011 can only approximate it with
- * SQLite's ASCII-only lower()). Cheap: one row per account. Should two older names share a key (one
- * typed with a combining accent, before names were read in NFC), the later one keeps its provisional
- * key, so both can still sign in.
+ * SQLite's ASCII-only lower()). Cheap: one row per account. Two names cannot share a key in a real
+ * database: before migration 0011 a server had one account (adding accounts came with it). Should a
+ * database edited by hand hold two (one typed with a combining accent), the later keeps its provisional
+ * key so the server still starts, but sign-in finds only the older one by name; the later one needs a
+ * new name in the database. The server says so in its log.
  */
 export function refreshAccountNameKeys(db: Db): void {
   // Opened with fewer migrations (tests of older migrations): there is no key yet.
@@ -52,6 +54,9 @@ export function refreshAccountNameKeys(db: Db): void {
       db.update(schema.user).set({ nameKey: key }).where(eq(schema.user.id, row.id)).run();
     } catch (failure) {
       if (!String(failure).includes('UNIQUE')) throw failure;
+      console.warn(
+        `Account "${row.name}" has the same name as an older account ignoring case: it cannot sign in by name.`
+      );
     }
   }
 }

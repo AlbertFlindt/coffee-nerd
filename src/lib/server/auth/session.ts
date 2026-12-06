@@ -1,7 +1,7 @@
 // Sign-in sessions: you stay signed in until you sign out; each visit renews the session, and it
 // ends after a year without use. Only a SHA-256 of the cookie token is stored.
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, ne } from 'drizzle-orm';
 import type { Db, Queryable } from '../db/client';
 import { session, user } from '../db/schema';
 import { isHttps } from './csrf';
@@ -76,6 +76,20 @@ export function validateSession(db: Db, token: string, now: number): SignedInUse
 export function signOut(db: Db, token: string): void {
   db.delete(session)
     .where(eq(session.id, hashToken(token)))
+    .run();
+}
+
+/**
+ * Ends every session of the user but this device's (its cookie token; null ends them all), e.g. after
+ * changing the password in Settings.
+ */
+export function signOutOtherDevices(db: Queryable, userId: string, keep: string | null): void {
+  db.delete(session)
+    .where(
+      keep === null
+        ? eq(session.userId, userId)
+        : and(eq(session.userId, userId), ne(session.id, hashToken(keep)))
+    )
     .run();
 }
 

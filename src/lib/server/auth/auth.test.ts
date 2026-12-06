@@ -5,7 +5,14 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type Db } from '../db/client';
 import { appState, session, tag, user, userSettings } from '../db/schema';
-import { AccountError, attemptSignIn, createAccount, hasAccount, signIn } from './account';
+import {
+  AccountError,
+  addAccount,
+  attemptSignIn,
+  createAccount,
+  hasAccount,
+  signIn
+} from './account';
 import { hashPassword, needsRehash, verifyPassword } from './password.js';
 import {
   createSession,
@@ -203,14 +210,14 @@ describe('SignInThrottle', () => {
     expect(throttle.retryAfter(T0 + 5000 + 61_000)).toBe(0);
   });
 
-  it('fewer failures, old failures or a success do not slow sign-in', () => {
+  it('fewer failures, old failures or an attempt that succeeded do not slow sign-in', () => {
     const throttle = new SignInThrottle();
     for (let i = 0; i < 4; i++) throttle.recordFailure(T0);
     expect(throttle.retryAfter(T0)).toBe(0);
     throttle.recordFailure(T0 - 16 * 60_000);
     expect(throttle.retryAfter(T0)).toBe(0);
     throttle.recordFailure(T0);
-    throttle.reset();
+    throttle.withdraw(T0);
     expect(throttle.retryAfter(T0)).toBe(0);
   });
 });
@@ -226,14 +233,35 @@ describe('attemptSignIn', () => {
     expect(results.filter((r) => r.outcome === 'throttled')).toHaveLength(5);
   });
 
-  it('the right password signs in and clears earlier failures', async () => {
+  it('the right password signs in and does not count as a failure itself', async () => {
     const userId = await account();
     const throttle = new SignInThrottle();
-    await attemptSignIn(db, throttle, 'Albert', 'wrong-guess', T0);
-    expect(await attemptSignIn(db, throttle, 'Albert', 'espresso-at-dawn', T0)).toEqual({
-      outcome: 'signed_in',
-      user: { id: userId, name: 'Albert', isAdmin: true, mustChangePassword: false }
+    for (let i = 0; i < 4; i++) await attemptSignIn(db, throttle, 'Albert', 'wrong-guess', T0);
+    for (let i = 0; i < 3; i++)
+      expect(await attemptSignIn(db, throttle, 'Albert', 'espresso-at-dawn', T0)).toEqual({
+        outcome: 'signed_in',
+        user: { id: userId, name: 'Albert', isAdmin: true, mustChangePassword: false }
+      });
+    // The earlier failures stay until they are 15 minutes old: a fifth wrong one still waits.
+    expect(await attemptSignIn(db, throttle, 'Albert', 'wrong-guess', T0)).toEqual({
+      outcome: 'wrong'
     });
-    expect(throttle.retryAfter(T0)).toBe(0);
+    expect(throttle.retryAfter(T0)).toBeGreaterThan(0);
+  });
+
+  it('another account signing in does not clear the failures, so it cannot guess forever', async () => {
+    await account();
+    const bea = await addAccount(db, { name: 'Bea', timeZone: 'UTC' }, T0);
+    const throttle = new SignInThrottle();
+    for (let i = 0; i < 4; i++) await attemptSignIn(db, throttle, 'Albert', `guess-${i}`, T0);
+    expect(await attemptSignIn(db, throttle, 'Bea', bea.oneTimePassword, T0)).toMatchObject({
+      outcome: 'signed_in'
+    });
+    expect(await attemptSignIn(db, throttle, 'Albert', 'guess-4', T0)).toEqual({
+      outcome: 'wrong'
+    });
+    expect(await attemptSignIn(db, throttle, 'Albert', 'espresso-at-dawn', T0)).toEqual({
+      outcome: 'throttled'
+    });
   });
 });
