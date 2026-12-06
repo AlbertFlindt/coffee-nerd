@@ -25,6 +25,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const T0 = Date.UTC(2026, 11, 6, 9, 0);
 let db: Db;
 let albert: string;
+const HOME = '192.0.2.7';
 let throttle: SignInThrottle;
 let counter = 0;
 beforeEach(async () => {
@@ -57,7 +58,7 @@ const change = (
     throttle,
     albert,
     { current: input.current, password: input.password, repeat: input.repeat ?? input.password },
-    keep,
+    { keep, address: HOME },
     now
   );
 
@@ -96,16 +97,23 @@ describe('changing your own password', () => {
     expect(validateSession(db, phone, T0)?.id).toBe(albert);
   });
 
-  it('wrong current passwords count toward the sign-in limit, so it cannot be used to guess', async () => {
+  it("wrong current passwords count toward the account's sign-in limit, so it cannot be used to guess", async () => {
     for (let i = 0; i < 5; i++)
       expect(await change({ current: `guess-${i}-xx`, password: 'lungo-at-night' }, null)).toBe(
         'wrong'
       );
-    // Even the right password waits now, and so does signing in: one limit for both.
+    // Even the right password waits now, and so does signing in to the account, from anywhere.
     expect(await change({ current: 'espresso-at-dawn', password: 'lungo-at-night' }, null)).toBe(
       'throttled'
     );
-    expect(await attemptSignIn(db, throttle, 'Albert', 'espresso-at-dawn', T0)).toEqual({
+    expect(
+      await attemptSignIn(
+        db,
+        throttle,
+        { name: 'Albert', password: 'espresso-at-dawn', address: '198.51.100.20' },
+        T0
+      )
+    ).toEqual({
       outcome: 'throttled'
     });
     expect(
@@ -122,7 +130,7 @@ describe('changing your own password', () => {
     expect(
       await refusal(() => change({ current: 'espresso-at-dawn', password: 'short' }, null))
     ).toBe('Use a password of at least 8 characters.');
-    expect(throttle.retryAfter(T0)).toBe(0);
+    expect(throttle.retryAfter({ account: 'albert', address: HOME }, T0)).toBe(0);
     expect(await signIn(db, 'Albert', 'espresso-at-dawn')).not.toBeNull();
   });
 });
@@ -134,18 +142,28 @@ describe('changing your own password, and the sign-in limit', () => {
         change({ current: 'espresso-at-dawn', password: 'espresso-at-dawn' }, null)
       )
     ).toBe('Choose a new password other than your current one.');
-    expect(throttle.retryAfter(T0)).toBe(0);
+    expect(throttle.retryAfter({ account: 'albert', address: HOME }, T0)).toBe(0);
   });
 
   it("does not clear another account's wrong passwords", async () => {
-    for (let i = 0; i < 4; i++) await attemptSignIn(db, throttle, 'Bea', `guess-${i}-xx`, T0);
+    for (let i = 0; i < 4; i++)
+      await attemptSignIn(
+        db,
+        throttle,
+        { name: 'Bea', password: `guess-${i}-xx`, address: HOME },
+        T0
+      );
     expect(await change({ current: 'espresso-at-dawn', password: 'lungo-at-night' }, null)).toBe(
       'changed'
     );
-    expect(await attemptSignIn(db, throttle, 'Bea', 'guess-4-xx', T0)).toEqual({
+    expect(
+      await attemptSignIn(db, throttle, { name: 'Bea', password: 'guess-4-xx', address: HOME }, T0)
+    ).toEqual({
       outcome: 'wrong'
     });
-    expect(await attemptSignIn(db, throttle, 'Bea', 'guess-5-xx', T0)).toEqual({
+    expect(
+      await attemptSignIn(db, throttle, { name: 'Bea', password: 'guess-5-xx', address: HOME }, T0)
+    ).toEqual({
       outcome: 'throttled'
     });
   });

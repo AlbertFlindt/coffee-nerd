@@ -70,6 +70,13 @@ The app then walks you through your machine, grinder, basket, My Setup and first
 ### Behind a reverse proxy
 Point your proxy to port 3000 and forward `X-Forwarded-Proto`, so the sign-in cookie is marked secure. If the proxy changes the host name, forward `X-Forwarded-Host` too, or forms are refused.
 
+Wrong passwords are limited per account name (5 in 15 minutes) and per address (20). Behind a proxy every request comes from the proxy's address, so the second limit is shared by everyone unless you tell the app where the browser's address is. Do this only if the app is reachable through the proxy alone (anyone else could send the header), and not with a forward-auth proxy (below): that one is trusted by the address the connection comes from, so the app refuses to start with both set, and the address limit is then the proxy's.
+
+```yaml
+ADDRESS_HEADER: X-Forwarded-For   # the header your proxy sets; never together with TRUSTED_HEADER
+XFF_DEPTH: 1                      # how many proxies are in front of the app
+```
+
 ### Single sign-on
 Sign in with your homelab's login as well as the password, which keeps working. Set it on the container's `environment:`, restart, then sign in with the password and link it under Settings › **Sign-in**. Nothing signs in until it is linked there.
 
@@ -102,7 +109,7 @@ The app asks for the `openid` scope only, sends the secret as HTTP basic auth an
 
 - **Every request** to the app goes through the forward-auth check: no paths left out of it, and the app not reachable around the proxy.
 - **The proxy replaces a `Remote-User` the browser sends** with the one from the auth answer, or removes it. Otherwise anybody can sign in by sending the header. Traefik's `authResponseHeaders` does this, Caddy's `copy_headers` from 2.11.2 on; the `request_header` line below covers older versions.
-- **Docker:** give the network the proxy and the app share a fixed subnet (`ipam: config: - subnet: 172.30.0.0/24` under `networks:`), so the proxy's address stays inside `TRUSTED_PROXY` across restarts. `ADDRESS_HEADER` must not be set.
+- **Docker:** give the network the proxy and the app share a fixed subnet (`ipam: config: - subnet: 172.30.0.0/24` under `networks:`), so the proxy's address stays inside `TRUSTED_PROXY` across restarts. `ADDRESS_HEADER` must not be set (the app refuses to start with it).
 
 ```yaml
 TRUSTED_HEADER: Remote-User

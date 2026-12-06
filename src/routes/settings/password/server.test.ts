@@ -30,7 +30,8 @@ function send(token: string, fields: Record<string, string>) {
   return page.actions.default({
     locals: { user: validateSession(db, token, T0) },
     request: new Request('http://localhost/settings/password', { method: 'POST', body }),
-    cookies: { get: () => token }
+    cookies: { get: () => token },
+    getClientAddress: () => '192.0.2.7'
   } as never);
 }
 

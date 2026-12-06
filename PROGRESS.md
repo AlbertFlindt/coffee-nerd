@@ -43,7 +43,7 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified"), then release 2.0.0.
-2. 2.x (`ROADMAP.md`): several at once (busy_timeout, sign-in limits per account and per address).
+2. 2.x (`ROADMAP.md`): administrator settings (password sign-in on/off, SSO creating accounts, removing an account).
 
 ## Known issues / limitations
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
@@ -63,8 +63,9 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
 - **A password reset** clears a phone's kept pages only when that phone next reaches the server.
 - **A one-time password does not expire:** it works until it is replaced, however long it sits on
   paper. The administrator can give a new one at any time, which ends the old one.
-- **One sign-in limit for the whole server:** wrong passwords on sign-in and on Change password count
-  together, so someone guessing can make everyone wait a minute (per account and address: next step).
+- **Sign-in limits live in memory:** a restart forgets them. Behind a reverse proxy the per-address
+  limit is one for everyone unless `ADDRESS_HEADER` is set (README; never with a sign-in proxy).
+  A wrong password a minute keeps that name waiting (SPEC §3, Sign-in limits).
 - **The backup copies every account** on the server, password hashes included, so only the administrator can download it.
 - **Import:** outside Docker, `node build` takes files up to 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 - **Editing a shot on an exact tie** between two recipes: the form and the server can pick a

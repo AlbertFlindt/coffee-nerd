@@ -183,18 +183,17 @@ export type PasswordChange = 'changed' | 'wrong' | 'throttled';
 /**
  * Settings › Change password: the current password, then the new one twice (at least 8 characters).
  * The new one is checked first (and must differ from the current one), which reveals nothing; the
- * current one goes through the sign-in
- * throttle like a sign-in, counted as a failure before it is checked, so a session cannot be used to
- * guess it any faster than the sign-in page allows. Changed, it ends every other session of the
- * account and keeps this device's (`keep`, its cookie token; null for a request a sign-in proxy
- * signed in, which has none).
+ * current one goes through the sign-in limits like a sign-in to this account from `address`, counted
+ * as a failure before it is checked, so a session cannot be used to guess it any faster than the
+ * sign-in page allows. Changed, it ends every other session of the account and keeps this device's
+ * (`keep`, its cookie token; null for a request a sign-in proxy signed in, which has none).
  */
 export async function changePassword(
   db: Db,
   throttle: SignInThrottle,
   userId: string,
   input: { current: string; password: string; repeat: string },
-  keep: string | null,
+  from: { keep: string | null; address: string },
   now: number
 ): Promise<PasswordChange> {
   if (input.password !== input.repeat)
@@ -204,16 +203,17 @@ export async function changePassword(
   // Typed side by side, so saying so reveals nothing about the current password.
   if (input.password === input.current)
     throw new AccountError('Choose a new password other than your current one.');
-  if (throttle.retryAfter(now) > 0) return 'throttled';
-  throttle.recordFailure(now);
   const row = db.select().from(user).where(eq(user.id, userId)).get();
   if (!row) throw new AccountError('This account no longer exists.');
+  const attempt = { account: row.nameKey, address: from.address, exists: true };
+  if (throttle.retryAfter(attempt, now) > 0) return 'throttled';
+  throttle.recordFailure(attempt, now);
   if (!(await verifyPassword(input.current, row.passwordHash))) return 'wrong';
-  throttle.withdraw(now);
+  throttle.withdraw(attempt, now);
   const passwordHash = await hashPassword(input.password);
   db.transaction((tx) => {
     tx.update(user).set({ passwordHash, updatedAt: now }).where(eq(user.id, userId)).run();
-    signOutOtherDevices(tx, userId, keep);
+    signOutOtherDevices(tx, userId, from.keep);
   });
   return 'changed';
 }
@@ -277,22 +277,28 @@ export type SignInAttempt =
   { outcome: 'signed_in'; user: SignedInUser } | { outcome: 'wrong' } | { outcome: 'throttled' };
 
 /**
- * One sign-in attempt through the throttle. The attempt counts as a failure before the password is
- * checked, so many guesses sent at once are limited just like guesses sent one after another.
+ * One sign-in attempt through the sign-in limits, for the name typed (whether or not it exists) and
+ * from the request's address. The attempt counts as a failure before the password is checked, so many
+ * guesses sent at once are limited just like guesses sent one after another.
  */
 export async function attemptSignIn(
   db: Db,
   throttle: SignInThrottle,
-  name: string,
-  password: string,
+  input: { name: string; password: string; address: string },
   now: number
 ): Promise<SignInAttempt> {
-  if (throttle.retryAfter(now) > 0) return { outcome: 'throttled' };
-  throttle.recordFailure(now);
-  const signedIn = await signIn(db, name, password);
+  const attempt = {
+    account: accountNameKey(input.name),
+    address: input.address,
+    // Looked up for every name, so a name no account has takes no less time.
+    exists: accountNamed(db, input.name) !== undefined
+  };
+  if (throttle.retryAfter(attempt, now) > 0) return { outcome: 'throttled' };
+  throttle.recordFailure(attempt, now);
+  const signedIn = await signIn(db, input.name, input.password);
   if (!signedIn) return { outcome: 'wrong' };
-  // Only this attempt is taken back: other failures, perhaps guesses at another account, stay.
-  throttle.withdraw(now);
+  // Only this attempt is taken back: other failures, perhaps someone else's guesses, stay.
+  throttle.withdraw(attempt, now);
   return { outcome: 'signed_in', user: signedIn };
 }
 

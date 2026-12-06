@@ -23,7 +23,7 @@
     "test:e2e": "playwright test",
     "screenshot": "node scripts/screenshot.mjs",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "icons": "node scripts/build-icons.mjs"
   },
