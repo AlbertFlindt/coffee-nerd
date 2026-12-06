@@ -61,7 +61,14 @@ function rejection(input: unknown): string[] {
 
 function otherUsersGear(kind: 'machine' | 'grinder' | 'basket'): string {
   db.insert(user)
-    .values({ id: 'someone-else', name: 'Else', passwordHash: 'x', createdAt: T0, updatedAt: T0 })
+    .values({
+      id: 'someone-else',
+      name: 'Else',
+      nameKey: 'else',
+      passwordHash: 'x',
+      createdAt: T0,
+      updatedAt: T0
+    })
     .onConflictDoNothing()
     .run();
   return kind === 'machine'
@@ -360,7 +367,14 @@ describe('saveMySetup', () => {
 
   it('another user’s routine is refused', () => {
     db.insert(user)
-      .values({ id: 'someone-else', name: 'Else', passwordHash: 'x', createdAt: T0, updatedAt: T0 })
+      .values({
+        id: 'someone-else',
+        name: 'Else',
+        nameKey: 'else',
+        passwordHash: 'x',
+        createdAt: T0,
+        updatedAt: T0
+      })
       .run();
     const id = newId(T0);
     db.insert(routine)

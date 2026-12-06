@@ -28,7 +28,7 @@ const adminId = await createAccount(
 );
 db.$client
   .prepare(
-    "insert into user (id, name, password_hash, created_at, updated_at) values ('second', 'Bea', 'x', ?, ?)"
+    "insert into user (id, name, name_key, password_hash, created_at, updated_at) values ('second', 'Bea', 'bea', 'x', ?, ?)"
   )
   .run(T0 + 1, T0 + 1);
 db.$client

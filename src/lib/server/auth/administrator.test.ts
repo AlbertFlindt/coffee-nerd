@@ -29,7 +29,7 @@ async function secondAccount(): Promise<string> {
   const passwordHash = await hashPassword('ristretto-at-noon');
   db.$client
     .prepare(
-      "insert into user (id, name, password_hash, created_at, updated_at) values ('second', 'Bea', ?, ?, ?)"
+      "insert into user (id, name, name_key, password_hash, created_at, updated_at) values ('second', 'Bea', 'bea', ?, ?, ?)"
     )
     .run(passwordHash, T0 + 1, T0 + 1);
   return 'second';

@@ -69,6 +69,7 @@ function otherAccount() {
     .values({
       id: otherId,
       name: 'Other',
+      nameKey: 'other',
       passwordHash: 'other-hash',
       createdAt: T0,
       updatedAt: T0

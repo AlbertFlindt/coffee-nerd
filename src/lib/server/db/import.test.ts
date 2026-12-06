@@ -178,7 +178,14 @@ describe('mergeEverything', () => {
     const other = 'another-account';
     here.db
       .insert(user)
-      .values({ id: other, name: 'Other', passwordHash: 'x', createdAt: LATER, updatedAt: LATER })
+      .values({
+        id: other,
+        name: 'Other',
+        nameKey: 'other',
+        passwordHash: 'x',
+        createdAt: LATER,
+        updatedAt: LATER
+      })
       .run();
     expect(() => mergeEverything(here.db, other, data(here.text))).toThrow(ImportError);
     expect(count(here.db, shot, other)).toBe(0);

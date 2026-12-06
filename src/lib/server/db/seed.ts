@@ -1,6 +1,7 @@
 // The reference setup for development, tests and screenshots; not part of a real
 // installation. Values follow the designed screens: GearDetail, GrinderDetail, BasketDetail,
 // PuckPrep, RoutineBuilder, EditSetup and BeanDetail.
+import { accountNameKey } from '../auth/account-name.js';
 import { localDate } from '../../domain/bean';
 import { builtInFeatures } from '../../domain/gear';
 import type {
@@ -94,7 +95,14 @@ export function seedReferenceSetup(
     const stamps = { createdAt: now, updatedAt: now };
     const userId = newId(now);
     tx.insert(user)
-      .values({ id: userId, name, passwordHash, isAdmin: true, ...stamps })
+      .values({
+        id: userId,
+        name,
+        nameKey: accountNameKey(name),
+        passwordHash,
+        isAdmin: true,
+        ...stamps
+      })
       .run();
     insertBuiltInTags(tx, userId, now);
 

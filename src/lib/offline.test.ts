@@ -4,6 +4,7 @@ import {
   isDownload,
   isKeptPage,
   isNeverKeptPage,
+  isPassedThrough,
   pageKey,
   pagePath,
   NO_CHANGE_ACTION_DATA,
@@ -98,5 +99,30 @@ describe('pages never kept on the phone', () => {
     expect(isNeverKeptPage('/settings')).toBe(false);
     expect(isNeverKeptPage('/settings/__data.json')).toBe(false);
     expect(isNeverKeptPage('/settings/administrationx')).toBe(false);
+  });
+});
+
+describe('pages the service worker leaves alone', () => {
+  it('signing in, out and choosing a new password are never kept, nor their data', () => {
+    for (const page of [
+      '/login',
+      '/welcome',
+      '/logout',
+      '/choose-password',
+      '/offline',
+      '/health'
+    ]) {
+      expect(isPassedThrough(page)).toBe(true);
+      expect(isPassedThrough(`${page}/`)).toBe(true);
+      expect(isPassedThrough(`${page}/__data.json`)).toBe(true);
+    }
+  });
+
+  it('other pages and their data may be kept', () => {
+    expect(isPassedThrough('/')).toBe(false);
+    expect(isPassedThrough('/__data.json')).toBe(false);
+    expect(isPassedThrough('/settings/__data.json')).toBe(false);
+    expect(isPassedThrough('/login-help')).toBe(false);
+    expect(isPassedThrough('/choose-password/other')).toBe(false);
   });
 });

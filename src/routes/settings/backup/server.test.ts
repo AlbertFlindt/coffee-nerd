@@ -25,7 +25,7 @@ const adminId = await createAccount(
 // A second account written straight into the database, with a known password and no step in between.
 db.$client
   .prepare(
-    "insert into user (id, name, password_hash, created_at, updated_at) values ('second', 'Bea', 'x', ?, ?)"
+    "insert into user (id, name, name_key, password_hash, created_at, updated_at) values ('second', 'Bea', 'bea', 'x', ?, ?)"
   )
   .run(T0 + 1, T0 + 1);
 db.$client

@@ -5,6 +5,7 @@
 // Reads the new password twice: hidden at a terminal, or as two lines on standard input.
 import { createInterface } from 'node:readline';
 import Database from 'better-sqlite3';
+import { accountName, accountNameKey } from '../src/lib/server/auth/account-name.js';
 import { hashPassword } from '../src/lib/server/auth/password.js';
 
 const MIN_LENGTH = 8;
@@ -47,12 +48,16 @@ const db = new Database(path, { fileMustExist: true });
 // The administrator first (the oldest, should there be several), then the other accounts, oldest first.
 const users = db.prepare('select id, name from user order by is_admin desc, created_at, id').all();
 if (users.length === 0) fail('There is no account yet. Open the app to create it.');
-const wanted = process.argv[2]?.trim().toLowerCase();
-const account = wanted ? users.find((u) => u.name.toLowerCase() === wanted) : users[0];
-if (!account)
-  fail(
-    `No account is named ${process.argv[2].trim()}. Accounts: ${users.map((u) => u.name).join(', ')}.`
-  );
+const accounts = `Accounts: ${users.map((u) => u.name).join(', ')}.`;
+// Without a name, the administrator. A name that is empty or only spaces is a mistake (an unset shell
+// variable, say), not a request for the administrator.
+const named = process.argv.length > 2;
+if (named && !accountName(process.argv[2]))
+  fail(`Name the account, or leave the name out for the administrator. ${accounts}`);
+// Matched as the app matches names: NFC, ignoring surrounding spaces and case (account-name.js).
+const wanted = named ? accountNameKey(process.argv[2]) : null;
+const account = wanted ? users.find((u) => accountNameKey(u.name) === wanted) : users[0];
+if (!account) fail(`No account is named ${accountName(process.argv[2])}. ${accounts}`);
 
 const [password, repeat] = await readPasswords(account.name);
 

@@ -40,6 +40,8 @@ const libraryItem = () => ({
 export const user = sqliteTable('user', {
   id: id(),
   name: text('name').notNull(),
+  /** The name ignoring case (auth/account-name.js): unique, so two accounts never share a name (docs/SPEC.md §3). */
+  nameKey: text('name_key').notNull().unique(),
   email: text('email'), // optional, unused for now
   passwordHash: text('password_hash').notNull(),
   /** The linked OpenID Connect identity: the issuer and its subject, `<issuer> <sub>` (docs/SPEC.md §3). */

@@ -95,4 +95,28 @@ describe('scripts/reset-password.mjs', () => {
     expect(unknown.status).toBe(1);
     expect(unknown.stderr).toMatch(/No account is named Carl/);
   });
+
+  it('finds a name typed with a combining accent, and refuses an empty name instead of picking the administrator', async () => {
+    const path = join(dir, 'names.db');
+    const db = openDatabase(path);
+    const albert = await createAccount(
+      db,
+      { name: 'Albert', password: 'old-password', timeZone: 'UTC' },
+      T0
+    );
+    const ase = await addAccount(db, { name: 'Åse', timeZone: 'UTC' }, T0 + 1);
+    const hashOf = (id: string) =>
+      db.select().from(user).where(eq(user.id, id)).get()!.passwordHash;
+
+    for (const blank of ['', '   ']) {
+      const refused = reset(path, 'new-password\nnew-password\n', blank);
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toMatch(/Name the account/);
+    }
+    expect(await verifyPassword('old-password', hashOf(albert))).toBe(true);
+
+    const named = reset(path, 'ase-password\nase-password\n', 'A\u030ASE');
+    expect(named.status, named.stderr).toBe(0);
+    expect(await verifyPassword('ase-password', hashOf(ase.id))).toBe(true);
+  });
 });

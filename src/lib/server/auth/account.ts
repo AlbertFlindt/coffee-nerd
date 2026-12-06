@@ -8,6 +8,7 @@ import { insertBuiltInTags } from '../db/built-in-tags';
 import type { Db, Queryable } from '../db/client';
 import { newId } from '../db/ids';
 import { appState, user, userSettings } from '../db/schema';
+import { accountName, accountNameKey } from './account-name.js';
 import { hashPassword, needsRehash, verifyPassword } from './password.js';
 import { oneTimePassword } from './one-time-password';
 import { signOutEverywhere, type SignedInUser } from './session';
@@ -39,7 +40,7 @@ export async function createAccount(
   now: number,
   fill?: (tx: Queryable, userId: string) => void
 ): Promise<string> {
-  const name = input.name.trim();
+  const name = accountName(input.name);
   if (!name) throw new AccountError('Enter your name.');
   if (input.password.length < MIN_PASSWORD_LENGTH)
     throw new AccountError(`Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
@@ -78,7 +79,15 @@ function insertAccount(
   const stamps = { createdAt: now, updatedAt: now };
   const { name, passwordHash, isAdmin, mustChangePassword } = account;
   tx.insert(user)
-    .values({ id: userId, name, passwordHash, isAdmin, mustChangePassword, ...stamps })
+    .values({
+      id: userId,
+      name,
+      nameKey: accountNameKey(name),
+      passwordHash,
+      isAdmin,
+      mustChangePassword,
+      ...stamps
+    })
     .run();
   tx.insert(userSettings)
     .values({ userId, timeZone: validTimeZone(account.timeZone), ...stamps })
@@ -90,14 +99,16 @@ function insertAccount(
   return userId;
 }
 
-/** The account whose name is this one, ignoring case and surrounding spaces, as signing in matches it. */
-function accountNamed(db: Queryable, name: string) {
-  const wanted = name.trim().toLowerCase();
+/**
+ * The account whose name is this one, ignoring case, surrounding spaces and how an accent is typed
+ * (account-name.js): the one lookup by name, for adding an account and signing in.
+ */
+export function accountNamed(db: Queryable, name: string) {
   return db
     .select()
     .from(user)
-    .all()
-    .find((u) => u.name.toLowerCase() === wanted);
+    .where(eq(user.nameKey, accountNameKey(name)))
+    .get();
 }
 
 export type AddedAccount = { id: string; name: string; oneTimePassword: string };
@@ -112,7 +123,7 @@ export async function addAccount(
   input: { name: string; timeZone: string },
   now: number
 ): Promise<AddedAccount> {
-  const name = input.name.trim();
+  const name = accountName(input.name);
   if (!name) throw new AccountError('Enter a name for the account.');
   if (name.length > MAX_NAME_LENGTH)
     throw new AccountError(`Use a name of at most ${MAX_NAME_LENGTH} characters.`);
@@ -148,6 +159,8 @@ export async function chooseNewPassword(
     throw new AccountError(`Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
   const row = db.select().from(user).where(eq(user.id, userId)).get();
   if (!row) throw new AccountError('This account no longer exists.');
+  // Only after a one-time password: changing a known password asks for the current one (Settings).
+  if (!row.mustChangePassword) throw new AccountError('This account already has its own password.');
   if (await verifyPassword(input.password, row.passwordHash))
     throw new AccountError('Choose a password other than the one-time password.');
   const passwordHash = await hashPassword(input.password);

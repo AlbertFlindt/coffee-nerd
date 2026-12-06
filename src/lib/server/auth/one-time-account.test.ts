@@ -87,6 +87,28 @@ describe('adding an account', () => {
     expect(db.select().from(user).all()).toHaveLength(2);
   });
 
+  it('reads a name in NFC, so the same name typed with a combining accent is the same account', async () => {
+    const added = await addAccount(db, { name: ' A\u030Ase ', timeZone: 'UTC' }, T0);
+    expect(added.name).toBe('\u00C5se');
+    expect(db.select().from(user).where(eq(user.id, added.id)).get()?.name).toBe('\u00C5se');
+    expect(await refusal(() => addAccount(db, { name: '\u00E5SE', timeZone: 'UTC' }, T0))).toBe(
+      'There is already an account named \u00C5se.'
+    );
+    expect(await signIn(db, 'a\u030Ase', added.oneTimePassword)).toMatchObject({ id: added.id });
+  });
+
+  it('the database itself refuses a second account with the same name ignoring case', async () => {
+    const added = await bea();
+    const row = db.select().from(user).where(eq(user.id, added.id)).get()!;
+    expect(row.nameKey).toBe('bea');
+    expect(() =>
+      db
+        .insert(user)
+        .values({ ...row, id: 'another', name: 'BEA', nameKey: 'bea' })
+        .run()
+    ).toThrow(/UNIQUE/);
+  });
+
   it('gives every account its own one-time password', async () => {
     const one = await bea();
     const two = await addAccount(db, { name: 'Carl', timeZone: 'UTC' }, T0);
@@ -150,5 +172,22 @@ describe('choosing a new password', () => {
     expect(await signIn(db, 'Bea', added.oneTimePassword)).toMatchObject({
       mustChangePassword: true
     });
+  });
+
+  it('refuses an account that does not have to change its password', async () => {
+    const albert = (await signIn(db, 'Albert', 'espresso-at-dawn'))!;
+    const token = createSession(db, albert.id, T0);
+    expect(
+      await refusal(() =>
+        chooseNewPassword(
+          db,
+          albert.id,
+          { password: 'lungo-at-night', repeat: 'lungo-at-night' },
+          T0
+        )
+      )
+    ).toBe('This account already has its own password.');
+    expect(await signIn(db, 'Albert', 'espresso-at-dawn')).not.toBeNull();
+    expect(validateSession(db, token, T0)?.id).toBe(albert.id);
   });
 });

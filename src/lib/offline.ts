@@ -20,6 +20,32 @@ const DATA_SUFFIX = '/__data.json';
  */
 export const CHOOSE_PASSWORD = '/choose-password';
 
+/** The path of the page an address belongs to, without its data suffix or a trailing slash. */
+function pageOf(pathname: string): string {
+  const path = pathname.endsWith(DATA_SUFFIX)
+    ? pathname.slice(0, -DATA_SUFFIX.length)
+    : pathname.replace(/\/+$/, '');
+  return path || '/';
+}
+
+/** Signing in and out, and the service worker's own addresses: never kept, nor their data. */
+const PASSED_THROUGH = new Set([
+  '/login',
+  '/welcome',
+  '/logout',
+  '/health',
+  '/offline',
+  CHOOSE_PASSWORD
+]);
+
+/**
+ * Whether the service worker leaves an address alone (never keeps it): signing in and out, choosing a
+ * new password and its own list, also as their data (`/login/__data.json`) or with a trailing slash.
+ */
+export function isPassedThrough(pathname: string): boolean {
+  return PASSED_THROUGH.has(pageOf(pathname));
+}
+
 /** The cache key of a page or its data: the path and its query in a fixed order, without SvelteKit's own. */
 export function pageKey(url: URL): string {
   const query = [...url.searchParams].filter(([key]) => !key.startsWith('x-sveltekit-'));

@@ -34,8 +34,8 @@ async function addSecondAccount() {
     const now = testNow() + 1000;
     const passwordHash = await hashPassword(SECOND.password);
     db.prepare(
-      'insert into user (id, name, password_hash, created_at, updated_at) values (?, ?, ?, ?, ?)'
-    ).run(SECOND.id, SECOND.name, passwordHash, now, now);
+      'insert into user (id, name, name_key, password_hash, created_at, updated_at) values (?, ?, ?, ?, ?, ?)'
+    ).run(SECOND.id, SECOND.name, SECOND.name.toLowerCase(), passwordHash, now, now);
     db.prepare(
       "insert into user_settings (user_id, time_zone, created_at, updated_at) values (?, 'Europe/Copenhagen', ?, ?)"
     ).run(SECOND.id, now, now);
