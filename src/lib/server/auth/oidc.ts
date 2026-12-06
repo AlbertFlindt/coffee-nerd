@@ -5,7 +5,7 @@ import type { Cookies } from '@sveltejs/kit';
 import * as client from 'openid-client';
 import { z } from 'zod';
 import { isHttps } from './csrf';
-import { oidcIdentity, type OidcConfig } from './single-sign-on';
+import { issuerUpToSlash, oidcIdentity, type OidcConfig } from './single-sign-on';
 
 export const OIDC_COOKIE = 'oidc';
 export const CALLBACK_PATH = '/login/oidc/callback';
@@ -22,17 +22,27 @@ const pendingSchema = z.object({
 
 let discovered: { key: OidcConfig; config: Promise<client.Configuration> } | null = null;
 
+function discover(oidc: OidcConfig, issuer: URL): Promise<client.Configuration> {
+  return client.discovery(
+    issuer,
+    oidc.clientId,
+    undefined,
+    client.ClientSecretBasic(oidc.clientSecret),
+    // A provider on the home network may speak plain http; https stays required otherwise.
+    issuer.protocol === 'http:' ? { execute: [client.allowInsecureRequests] } : undefined
+  );
+}
+
 function configuration(oidc: OidcConfig): Promise<client.Configuration> {
   if (discovered?.key !== oidc) {
-    const config = client
-      .discovery(
-        oidc.issuer,
-        oidc.clientId,
-        undefined,
-        client.ClientSecretBasic(oidc.clientSecret),
-        // A provider on the home network may speak plain http; https stays required otherwise.
-        oidc.issuer.protocol === 'http:' ? { execute: [client.allowInsecureRequests] } : undefined
-      )
+    const config = discover(oidc, oidc.issuer)
+      .catch((problem) => {
+        // The provider names itself with or without a trailing slash where the setting differs: use
+        // its own form, which its ID tokens carry. Any other difference stays an error.
+        const named = issuerUpToSlash(oidc.issuer, problem?.cause?.body?.issuer);
+        if (problem?.code !== 'OAUTH_JSON_ATTRIBUTE_COMPARISON_FAILED' || !named) throw problem;
+        return discover(oidc, named);
+      })
       .catch((problem) => {
         discovered = null;
         throw problem;
