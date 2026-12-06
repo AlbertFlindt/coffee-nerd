@@ -8,6 +8,14 @@ import { user } from '../db/schema';
 import { isHttps } from './csrf';
 import type { SignedInUser } from './session';
 
+/** What a linked sign-in reads of the account, as a session does. */
+const signedInColumns = {
+  id: user.id,
+  name: user.name,
+  isAdmin: user.isAdmin,
+  mustChangePassword: user.mustChangePassword
+};
+
 export type OidcConfig = { issuer: URL; clientId: string; clientSecret: string; name: string };
 export type ProxyConfig = { header: string; trusted: BlockList };
 export type SsoConfig = { oidc: OidcConfig | null; proxy: ProxyConfig | null };
@@ -140,24 +148,12 @@ export function linkedSignIns(db: Db, userId: string): Linked {
 
 /** The account that linked this OpenID Connect identity, or null. */
 export function userByOidc(db: Db, identity: string): SignedInUser | null {
-  return (
-    db
-      .select({ id: user.id, name: user.name, isAdmin: user.isAdmin })
-      .from(user)
-      .where(eq(user.oidcSubject, identity))
-      .get() ?? null
-  );
+  return db.select(signedInColumns).from(user).where(eq(user.oidcSubject, identity)).get() ?? null;
 }
 
 /** The account that linked this proxy name (exactly as the proxy sends it), or null. */
 export function userByProxyUser(db: Db, name: string): SignedInUser | null {
-  return (
-    db
-      .select({ id: user.id, name: user.name, isAdmin: user.isAdmin })
-      .from(user)
-      .where(eq(user.proxyUser, name))
-      .get() ?? null
-  );
+  return db.select(signedInColumns).from(user).where(eq(user.proxyUser, name)).get() ?? null;
 }
 
 /** Links (or with null, unlinks) the OpenID Connect identity that signs this account in. */

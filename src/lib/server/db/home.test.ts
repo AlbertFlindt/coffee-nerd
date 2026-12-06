@@ -276,7 +276,14 @@ describe('loadHome', () => {
   it('shows nothing of another user', () => {
     const otherUser = newId(T0);
     db.insert(user)
-      .values({ id: otherUser, name: 'Other', passwordHash: 'x', createdAt: T0, updatedAt: T0 })
+      .values({
+        id: otherUser,
+        name: 'Other',
+        nameKey: 'other',
+        passwordHash: 'x',
+        createdAt: T0,
+        updatedAt: T0
+      })
       .run();
     db.insert(userSettings)
       .values({ userId: otherUser, timeZone: 'Europe/Copenhagen', createdAt: T0, updatedAt: T0 })

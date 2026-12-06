@@ -2,7 +2,7 @@
 // ends after a year without use. Only a SHA-256 of the cookie token is stored.
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import type { Db, Queryable } from '../db/client';
 import { session, user } from '../db/schema';
 import { isHttps } from './csrf';
 
@@ -11,8 +11,16 @@ export const SESSION_LIFETIME = 365 * 86_400_000;
 /** Renew at most once a day, so a visit does not write to the database on every request. */
 const RENEW_AFTER = 86_400_000;
 
-/** The signed-in account, read afresh on every request; `isAdmin` marks the administrator (docs/SPEC.md §3). */
-export type SignedInUser = { id: string; name: string; isAdmin: boolean };
+/**
+ * The signed-in account, read afresh on every request; `isAdmin` marks the administrator, and
+ * `mustChangePassword` an account that signed in with a one-time password (docs/SPEC.md §3).
+ */
+export type SignedInUser = {
+  id: string;
+  name: string;
+  isAdmin: boolean;
+  mustChangePassword: boolean;
+};
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -39,6 +47,7 @@ export function validateSession(db: Db, token: string, now: number): SignedInUse
       userId: user.id,
       name: user.name,
       isAdmin: user.isAdmin,
+      mustChangePassword: user.mustChangePassword,
       expiresAt: session.expiresAt
     })
     .from(session)
@@ -56,7 +65,12 @@ export function validateSession(db: Db, token: string, now: number): SignedInUse
       .where(and(eq(session.id, id), gt(session.expiresAt, now)))
       .run();
   }
-  return { id: row.userId, name: row.name, isAdmin: row.isAdmin };
+  return {
+    id: row.userId,
+    name: row.name,
+    isAdmin: row.isAdmin,
+    mustChangePassword: row.mustChangePassword
+  };
 }
 
 export function signOut(db: Db, token: string): void {
@@ -66,7 +80,7 @@ export function signOut(db: Db, token: string): void {
 }
 
 /** Ends every session of the user, e.g. after a password reset. */
-export function signOutEverywhere(db: Db, userId: string): void {
+export function signOutEverywhere(db: Queryable, userId: string): void {
   db.delete(session).where(eq(session.userId, userId)).run();
 }
 

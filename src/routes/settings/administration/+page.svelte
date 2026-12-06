@@ -1,10 +1,13 @@
 <script lang="ts">
   // Administration: opened from Settings, for the administrator only. The accounts on the server,
-  // oldest first, and the backup of the whole server. Built without a design, from the Settings rows.
+  // oldest first, "Add an account" with the new account's one-time password shown once, and the backup
+  // of the whole server. Built without a design, from the Settings rows and fields.
+  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
+  import TextField from '#lib/components/TextField.svelte';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
 
   const line = (account: { isAdmin: boolean; you: boolean }) =>
     [account.you ? 'You' : null, account.isAdmin ? 'Administrator' : 'Account']
@@ -42,6 +45,38 @@
         </li>
       {/each}
     </ul>
+  </section>
+
+  <section class="add" aria-labelledby="add-title">
+    <h2 id="add-title" class="cn-label">Add an account</h2>
+    {#if form?.added}
+      <!-- Shown this once: the server keeps only its hash. -->
+      <div class="added" role="status">
+        <p class="added-name">One-time password for {form.added.name}</p>
+        <p class="cn-type-title password">{form.added.oneTimePassword}</p>
+        <p class="added-line">
+          Give it to {form.added.name} in person. {form.added.name} signs in with it, then chooses a password
+          of their own. It is shown only this once.
+        </p>
+      </div>
+      <a class="cn-btn-secondary cn-tap done" href={resolve('/settings/administration')}>Done</a>
+    {:else}
+      <form method="POST" action="?/add" use:enhance>
+        <TextField
+          label="Name"
+          id="new-account-name"
+          name="name"
+          autocomplete="off"
+          maxlength={60}
+          required
+          value={form?.name ?? ''}
+        />
+        {#if form?.error}
+          <p class="problem" role="alert">{form.error}</p>
+        {/if}
+        <button class="cn-btn-secondary cn-tap" type="submit">Add an account</button>
+      </form>
+    {/if}
   </section>
 
   <section class="backup" aria-labelledby="backup-title">
@@ -97,8 +132,59 @@
     gap: var(--space-2);
   }
 
-  section.backup {
+  section.backup,
+  section.add {
     flex: none;
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .added {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .added p {
+    margin: 0;
+  }
+
+  .added-name {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  /* Easy to read aloud and to select whole. */
+  .password {
+    letter-spacing: 0.04em;
+    user-select: all;
+    overflow-wrap: anywhere;
+  }
+
+  .added-line,
+  .problem {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ink-muted);
+  }
+
+  .problem {
+    margin: 0;
+    color: var(--ink-soft);
+  }
+
+  .done {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
   }
 
   /* Only the list scrolls, without a visible scrollbar. */

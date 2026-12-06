@@ -94,8 +94,10 @@ Signing out of Coffee Nerd behind such a proxy signs you straight back in; sign 
 ## Updating
 Run `docker compose pull && docker compose up -d`. Your shots stay in the `data` volume, and database changes are applied when the app starts. Download a backup first (see below) if you want a way back.
 
-## Password and starting over
-**Password:** `docker compose exec coffee-nerd node scripts/reset-password.mjs` sets a new one and signs out every device.
+## Accounts, passwords and starting over
+**More accounts:** the first account is the administrator. In Settings › **Accounts and backup**, **Add an account** takes a name and shows a one-time password once: give it to that person. They sign in with it and choose their own password. Every journal stays private; no account sees another's, the administrator's included.
+
+**Password:** `docker compose exec coffee-nerd node scripts/reset-password.mjs` sets a new one for the administrator and signs out its devices; add an account's name (`… reset-password.mjs Bea`) to reset that account instead.
 
 **Start over:** stop the app and delete its `data` volume (`docker volume rm coffee-nerd_data`).
 

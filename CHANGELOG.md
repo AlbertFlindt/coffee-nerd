@@ -11,6 +11,11 @@ Milestone 2.x on the way: a household shares one server.
 - **Administration.** The first account is the server's administrator: Settings has an
   Administration section only it sees, leading to a page listing the accounts on the server.
   An existing installation's one account becomes the administrator when it updates.
+- **More accounts.** The administrator adds an account in Administration with a name and gets a
+  one-time password, shown once, to hand over. Signing in with it leads to **Choose a new password**
+  before anything else, then to the step-by-step start of a new, empty journal. Every journal stays
+  private: no account sees or changes another's.
+- `scripts/reset-password.mjs` resets the administrator's password, or the account named after it.
 
 ### Changed
 - **Download backup** moved from Settings into Administration, for the administrator only: the

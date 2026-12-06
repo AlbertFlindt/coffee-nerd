@@ -4,10 +4,12 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self as sw } from '$app/service-worker';
 import {
+  CHOOSE_PASSWORD,
   dataUrl,
   isDownload,
   isKeptPage,
   isNeverKeptPage,
+  isPassedThrough,
   NO_CHANGE_ACTION_DATA,
   OFFLINE_COPY_HEADER,
   pageKey,
@@ -22,8 +24,6 @@ const CACHE = `app-${version}`;
 const PAGES = `pages-${version}`;
 // The built scripts and styles, the icons and the manifest.
 const ASSETS = new Set([...immutable, ...assets].map(({ path }) => `/${path}`));
-// Pages that are never kept: signing in and out, and the service worker's own list.
-const NEVER_KEPT = new Set(['/login', '/welcome', '/logout', '/health', '/offline']);
 // Keeping the pages again at most this often while moving around; always after a change.
 const KEEP_EVERY = 60_000;
 // A server that has not answered by then counts as offline.
@@ -145,16 +145,20 @@ function inTime(answer: Promise<Response>): Promise<Response> {
 }
 
 function isPage(request: Request, url: URL) {
-  if (NEVER_KEPT.has(url.pathname) || url.pathname.startsWith('/_app/')) return false;
+  if (isPassedThrough(url.pathname) || url.pathname.startsWith('/_app/')) return false;
   return request.mode === 'navigate' || url.pathname.endsWith('/__data.json');
 }
 
-/** Whether a page's data answers with a redirect to signing in, or a page did. */
+/**
+ * Whether a page's data answers with a redirect to signing in, or a page did. Choosing a new password
+ * counts too: until it is chosen the account has no pages to keep.
+ */
 async function signedOut(response: Response) {
-  if (response.redirected) return ['/login', '/welcome'].includes(new URL(response.url).pathname);
+  if (response.redirected)
+    return ['/login', '/welcome', CHOOSE_PASSWORD].includes(new URL(response.url).pathname);
   if (!response.headers.get('content-type')?.includes('json')) return false;
   const text = await response.clone().text();
-  return /^\{"type":"redirect","location":"\/(login|welcome)"/.test(text);
+  return /^\{"type":"redirect","location":"\/(login|welcome|choose-password)"/.test(text);
 }
 
 /**

@@ -5,7 +5,7 @@ import { seededDatabase } from './installations';
 import { fixClock, testNow } from './clock';
 
 // Administration: only the administrator (the seeded "Demo") sees it in Settings and can open it. A
-// second account, written straight into the database as no screen adds one yet, sees no section and
+// second account, written straight into the database (adding one is in tab-accounts.test.ts), sees no section and
 // gets 403 on the page and on the backup; the administrator then sees it listed. The administrator's pages are saved to screenshots/.
 test.describe.configure({ mode: 'serial' });
 
@@ -27,15 +27,15 @@ async function signIn(browser: Browser, name: string, password: string): Promise
 const settled = (page: Page) =>
   page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
 
-/** Bea, written straight into the database: no screen adds an account yet. */
+/** Bea, written straight into the database with a password of her own (adding one: tab-accounts.test.ts). */
 async function addSecondAccount() {
   const db = new Database(DATABASE);
   try {
     const now = testNow() + 1000;
     const passwordHash = await hashPassword(SECOND.password);
     db.prepare(
-      'insert into user (id, name, password_hash, created_at, updated_at) values (?, ?, ?, ?, ?)'
-    ).run(SECOND.id, SECOND.name, passwordHash, now, now);
+      'insert into user (id, name, name_key, password_hash, created_at, updated_at) values (?, ?, ?, ?, ?, ?)'
+    ).run(SECOND.id, SECOND.name, SECOND.name.toLowerCase(), passwordHash, now, now);
     db.prepare(
       "insert into user_settings (user_id, time_zone, created_at, updated_at) values (?, 'Europe/Copenhagen', ?, ?)"
     ).run(SECOND.id, now, now);

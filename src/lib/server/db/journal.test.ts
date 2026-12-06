@@ -374,7 +374,14 @@ describe('loadShotDetail', () => {
 function otherUser(): string {
   const id = newId(T0);
   db.insert(user)
-    .values({ id, name: 'Other', passwordHash: 'x', createdAt: T0, updatedAt: T0 })
+    .values({
+      id,
+      name: 'Other',
+      nameKey: 'other',
+      passwordHash: 'x',
+      createdAt: T0,
+      updatedAt: T0
+    })
     .run();
   db.insert(userSettings)
     .values({ userId: id, timeZone: 'UTC', createdAt: T0, updatedAt: T0 })

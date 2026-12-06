@@ -80,7 +80,7 @@ describe('migration 0003_basket_brand_size', () => {
     const db = openDatabase(join(dir, 'baskets.db'));
     const raw = db.$client;
     const owner = raw.prepare(
-      "insert into user (id, name, password_hash, created_at, updated_at) values ('u', 'U', 'x', 0, 0)"
+      "insert into user (id, name, name_key, password_hash, created_at, updated_at) values ('u', 'U', 'u', 'x', 0, 0)"
     );
     owner.run();
     const add = raw.prepare(
@@ -118,18 +118,21 @@ describe('migration 0003_basket_brand_size', () => {
   });
 });
 
+/** A copy of the migrations before `index`, as a server from before it had them. */
+function migrationsBefore(index: number) {
+  const before = mkdtempSync(join(dir, 'migrations-'));
+  cpSync(MIGRATIONS_FOLDER, before, { recursive: true });
+  const journalPath = join(before, 'meta', '_journal.json');
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  for (const entry of journal.entries.filter((e: { idx: number }) => e.idx >= index))
+    rmSync(join(before, `${entry.tag}.sql`));
+  journal.entries = journal.entries.filter((e: { idx: number }) => e.idx < index);
+  writeFileSync(journalPath, JSON.stringify(journal));
+  return before;
+}
+
 describe('migration 0009_administrator', () => {
-  /** A copy of the migrations before 0009, as a server from before administrators had them. */
-  function migrationsBefore0009() {
-    const before = mkdtempSync(join(dir, 'migrations-'));
-    cpSync(MIGRATIONS_FOLDER, before, { recursive: true });
-    rmSync(join(before, '0009_administrator.sql'));
-    const journalPath = join(before, 'meta', '_journal.json');
-    const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
-    journal.entries = journal.entries.filter((e: { idx: number }) => e.idx <= 8);
-    writeFileSync(journalPath, JSON.stringify(journal));
-    return before;
-  }
+  const migrationsBefore0009 = () => migrationsBefore(9);
 
   it('marks today’s one account, the oldest, as the administrator', () => {
     const path = join(dir, 'administrator.db');
@@ -157,5 +160,37 @@ describe('migration 0009_administrator', () => {
     expect(db.$client.prepare('select count(*) as n from user').get()).toEqual({ n: 0 });
     const columns = db.$client.prepare('pragma table_info(user)').all() as { name: string }[];
     expect(columns.map((c) => c.name)).toContain('is_admin');
+  });
+});
+
+describe('migration 0011_account_name_key', () => {
+  it('gives existing accounts the key of their name ignoring case, also beyond ASCII', () => {
+    const path = join(dir, 'name-key.db');
+    const old = openDatabase(path, migrationsBefore(11));
+    const add = old.$client.prepare(
+      "insert into user (id, name, password_hash, created_at, updated_at) values (?, ?, 'x', ?, ?)"
+    );
+    add.run('a', 'Åse', 1, 1);
+    add.run('b', ' Bea ', 2, 2);
+    // The same name typed two ways, possible before names were read in NFC: both keep signing in.
+    add.run('c', 'Jos\u00E9', 3, 3);
+    add.run('d', 'Jose\u0301', 4, 4);
+    old.$client.close();
+
+    const db = openDatabase(path);
+    const keys = db.$client.prepare('select id, name_key from user order by id').all();
+    expect(keys).toEqual([
+      { id: 'a', name_key: 'åse' },
+      { id: 'b', name_key: 'bea' },
+      { id: 'c', name_key: 'jos\u00E9' },
+      { id: 'd', name_key: 'jose\u0301' }
+    ]);
+    expect(() =>
+      db.$client
+        .prepare(
+          "insert into user (id, name, name_key, password_hash, created_at, updated_at) values ('e', 'ÅSE', 'åse', 'x', 5, 5)"
+        )
+        .run()
+    ).toThrow(/UNIQUE/);
   });
 });

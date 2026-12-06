@@ -111,7 +111,13 @@ describe('migration 0007 and the merge, on a database from before doses were mat
     // The seed writes today's columns; columns from migrations after 0007 are there only while it does.
     // (Dropping a column checks the views, and shot_facts already names 0007's shot dose: they step
     // aside meanwhile.)
-    const LATER_USER_COLUMNS = ['oidc_subject', 'proxy_user', 'is_admin'];
+    const LATER_USER_COLUMNS = [
+      'oidc_subject',
+      'proxy_user',
+      'is_admin',
+      'must_change_password',
+      'name_key'
+    ];
     for (const column of LATER_USER_COLUMNS)
       old.$client.exec(`alter table user add ${column} text`);
     const seeded = seedReferenceSetup(old, { now: T0, name: 'Demo', passwordHash: 'x' });
@@ -170,9 +176,9 @@ describe('rematchRecipesByDose, more cases', () => {
     const other = newId(T0);
     db.$client
       .prepare(
-        'insert into user (id, name, password_hash, created_at, updated_at) values (?, ?, ?, ?, ?)'
+        'insert into user (id, name, name_key, password_hash, created_at, updated_at) values (?, ?, ?, ?, ?, ?)'
       )
-      .run(other, 'Other', 'x', T0, T0);
+      .run(other, 'Other', 'other', 'x', T0, T0);
     oldRecipe(18000, 1);
     oldRecipe(18100, 2, other);
     db.$client.pragma('user_version = 0');
