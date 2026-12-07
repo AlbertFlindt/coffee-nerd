@@ -281,6 +281,23 @@ describe('brew prep for every brew method', () => {
     const espresso = ready(loadShotForm(db, ids.userId, undefined, T0, 'espresso'));
     expect(espresso.prefill.routineId).toBe(ids.routineId);
   });
+
+  it('a card names only the methods with a My setup as the ones it would become My setup’s routine for', () => {
+    const both = prep('Both', ['espresso', 'pour_over']);
+    const card = () => loadBrewPrep(db, ids.userId).routines.find((r) => r.id === both)!;
+    expect(card().setupMethods).toEqual(['espresso']);
+    saveMySetup(db, ids.userId, pourOver(), T0, 'pour_over');
+    expect(card().setupMethods).toEqual(['espresso', 'pour_over']);
+  });
+
+  it('used for new shots without a My setup for its method, a routine is only for the next shot', () => {
+    const rinse = prep('Rinse', ['pour_over']);
+    expect(useForNewShots(db, ids.userId, rinse, T0)).toBe(true);
+    expect(db.select().from(methodSetup).all()).toHaveLength(0);
+    expect(db.select().from(appState).get()?.nextRoutineId).toBe(rinse);
+    const form = ready(loadShotForm(db, ids.userId, undefined, T0, 'pour_over'));
+    expect(form.prefill.routineId).toBe(rinse);
+  });
 });
 
 describe('the Gear page by brew method', () => {

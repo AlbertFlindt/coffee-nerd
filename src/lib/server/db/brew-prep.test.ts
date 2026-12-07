@@ -95,6 +95,7 @@ describe('loadBrewPrep', () => {
         methods: ['espresso'],
         inUse: true,
         inMySetup: true,
+        setupMethods: ['espresso'],
         shots: 0,
         averageScore: null
       }

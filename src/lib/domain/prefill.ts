@@ -100,13 +100,15 @@ export function prefill(context: PrefillContext): Prefill {
     if (bag.best) return fromRecipe(context, 'rebuy', bag.best.recipe, bag.best.latestShot, beanId);
     if (bag.latest) return fromRecipe(context, 'rebuy', bag.latest.recipe, bag.latest.shot, beanId);
   }
+  // A routine just chosen for new shots replaces My setup's, as it replaces a copied one.
+  const routineId = chosenRoutine(context) ?? mySetup.routineId;
   return {
     source: 'my_setup',
     beanId,
     machineId: mySetup.machineId,
     grinderId: mySetup.grinderId,
     basketId: mySetup.basketId,
-    routineId: mySetup.routineId,
+    routineId,
     grind: mySetup.grind,
     dose: mySetup.dose,
     yield: mySetup.yield,
@@ -117,10 +119,16 @@ export function prefill(context: PrefillContext): Prefill {
         mySetup.features,
         mySetup.features
       ),
-      routine: mySetup.routineId === null ? null : routineNow(context, mySetup.routineId, null)
+      routine: routineId === null ? null : routineNow(context, routineId, null)
     },
     taste: emptyTaste()
   };
+}
+
+/** The routine chosen with "Use it for new shots", unless it is archived or not offered. */
+function chosenRoutine(context: PrefillContext): string | null {
+  const next = context.nextRoutineId ?? null;
+  return next !== null && !context.archivedIds.has(next) && next in context.routines ? next : null;
 }
 
 function fromRecipe(
@@ -136,11 +144,8 @@ function fromRecipe(
   const current = <T extends string | null>(id: T, fallback: T): T =>
     id !== null && archivedIds.has(id) ? fallback : id;
   const machineId = current(recipe.machineId, mySetup.machineId);
-  const next = context.nextRoutineId ?? null;
-  const routineId =
-    source !== 'brew_next' && next !== null && !archivedIds.has(next) && next in context.routines
-      ? next
-      : current(recipe.routineId, mySetup.routineId);
+  const next = source === 'brew_next' ? null : chosenRoutine(context);
+  const routineId = next ?? current(recipe.routineId, mySetup.routineId);
   const routineSwapped = routineId !== recipe.routineId;
 
   return {

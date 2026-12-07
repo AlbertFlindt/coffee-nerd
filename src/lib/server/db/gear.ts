@@ -167,7 +167,6 @@ export function loadGearOverview(
     .orderBy(asc(gear.createdAt), asc(gear.id))
     .all();
   const uses = setupUses(db, ownerId);
-  const settings = settingsOf(db, ownerId);
   const words: Record<Kind, [string, string]> = {
     machine: ['machine', 'machines'],
     basket: ['basket', 'baskets'],
@@ -196,8 +195,7 @@ export function loadGearOverview(
     }
     const brewer = SECTION_KINDS[section][0];
     const has = rows.some((r) => r.kind === brewer);
-    const setUp =
-      section === 'espresso' ? !!settings?.defaultMachineId : uses.gearByMethod.has(section);
+    const setUp = uses.setUp.has(section);
     return {
       section,
       lines: [

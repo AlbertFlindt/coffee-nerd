@@ -10,7 +10,7 @@
   import BottomSheet from '#lib/components/BottomSheet.svelte';
   import StepSheet from '#lib/components/StepSheet.svelte';
   import TabBar from '#lib/components/TabBar.svelte';
-  import { METHOD_LABEL } from '#lib/domain/method.ts';
+  import { METHOD_LABEL, type BrewMethod } from '#lib/domain/method.ts';
   import { formatNumber } from '#lib/domain/units.ts';
   import type { RoutineCard } from '#lib/server/db/brew-prep.ts';
   import type { PageProps } from './$types';
@@ -27,6 +27,25 @@
   );
   let answering = $state(false);
   const notNow = () => goto(resolve('/library/brew-prep'), { replaceState: true });
+
+  const listed = (methods: BrewMethod[]) => {
+    const names = methods.map((m) => METHOD_LABEL[m]);
+    return names.length < 2
+      ? names.join('')
+      : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  };
+
+  // What "Use it for new shots" does: My setup's routine only where there is a My setup.
+  function useText(r: RoutineCard): string {
+    const without = r.methods.filter((m) => !r.setupMethods.includes(m));
+    const none = `${listed(without)} ${without.length === 1 ? 'has' : 'have'} no My setup yet`;
+    if (r.setupMethods.length === 0)
+      return `Your next shot starts with ${r.name}. ${none}, so this is only for the next shot.`;
+    const becomes = `${r.name} becomes the My setup routine for ${listed(r.setupMethods)}, and your next shot starts with it.`;
+    return without.length === 0
+      ? becomes
+      : `${becomes} ${none}, so there it is only for the next shot.`;
+  }
 
   function stats(r: RoutineCard): string {
     const methods = r.methods.map((m) => METHOD_LABEL[m]).join(', ');
@@ -135,11 +154,7 @@
 {:else if asking}
   <BottomSheet short label="Use it for new shots" closeLabel="Not now" onclose={notNow}>
     <h2 class="sheet-title">Use it for new shots?</h2>
-    <p class="note">
-      {asking.name} becomes the My setup routine for {asking.methods
-        .map((m) => METHOD_LABEL[m])
-        .join(', ')}, and your next shot starts with it.
-    </p>
+    <p class="note">{useText(asking)}</p>
     <form
       class="confirm"
       method="POST"

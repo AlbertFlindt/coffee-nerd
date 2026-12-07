@@ -28,6 +28,8 @@ export type RoutineCard = {
   inUse: boolean;
   /** Every method it is for has it in its My setup: it is not asked about for new shots. */
   inMySetup: boolean;
+  /** The methods it is for that have a My setup: "Use it for new shots" makes it their routine. */
+  setupMethods: BrewMethod[];
   shots: number;
   /** Average over the rated shots; null when none is rated. */
   averageScore: number | null;
@@ -127,6 +129,7 @@ export function loadBrewPrep(db: Queryable, ownerId: string): BrewPrepPage {
         methods: ordered(r.methods),
         inUse: inUse.has(r.id),
         inMySetup: ordered(r.methods).every((m) => uses.routines.get(r.id)?.includes(m)),
+        setupMethods: ordered(r.methods).filter((m) => uses.setUp.has(m)),
         shots: ofRoutine.length,
         averageScore: rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null
       };
@@ -422,8 +425,8 @@ export function archiveRoutine(
 
 /**
  * "Use it for new shots?" answered yes: the routine becomes the My setup routine of each method it is
- * for (that has a My setup), and the next shot of those methods starts with it. False when it is not
- * yours or is archived.
+ * for that has a My setup, and the next shot of every method it is for starts with it. False when it
+ * is not yours or is archived.
  */
 export function useForNewShots(db: Db, ownerId: string, id: string, now: number): boolean {
   const found = db
@@ -432,8 +435,9 @@ export function useForNewShots(db: Db, ownerId: string, id: string, now: number)
     .where(and(eq(routine.id, id), eq(routine.ownerId, ownerId), isNull(routine.archivedAt)))
     .get();
   if (!found) return false;
+  const setUp = setupUses(db, ownerId).setUp;
   db.transaction((tx) => {
-    if (found.methods.includes('espresso'))
+    if (found.methods.includes('espresso') && setUp.has('espresso'))
       tx.update(userSettings)
         .set({ defaultRoutineId: id, updatedAt: now })
         .where(eq(userSettings.userId, ownerId))

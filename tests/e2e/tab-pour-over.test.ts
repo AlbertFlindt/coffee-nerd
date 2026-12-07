@@ -169,10 +169,13 @@ test('PourOverPrep: a brew prep routine for pour over shows on its Setup sheet',
     .click();
   await screenshot('PourOverRoutine');
   await page.getByRole('button', { name: 'Save routine' }).click();
-  await page
-    .getByRole('region', { name: 'Use it for new shots' })
-    .getByRole('button', { name: 'Not now' })
-    .click();
+  // Pour over has a My setup (the test before), so the routine would become its routine.
+  const ask = page.getByRole('region', { name: 'Use it for new shots' });
+  await expect(ask).toContainText(
+    'Rinse and preheat becomes the My setup routine for Pour over, and your next shot starts with it.'
+  );
+  await screenshot('PourOverUseForNewShots');
+  await ask.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByRole('link', { name: /^Rinse and preheat/ })).toContainText(
     'Pour over · No shots yet'
   );

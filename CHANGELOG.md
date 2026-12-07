@@ -28,6 +28,8 @@ Milestone 3.0 on the way: more ways to brew.
 - **Brew prep for every method.** Puck prep is now Brew prep: a routine says which brew methods it
   is for, and pour over and cold brew offer their routines on the Setup sheet and in My setup.
   Your routines stay espresso's until you change them. Export and import carry both.
+  "Use it for new shots?" names only the methods whose My setup takes the routine; for a method
+  without a My setup it is only for the next shot.
 - **More Insights cards:** score by flavor family, sour or bitter by ratio, and score by grinder
   and by basket (or filter, for pour over).
 - **A read-only API for Home Assistant.** Settings › API token makes a token for your journal;
