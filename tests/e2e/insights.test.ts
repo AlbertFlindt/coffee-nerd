@@ -215,6 +215,36 @@ test('InsightsCompare: Comparisons shows routines and the steadiest beans', asyn
   await page.screenshot({ path: 'screenshots/InsightsCompare.png' });
 });
 
+test('InsightsMore: flavor families, sour or bitter by ratio, grinders and baskets', async () => {
+  await openTopic('What I like');
+  const families = card('Fruity shots score highest');
+  await expect(families).toContainText(
+    /Shots with fruity notes average \d\.\d against \d\.\d for /
+  );
+  await expect(families.getByRole('button', { name: /^Fruity: average/ })).toBeVisible();
+  await families.screenshot({ path: 'screenshots/InsightsFamilies.png' });
+
+  await openTopic('Dial-in');
+  const ratio = card(
+    /^(Longer ratios taste more (bitter|sour)|Ratio barely moves sour or bitter)$/
+  );
+  await expect(ratio).toContainText(/On Guji Hambela, /);
+  await expect(
+    ratio.getByRole('img', { name: /^Balance against ratio, \d+ shots: / })
+  ).toBeVisible();
+  // The balance axis names its ends.
+  await expect(ratio.locator('svg text', { hasText: 'Sour' })).toBeVisible();
+  await expect(ratio.locator('svg text', { hasText: 'Bitter' })).toBeVisible();
+  await ratio.screenshot({ path: 'screenshots/InsightsRatio.png' });
+
+  await openTopic('Comparisons');
+  const grinders = card(/leads your grinders$|^No clear favorite grinder$/);
+  await expect(grinders.getByRole('button', { name: /^Comandante C40: average/ })).toBeVisible();
+  const baskets = card(/leads your baskets$|^No clear favorite basket$/);
+  await expect(baskets.getByRole('button', { name: /^IMS · 18 g: average/ })).toBeVisible();
+  await grinders.screenshot({ path: 'screenshots/InsightsGrinders.png' });
+});
+
 test('InsightsNumbers: Numbers shows ratio, flow, when you brew and coffee per month', async () => {
   await openTopic('Numbers');
   const ratio = card(/^Your ratio is 1 : \d\.\d$/);

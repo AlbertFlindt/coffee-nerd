@@ -90,6 +90,75 @@ export const grindTime: InsightDefinition = {
   }
 };
 
+/** The ratio line needs 3 shots with a balance at 2 ratios or more. */
+const RATIO_MINIMUM = 3;
+/** Under half a point of balance per 0.1 of ratio, the ratio barely moves the taste. */
+const BARELY_POINTS = 0.5;
+/** The balance scale: −10 sour, 0 balanced, +10 bitter (docs/SPEC.md §3, `shot`). */
+const BALANCE_AXIS = { from: -10, to: 10, ticks: [-10, 0, 10], labels: ['Sour', '0', 'Bitter'] };
+
+/**
+ * Sour or bitter by ratio: the balance of the bean's shots against their ratio, with the robust line,
+ * as grind and shot time. A longer ratio (more out per gram in) usually tastes more bitter.
+ */
+export const balanceRatio: InsightDefinition = {
+  id: 'balance-ratio',
+  topic: 'dial-in',
+  evaluate(_, { homeBean }, facts) {
+    const needs = (sentence: string) => ({
+      title: 'Sour or bitter by ratio',
+      sentence,
+      chart: null,
+      basis: null
+    });
+    const purpose = 'to see how the ratio moves sour and bitter.';
+    if (!homeBean) return needs(`Add a bean on Home ${purpose}`);
+    const shots = facts.filter(
+      (f) => f.beanId === homeBean.id && f.balance !== null && f.ratio !== null
+    );
+    const ratios = new Set(shots.map((f) => f.ratio));
+    const xs = shots.map((f) => fromThousandths(f.ratio!));
+    const ys = shots.map((f) => f.balance!);
+    const line = shots.length >= RATIO_MINIMUM && ratios.size >= 2 ? robustLine(xs, ys) : null;
+    if (!line)
+      return needs(
+        ratios.size < 2
+          ? `Taste ${homeBean.name} at two ratios ${purpose}`
+          : `Taste ${count(RATIO_MINIMUM - shots.length, 'more shot')} of ${homeBean.name} ${purpose}`
+      );
+
+    const perTenth = Math.abs(line.slope * 0.1);
+    const barely = perTenth < BARELY_POINTS;
+    const toward = line.slope > 0 ? 'bitter' : 'sour';
+    const points = statText(perTenth);
+    return {
+      title: barely ? 'Ratio barely moves sour or bitter' : `Longer ratios taste more ${toward}`,
+      sentence: barely
+        ? `On ${homeBean.name}, sour or bitter stays about the same across the ratios you used.`
+        : `On ${homeBean.name}, each 0.1 longer ratio moves the taste about ${points} ` +
+          `${points === '1' ? 'point' : 'points'} toward ${toward}.`,
+      chart: {
+        kind: 'scatter',
+        // Ratios fall between tenths: the axis runs on whole tenths around them.
+        x: {
+          measure: 'Ratio',
+          axis: stepsAxis(
+            Math.floor(Math.min(...xs) * 10) / 10,
+            Math.ceil(Math.max(...xs) * 10) / 10,
+            0.1
+          )
+        },
+        y: { measure: 'Balance', unit: '', axis: BALANCE_AXIS },
+        points: shots.map((f, i) => ({ x: xs[i], y: ys[i], shotId: f.shotId })),
+        line
+      },
+      basis:
+        `${homeBean.name} · ${count(shots.length, 'tasted shot')} at ${count(ratios.size, 'ratio')} · ` +
+        'ratio as 1 : x · the line follows most shots, so one odd shot barely moves it'
+    };
+  }
+};
+
 /** The shot time spread needs 5 shots on recipes brewed twice or more. */
 const SPREAD_MINIMUM = 5;
 /** Up to this σ a bean's shot time counts as under control (a drafted number for the card titles). */

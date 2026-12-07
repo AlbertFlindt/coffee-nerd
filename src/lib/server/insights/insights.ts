@@ -71,7 +71,8 @@ export function loadInsights(
       : home
         ? { id: home.id, name: home.name, finished: false }
         : null,
-    homeBean: home ? { id: home.id, name: home.name } : null
+    homeBean: home ? { id: home.id, name: home.name } : null,
+    method
   };
   return {
     method,

@@ -40,6 +40,7 @@ export function fact(overrides: Partial<ShotFact> = {}): ShotFact {
     countryCode: 'ET',
     roaster: 'Nordlys Roasters',
     roastLevel: 'light',
+    families: [],
     recipeShots: 1,
     setup: {
       features: {

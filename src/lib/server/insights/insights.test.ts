@@ -58,12 +58,22 @@ describe('loadInsights', () => {
       ['Score by bean process', 'Rate 5 shots each from two bean processes to compare.', null],
       ['Score by origin', 'Rate 5 shots each from two origins to compare.', null],
       ['Score by roaster', 'Rate 5 shots each from two roasters to compare.', null],
+      [
+        'Score by flavor family',
+        'Rate 5 shots each with notes from two flavor families to compare.',
+        null
+      ],
       ['Weekly average score', 'Rate 2 shots a week for 4 more weeks to see your progress.', null],
       ['Your bag in numbers', 'Brew 2 more shots of Guji Hambela to see its numbers.', null],
       ['Dial-in speed', 'Brew 3 shots each from two bags to see how fast you dial in.', null],
       [
         'Grind and shot time',
         'Brew Guji Hambela at two grind settings to see how grind moves your shot time.',
+        null
+      ],
+      [
+        'Sour or bitter by ratio',
+        'Taste Guji Hambela at two ratios to see how the ratio moves sour and bitter.',
         null
       ],
       [
@@ -91,6 +101,8 @@ describe('loadInsights', () => {
         'Rate 5 shots each of two beans on recipes you reuse to compare.',
         null
       ],
+      ['Score by grinder', 'Rate 5 shots each from two grinders to compare.', null],
+      ['Score by basket', 'Rate 5 shots each from two baskets to compare.', null],
       ['Ratio', 'Brew 5 more shots with a yield to see your ratio.', null],
       ['Flow', 'Brew 5 more shots with a yield and a time to see how fast your shots flow.', null],
       ['When you brew', 'Brew 5 more shots to see when you brew.', null],

@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { methodStart } from '../../domain/method';
 import { openDatabase, type Db } from '../db/client';
 import { addGear } from '../db/gear';
 import { newId } from '../db/ids';
 import { addStep } from '../db/puck-prep';
-import { bean, gear, recipe, shot, user } from '../db/schema';
+import { bean, gear, recipe, shot, tag, user } from '../db/schema';
 import { REFERENCE, seedReferenceSetup, type SeededIds } from '../db/seed';
 import { saveShot, type ShotInput } from '../db/shots';
 import { loadDimensionContext, loadShotFacts, mondayOf } from './facts';
@@ -263,5 +263,24 @@ describe('shot facts of another brew method', () => {
       loadShotFacts(db, ids.userId, ZONE, { method: 'pour_over' }).map((f) => f.shotId)
     ).toEqual([brewed]);
     expect(loadShotFacts(db, ids.userId, ZONE, { method: 'espresso' })).toHaveLength(1);
+  });
+});
+
+describe('flavor families', () => {
+  it("a shot's facts hold the families of its notes, each once, in the Tags screen's order", () => {
+    const tagIds = (...names: string[]) =>
+      names.map(
+        (name) =>
+          db
+            .select({ id: tag.id })
+            .from(tag)
+            .where(and(eq(tag.ownerId, ids.userId), eq(tag.name, name)))
+            .get()!.id
+      );
+    save(shotAt(T0 - HOUR, { tagIds: tagIds('Caramel', 'Berry', 'Citrus') }));
+    save(shotAt(T0));
+    const [tasted, plain] = loadShotFacts(db, ids.userId, ZONE);
+    expect(tasted.families).toEqual(['fruity', 'sweet']);
+    expect(plain.families).toEqual([]);
   });
 });

@@ -9,7 +9,8 @@ const home: InsightContext = {
   weeks: ['2026-10-12'],
   today: '2026-10-17',
   homeBean: { id: 'bean-guji', name: 'Guji Hambela' },
-  reportBean: { id: 'bean-guji', name: 'Guji Hambela', finished: false }
+  reportBean: { id: 'bean-guji', name: 'Guji Hambela', finished: false },
+  method: 'espresso'
 };
 const card = (id: string, facts: ShotFact[], context: InsightContext = home) =>
   evaluateInsights(facts, dimensions, context, INSIGHTS).find((c) => c.id === id)!;

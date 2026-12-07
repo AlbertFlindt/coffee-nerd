@@ -27,7 +27,9 @@ import type { ShotFact } from './facts';
 import { runQuery, type InsightQuery, type QueryGroup } from './query';
 import type { DimensionContext } from './registry';
 import { bagReport, dialInSpeed } from './bags';
-import { grindTime, outOfLine, shotTimeSpread } from './dial-in';
+import { balanceRatio, grindTime, outOfLine, shotTimeSpread } from './dial-in';
+import { holderKind, type BrewMethod } from '../../domain/method';
+import { FAMILIES } from '../../domain/tags';
 import { featureOnOff } from './features';
 import { brewingHours, coffeePerMonth, flowSpread, ratioSpread } from './numbers';
 
@@ -41,6 +43,8 @@ export type InsightContext = {
   homeBean: { id: string; name: string } | null;
   /** The bag the bag card reads: the last finished one, else the bean on Home; null without either. */
   reportBean: { id: string; name: string; finished: boolean } | null;
+  /** The brew method whose shots the cards read (docs/SPEC.md §4.9). */
+  method: BrewMethod;
 };
 
 /**
@@ -50,6 +54,8 @@ export type InsightContext = {
 export type InsightDefinition = {
   id: string;
   topic: Topic;
+  /** The brew methods the card is for; every method when left out. */
+  methods?: readonly BrewMethod[];
   query?: InsightQuery | ((context: InsightContext) => InsightQuery);
   evaluate: (
     groups: QueryGroup[],
@@ -150,27 +156,32 @@ const scoreByProcess: InsightDefinition = {
 };
 
 /**
- * Average score ± σ per bean fact (origin, roaster): the top group leads when it averages more
- * than half a point above the next. `from` names a group in a sentence ("coffees from Ethiopia").
+ * Average score ± σ per group (origin, roaster, grinder, basket): the top group leads when it
+ * averages more than half a point above the next. `from` names a group in a sentence ("coffees
+ * from Ethiopia"); `words` names the kind of group, which can depend on the brew method.
  */
-function scoreByBeanFact({
+function scoreByGroup({
   id,
+  topic,
+  methods,
   groupBy,
-  kind,
-  kinds,
+  words,
   from
 }: {
   id: string;
-  groupBy: 'country' | 'roaster';
-  kind: string;
-  kinds: string;
+  topic: Topic;
+  methods?: readonly BrewMethod[];
+  groupBy: 'country' | 'roaster' | 'grinder' | 'basket';
+  words: (context: InsightContext) => { kind: string; kinds: string };
   from: (label: string) => string;
 }): InsightDefinition {
   return {
     id,
-    topic: 'like',
+    topic,
+    methods,
     query: { measure: 'score', groupBy },
-    evaluate(groups) {
+    evaluate(groups, context) {
+      const { kind, kinds } = words(context);
       const shown = qualifying(groups);
       if (shown.length < GROUPS_NEEDED)
         return {
@@ -183,19 +194,9 @@ function scoreByBeanFact({
           chart: null,
           basis: null
         };
-      const rows: DotRow[] = shown
-        .map((g) => ({
-          label: g.label,
-          n: g.values.length,
-          mean: mean(g.values)!,
-          sigma: standardDeviation(g.values)!,
-          top: false
-        }))
-        .sort((a, b) => b.mean - a.mean || b.n - a.n);
+      const rows = meanSigmaRows(shown);
       const [top, second] = rows;
-      const clear = top.mean - second.mean > CLEAR_POINTS;
-      // Amber marks a winner only when there is one.
-      top.top = clear;
+      const clear = top.top;
       const tightest = rows.every((r) => r.sigma >= top.sigma);
       const shots = rows.reduce((sum, r) => sum + r.n, 0);
       return {
@@ -222,21 +223,106 @@ function scoreByBeanFact({
   };
 }
 
-const scoreByOrigin = scoreByBeanFact({
+/**
+ * Average ± σ rows, highest average first (more shots first on a tie); the top row is marked (amber)
+ * only when it averages more than half a point above the next.
+ */
+function meanSigmaRows(groups: readonly { label: string; values: number[] }[]): DotRow[] {
+  const rows: DotRow[] = groups
+    .map((g) => ({
+      label: g.label,
+      n: g.values.length,
+      mean: mean(g.values)!,
+      sigma: standardDeviation(g.values)!,
+      top: false
+    }))
+    .sort((a, b) => b.mean - a.mean || b.n - a.n);
+  rows[0].top = rows[0].mean - rows[1].mean > CLEAR_POINTS;
+  return rows;
+}
+
+const scoreByOrigin = scoreByGroup({
   id: 'score-by-origin',
+  topic: 'like',
   groupBy: 'country',
-  kind: 'origin',
-  kinds: 'origins',
+  words: () => ({ kind: 'origin', kinds: 'origins' }),
   from: (label) => `coffees from ${label}`
 });
 
-const scoreByRoaster = scoreByBeanFact({
+const scoreByRoaster = scoreByGroup({
   id: 'score-by-roaster',
+  topic: 'like',
   groupBy: 'roaster',
-  kind: 'roaster',
-  kinds: 'roasters',
+  words: () => ({ kind: 'roaster', kinds: 'roasters' }),
   from: (label) => label
 });
+
+const scoreByGrinder = scoreByGroup({
+  id: 'score-by-grinder',
+  topic: 'comparisons',
+  groupBy: 'grinder',
+  words: () => ({ kind: 'grinder', kinds: 'grinders' }),
+  from: (label) => `the ${label}`
+});
+
+/** A pour over's filter sits where espresso's basket does; a cold brew has neither (§4.9). */
+const scoreByBasket = scoreByGroup({
+  id: 'score-by-basket',
+  topic: 'comparisons',
+  methods: ['espresso', 'pour_over'],
+  groupBy: 'basket',
+  words: ({ method }) =>
+    holderKind(method) === 'filter'
+      ? { kind: 'filter', kinds: 'filters' }
+      : { kind: 'basket', kinds: 'baskets' },
+  from: (label) => label
+});
+
+/** Score by flavor family: the rated shots with a note of each family; a shot counts in each of its families. */
+const scoreByFamily: InsightDefinition = {
+  id: 'score-by-family',
+  topic: 'like',
+  evaluate(_, __, facts) {
+    const groups = FAMILIES.map(({ family, label }) => ({
+      label,
+      values: facts
+        .filter((f) => f.score !== null && f.families.includes(family))
+        .map((f) => f.score!)
+    })).filter((g) => g.values.length > 0);
+    const shown = groups.filter((g) => g.values.length >= GROUP_MINIMUM);
+    if (shown.length < GROUPS_NEEDED)
+      return {
+        title: 'Score by flavor family',
+        sentence:
+          shown.length === 0
+            ? `Rate ${GROUP_MINIMUM} shots each with notes from two flavor families to compare.`
+            : `Rate ${GROUP_MINIMUM} shots with notes from another flavor family to compare.`,
+        chart: null,
+        basis: null
+      };
+    const rows = meanSigmaRows(shown);
+    const [top, second] = rows;
+    return {
+      title: top.top ? `${top.label} shots score highest` : 'No clear favorite flavor family',
+      sentence: top.top
+        ? `Shots with ${top.label.toLowerCase()} notes average ${statText(top.mean)} against ` +
+          `${statText(second.mean)} for ${second.label.toLowerCase()}.`
+        : 'Your flavor families score within half a point of each other.',
+      chart: {
+        kind: 'mean-sigma',
+        measure: 'Score',
+        rows,
+        axis: scoreAxis(Math.min(...rows.map((r) => r.mean - r.sigma)))
+      },
+      basis: [
+        'Average score ± 1 standard deviation · a shot with notes of two families counts in both',
+        careText(rows)
+      ]
+        .filter((p) => p !== null)
+        .join(' · ')
+    };
+  }
+};
 
 /** The weekly line needs 4 weeks with 2 rated shots each; a thinner week is a gap. */
 const WEEKS_NEEDED = 4;
@@ -460,15 +546,19 @@ export const INSIGHTS: readonly InsightDefinition[] = [
   scoreByProcess,
   scoreByOrigin,
   scoreByRoaster,
+  scoreByFamily,
   weeklyScore,
   bagReport,
   dialInSpeed,
   grindTime,
+  balanceRatio,
   shotTimeSpread,
   outOfLine,
   routineTime,
   featureOnOff,
   consistentBeans,
+  scoreByGrinder,
+  scoreByBasket,
   ratioSpread,
   flowSpread,
   brewingHours,
@@ -482,12 +572,14 @@ export function evaluateInsights(
   context: InsightContext,
   definitions: readonly InsightDefinition[] = INSIGHTS
 ): InsightCard[] {
-  return definitions.map((d) => {
-    const query = typeof d.query === 'function' ? d.query(context) : d.query;
-    return {
-      id: d.id,
-      topic: d.topic,
-      ...d.evaluate(query ? runQuery(facts, query, dimensions) : [], context, facts)
-    };
-  });
+  return definitions
+    .filter((d) => d.methods === undefined || d.methods.includes(context.method))
+    .map((d) => {
+      const query = typeof d.query === 'function' ? d.query(context) : d.query;
+      return {
+        id: d.id,
+        topic: d.topic,
+        ...d.evaluate(query ? runQuery(facts, query, dimensions) : [], context, facts)
+      };
+    });
 }
