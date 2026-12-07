@@ -1,5 +1,5 @@
 # Progress / handoff
-**Last updated:** 2026-12-02. **Latest release:** 1.5.0 (details in `CHANGELOG.md`).
+**Last updated:** 2026-12-02. **Latest release:** 2.1.0 (details in `CHANGELOG.md`).
 How things work: `docs/SPEC.md`.
 
 ## Current state
@@ -42,8 +42,8 @@ request template.
 
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
-1. Try single sign-on with a real provider (under "Not verified"), then release 2.0.0.
-2. Merge the 2.x stack bottom-up (#119 … automatic-backups), then release 2.1.0.
+1. Try single sign-on with a real provider (under "Not verified").
+2. Milestone 3.0: brew methods (cold brew, pour over), merged as a stack bottom-up.
 
 ## Known issues / limitations
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
