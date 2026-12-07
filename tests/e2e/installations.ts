@@ -40,6 +40,7 @@ export const ALONE = [
   'tab-single-sign-on.test.ts',
   'tab-tags.test.ts',
   'tab-update.test.ts',
+  'tab-motion.test.ts',
   // Runs in Safari's engine (the "safari" project), not Chrome's.
   'safari-shot.test.ts'
 ];

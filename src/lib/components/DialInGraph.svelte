@@ -56,7 +56,7 @@
           <line class="recipe" x1={x(i)} y1={TOP} x2={x(i)} y2={plotBottom} />
         {/if}
       {/each}
-      <polyline class="score" points={line} />
+      <polyline class="score draw" pathLength="1" points={line} />
       {#each graph.points as p, i (i)}
         {#if i === graph.points.length - 1}
           <circle class="last" cx={x(i)} cy={y(p.score)} r="6" />
@@ -202,5 +202,26 @@
     width: 0;
     height: 12px;
     border-left: 2px dashed var(--cherry);
+  }
+
+  /* The line draws itself from the oldest point when the graph appears. */
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 500ms ease-out both;
+  }
+
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .draw {
+      animation: none;
+    }
   }
 </style>

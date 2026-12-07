@@ -69,7 +69,11 @@
               ...run.toReversed().map(({ i, p }) => `${x(i)},${y(p.mean - p.sigma)}`)
             ].join(' ')}
           />
-          <polyline class="line" points={run.map(({ i, p }) => `${x(i)},${y(p.mean)}`).join(' ')} />
+          <polyline
+            class="line draw"
+            pathLength="1"
+            points={run.map(({ i, p }) => `${x(i)},${y(p.mean)}`).join(' ')}
+          />
         {:else}
           <line
             class="band-alone"
@@ -180,5 +184,26 @@
     font-weight: 600;
     line-height: 1.4;
     pointer-events: none;
+  }
+
+  /* The line draws itself from the oldest point when the graph appears. */
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 500ms ease-out both;
+  }
+
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .draw {
+      animation: none;
+    }
   }
 </style>

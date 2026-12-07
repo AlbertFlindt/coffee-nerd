@@ -41,6 +41,8 @@ request template.
   in the tests and at 412 × 915 in Chromium only.
 - The read-only API with a real Home Assistant: the README's REST sensor is written from Home
   Assistant's docs; the tests read the API with Playwright's request client.
+- Motion and feel (`docs/SPEC.md` §4.10) on the phone: the cross-fades, rolling numbers and buzz are
+  tried in Chromium at 412 × 915 only; whether the buzz is felt on the Pixel 8a is not checked.
 - Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
   Safari's engine (`tests/e2e/safari-shot.test.ts`); WebKit doesn't run on the Arch development machine.
 

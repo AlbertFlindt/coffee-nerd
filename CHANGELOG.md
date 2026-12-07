@@ -35,6 +35,15 @@ Milestone 3.0 on the way: more ways to brew.
 - **A read-only API for Home Assistant.** Settings › API token makes a token for your journal;
   `/api/v1/summary` answers with the bean on Home, its grams left and your last shot.
 
+### Changed
+- **Smoother to use.** Screens fade into each other with the tab bar standing still, a −/+ rolls
+  its new number in and gives a short buzz on Android, Save buzzes once, and graph lines draw
+  themselves in. Asking your phone for reduced motion turns the movement off.
+
+### Fixed
+- Home's row of graph chips fades out at the side with more chips instead of cutting one off, and
+  a bean's numbers in Library › Beans no longer start a new line with a dot.
+
 ## 2.1.0 (2026-12-07)
 
 Milestone 2.x on the way: a household shares one server. The first stable release since 1.5.0:

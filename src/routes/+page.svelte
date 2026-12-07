@@ -24,6 +24,7 @@
   import { lastShotWithWaiting, waitingFormQuery } from '#lib/domain/waiting.ts';
   import { takeSavedOnPhone, waiting } from '#lib/shot-queue.svelte.ts';
   import logo from '../../design-system/logo/coffee-nerd-mark.svg';
+  import { edgeFade } from '#lib/edge-fade.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -202,7 +203,7 @@
 
     <section class="graph" aria-label="Graphs">
       <form method="POST" action="?/graph" use:enhance={() => async () => {}}>
-        <div class="cn-tabs chips" role="tablist" aria-label="Graph">
+        <div class="cn-tabs chips" role="tablist" aria-label="Graph" use:edgeFade>
           {#each HOME_GRAPHS as g (g.id)}
             <button
               type="submit"
@@ -585,11 +586,30 @@
   .chips {
     display: flex;
     gap: 6px;
-    /* On a narrow phone the chips slide sideways rather than leave the card. */
+    /* On a narrow phone the chips slide sideways rather than leave the card, and the side with more
+       chips fades out (edge-fade.ts) so none looks cut off. */
     overflow-x: auto;
+    --fade-before: 0px;
+    --fade-after: 0px;
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      black var(--fade-before),
+      black calc(100% - var(--fade-after)),
+      transparent
+    );
     /* Each chip is 44 px tall to tap; the pill it shows stays 36 px, as screen 6 draws it, and the
        row takes no more room than before. */
     margin: -4px 0;
+  }
+
+  /* Set by edge-fade.ts, outside what Svelte can see. */
+  .chips:global([data-more-before]) {
+    --fade-before: 32px;
+  }
+
+  .chips:global([data-more-after]) {
+    --fade-after: 32px;
   }
 
   .chip {

@@ -1,9 +1,10 @@
 <script lang="ts">
   import '../app.css';
-  import { afterNavigate } from '$app/navigation';
+  import { afterNavigate, onNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { watchBack } from '#lib/back-closes.ts';
+  import { reducedMotion } from '#lib/motion.ts';
   import logo from '../../design-system/logo/coffee-nerd-mark.svg';
   import OfflineLine from '#lib/components/OfflineLine.svelte';
   import { keepForOffline, watchNetwork } from '#lib/offline-status.svelte.ts';
@@ -19,6 +20,16 @@
   onMount(() => watchWaiting(() => page.data.userId));
   // The phone's back gesture closes an open sheet or dialog before it leaves the page.
   onMount(watchBack);
+  // Screens cross-fade into each other where the browser can (View Transitions); the tab bar stays put.
+  onNavigate((navigation) => {
+    if (!document.startViewTransition || reducedMotion()) return;
+    return new Promise((ready) => {
+      document.startViewTransition(async () => {
+        ready();
+        await navigation.complete;
+      });
+    });
+  });
 </script>
 
 <svelte:head>

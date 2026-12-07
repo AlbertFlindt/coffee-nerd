@@ -37,3 +37,17 @@ body {
 }
 
 /* The pressed states live in the design system now (cn-tap, cn-tap-strong). */
+
+/* Lines break where they read well: headings balanced, other text without a lone last word. */
+.cn-root {
+  text-wrap: pretty;
+}
+.cn-root :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+/* A screen cross-fades into the next (+layout.svelte); the tab bar does not move. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}

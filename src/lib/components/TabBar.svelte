@@ -90,6 +90,8 @@
 <style>
   .bar {
     flex: none;
+    /* Stays in place while the screens cross-fade (+layout.svelte). */
+    view-transition-name: tab-bar;
   }
 
   /* Touch targets of at least 44 px (CLAUDE.md); icon and label stay centred. */

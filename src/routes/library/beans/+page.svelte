@@ -208,8 +208,13 @@
     font-weight: 700;
   }
 
+  .numbers > span {
+    position: relative;
+  }
+
   .dot {
-    margin-right: var(--space-1);
+    position: absolute;
+    left: calc(var(--space-2) * -1 - 2px);
   }
 
   .origin,
@@ -223,11 +228,14 @@
   }
 
   /* Dots with room around them keep the numbers apart; a long line wraps. */
+  /* A number that wraps starts its line without a dot: each dot sits in the gap before its number,
+     and the one in front of a line's first number falls outside the box and is clipped. */
   .numbers {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    column-gap: var(--space-2);
+    column-gap: var(--space-4);
+    overflow: hidden;
     margin-top: 6px;
     white-space: nowrap;
     font-size: 13px;
