@@ -151,7 +151,24 @@ Run `docker compose pull && docker compose up -d`. Your shots stay in the `data`
 
 **Passwords:** everyone changes their own in Settings › **Change password** (it asks for the current one). Someone who forgot theirs: the administrator taps their account in Administration › **Give a one-time password**, which signs out their devices; they sign in with it and choose a new one.
 
-**The administrator's own password, or a lockout:** `docker compose exec coffee-nerd node scripts/reset-password.mjs` on the server sets a new one for the administrator and signs out its devices. It can also reset another account (`… reset-password.mjs Bea`) when no administrator can sign in.
+**The administrator's own password, or a lockout:** `docker compose exec coffee-nerd node scripts/reset-password.mjs` on the server sets a new one for the administrator, signs out its devices and revokes its API token. It can also reset another account (`… reset-password.mjs Bea`) when no administrator can sign in.
+
+**Home Assistant:** Settings › **API token** makes a read-only token for your journal (shown once). The address on that page answers with the bean on Home, its grams left and your last shot as JSON. A REST sensor:
+
+```yaml
+rest:
+  - resource: http://coffee-nerd.local:3000/api/v1/summary
+    headers:
+      Authorization: !secret coffee_nerd_token # "Bearer cn_…"
+    scan_interval: 300
+    sensor:
+      - name: Coffee left
+        value_template: "{{ value_json.bean.gramsLeft }}"
+        unit_of_measurement: g
+      - name: Last shot
+        value_template: "{{ value_json.lastShot.brewedAt }}"
+        device_class: timestamp
+```
 
 **Start over:** stop the app and delete its `data` volume (`docker volume rm coffee-nerd_data`).
 

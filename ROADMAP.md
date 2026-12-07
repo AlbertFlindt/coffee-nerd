@@ -51,4 +51,4 @@ Goal: the journal works for cold brew and pour over, not only espresso.
 - [ ] A choice of units (degrees Fahrenheit, ounces).
 - [ ] Tablet layouts, a light theme, focus and hover styles, and a layout for small phones.
 - [ ] Measuring gear (scales, refractometers) and a marker for a burr change or recalibration.
-- [ ] A read-only API with a token per account, for Home Assistant (last shot, grams left).
+- [x] A read-only API with a token per account, for Home Assistant (last shot, grams left).

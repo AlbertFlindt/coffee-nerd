@@ -1,5 +1,5 @@
-// Sets a new password for an account and signs out its devices: the administrator's, or the account
-// named after the script (ignoring case).
+// Sets a new password for an account, signs out its devices and revokes its API token: the
+// administrator's, or the account named after the script (ignoring case).
 // On the server: docker compose exec coffee-nerd node scripts/reset-password.mjs [name]
 // Locally: DATABASE_PATH=./data/coffee-nerd.db node scripts/reset-password.mjs [name]
 // Reads the new password twice: hidden at a terminal, or as two lines on standard input.
@@ -76,6 +76,9 @@ db.transaction(() => {
     'update user set password_hash = ?, must_change_password = 0, updated_at = ? where id = ?'
   ).run(hash, now, account.id);
   db.prepare('delete from session where user_id = ?').run(account.id);
+  // Its API token too: it could read the journal. The table is there once the app has started 2.2.0.
+  if (db.prepare("select 1 from sqlite_master where name = 'api_token'").get())
+    db.prepare('delete from api_token where user_id = ?').run(account.id);
   // The emergency way in: password sign-in, if the administrator turned it off, is on again
   // (docs/SPEC.md §3, `server_settings`). The table is there once the app has started this version.
   if (db.prepare("select 1 from sqlite_master where name = 'server_settings'").get())
@@ -86,5 +89,7 @@ db.transaction(() => {
         )
         .run(now).changes > 0;
 })();
-console.log(`Password changed for ${account.name}. Every device of ${account.name} is signed out.`);
+console.log(
+  `Password changed for ${account.name}. Every device of ${account.name} is signed out, and its API token no longer works.`
+);
 if (turnedOn) console.log('Password sign-in was off and is on again.');

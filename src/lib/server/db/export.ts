@@ -23,7 +23,8 @@ import {
 
 /**
  * A copy of the whole database as one file, taken from a consistent snapshot while the app runs.
- * Sign-ins are removed and the copy is compacted, so not even their freed pages are left in it.
+ * Sign-ins and API tokens are removed and the copy is compacted, so not even their freed pages are
+ * left in it.
  */
 export function backupDatabase(db: Db): Buffer {
   const image = db.$client.serialize();
@@ -33,7 +34,14 @@ export function backupDatabase(db: Db): Buffer {
   image[19] = 1;
   const copy = new Database(image);
   try {
-    copy.exec('delete from session; vacuum');
+    copy.exec('delete from session');
+    // A database from before API tokens (migration 0013) has no table for them.
+    const tokens = copy
+      .prepare("select count(*) from sqlite_master where type = 'table' and name = 'api_token'")
+      .pluck()
+      .get();
+    if (tokens) copy.exec('delete from api_token');
+    copy.exec('vacuum');
     return copy.serialize();
   } finally {
     copy.close();

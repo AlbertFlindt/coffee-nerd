@@ -80,6 +80,21 @@ export const serverSettings = sqliteTable(
 );
 
 /** Sign-in sessions. `id` is the SHA-256 of the cookie token; the token itself is never stored. */
+/**
+ * An account's token for the read-only API (docs/SPEC.md §8): at most one. Only the SHA-256 of the token
+ * is kept, as for sessions; the token itself is shown once, when it is made.
+ */
+export const apiToken = sqliteTable('api_token', {
+  tokenHash: text('token_hash').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  createdAt: integer('created_at').notNull(),
+  /** The last request it answered; null until it is used. */
+  lastUsedAt: integer('last_used_at')
+});
+
 export const session = sqliteTable(
   'session',
   {

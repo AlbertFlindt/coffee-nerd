@@ -208,8 +208,8 @@ function checkCopy(copy: string, migrationsFolder: string): void {
       .pluck()
       .get() as number;
     if (admins === 0) throw new BackupProblem(RESTORE_PROBLEMS.noAccount);
-    // A backup has no sign-ins; a database copied by hand might.
-    db.$client.exec('delete from session');
+    // A backup has no sign-ins or API tokens; a database copied by hand might.
+    db.$client.exec('delete from session; delete from api_token');
   } catch (problem) {
     if (problem instanceof BackupProblem) throw problem;
     console.error('A backup could not be brought up to date', problem);
@@ -265,6 +265,6 @@ export function swapIn(
   }
   syncFolder(dirname(databasePath));
   const db = openDatabase(databasePath, migrationsFolder);
-  db.$client.exec('delete from session');
+  db.$client.exec('delete from session; delete from api_token');
   return { db, kept };
 }
