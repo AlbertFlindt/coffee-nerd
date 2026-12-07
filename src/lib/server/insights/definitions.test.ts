@@ -12,7 +12,8 @@ const home: InsightContext = {
   weeks: WEEKS,
   today: '2026-10-17',
   homeBean: { id: 'bean-guji', name: 'Guji Hambela' },
-  reportBean: { id: 'bean-guji', name: 'Guji Hambela', finished: false }
+  reportBean: { id: 'bean-guji', name: 'Guji Hambela', finished: false },
+  method: 'espresso'
 };
 const card = (id: string, facts: ShotFact[], context: InsightContext = home) =>
   evaluateInsights(facts, dimensions, context, INSIGHTS).find((c) => c.id === id)!;
@@ -484,5 +485,140 @@ describe('most consistent beans (screen 25)', () => {
     const tie = beans([...bean('A', [[7, 8, 7, 8, 7]]), ...bean('B', [[7, 8, 7, 8, 8]])]);
     expect(tie.title).toBe('No bean is clearly steadier');
     expect(tie.chart).toMatchObject({ rows: [{ top: false }, { top: false }] });
+  });
+});
+
+describe('score by grinder and by basket', () => {
+  it('names the grinder with the highest average, as the roaster card does', () => {
+    const result = card('score-by-grinder', [
+      ...shots(5, { grinderId: 'niche', grinderName: 'Niche Zero' }, [9, 8]),
+      ...shots(5, { grinderId: 'timemore', grinderName: 'Timemore 064S' }, [6, 7])
+    ]);
+    expect(result).toMatchObject({
+      topic: 'comparisons',
+      title: 'Niche Zero leads your grinders',
+      chart: { kind: 'mean-sigma', rows: [{ label: 'Niche Zero' }, { label: 'Timemore 064S' }] }
+    });
+  });
+
+  it('says what it needs with one grinder', () => {
+    expect(card('score-by-grinder', shots(5, {})).sentence).toBe(
+      'Rate 5 shots from another grinder to compare.'
+    );
+  });
+
+  it('a basket card for espresso; for pour over it compares filters', () => {
+    const baskets = [
+      ...shots(5, { basketId: 'vst', basketName: 'VST · 18 g' }, [9]),
+      ...shots(5, { basketId: 'stock', basketName: 'Stock · 18 g' }, [6])
+    ];
+    expect(card('score-by-basket', baskets).title).toBe('VST · 18 g leads your baskets');
+    const pourOver = { ...home, method: 'pour_over' as const };
+    expect(card('score-by-basket', [], pourOver)).toMatchObject({
+      title: 'Score by filter',
+      sentence: 'Rate 5 shots each from two filters to compare.'
+    });
+  });
+
+  it('a cold brew has no basket card', () => {
+    const coldBrew = { ...home, method: 'cold_brew' as const };
+    expect(card('score-by-basket', [], coldBrew)).toBeUndefined();
+  });
+});
+
+describe('score by flavor family', () => {
+  const family = (facts: ShotFact[]) => card('score-by-family', facts);
+
+  it('names the family whose shots score highest; a shot counts in each of its families', () => {
+    const result = family([
+      ...shots(5, { families: ['fruity'] }, [9, 8]),
+      ...shots(5, { families: ['nutty_roasty', 'sweet'] }, [6, 7]),
+      ...shots(4, { families: ['sweet'] }, [7])
+    ]);
+    expect(result).toMatchObject({
+      topic: 'like',
+      title: 'Fruity shots score highest',
+      sentence: 'Shots with fruity notes average 8.6 against 6.7 for sweet.',
+      chart: {
+        kind: 'mean-sigma',
+        rows: [
+          { label: 'Fruity', n: 5 },
+          { label: 'Sweet', n: 9 },
+          { label: 'Nutty & roasty', n: 5 }
+        ]
+      }
+    });
+  });
+
+  it('within half a point, no family leads; unrated shots and shots without notes are left out', () => {
+    const result = family([
+      ...shots(5, { families: ['fruity'] }, [8]),
+      ...shots(5, { families: ['floral'] }, [8, 7]),
+      ...shots(5, { families: ['fruity'], score: null }),
+      ...shots(5, { families: [] }, [2])
+    ]);
+    expect(result.title).toBe('No clear favorite flavor family');
+  });
+
+  it('says what it needs', () => {
+    expect(family(shots(3, { families: ['fruity'] })).sentence).toBe(
+      'Rate 5 shots each with notes from two flavor families to compare.'
+    );
+  });
+});
+
+describe('sour or bitter by ratio', () => {
+  const ratioCard = (facts: ShotFact[], context: InsightContext = home) =>
+    card('balance-ratio', facts, context);
+  const at = (ratio: number, balance: number | null) => fact({ ratio, balance });
+
+  it('a longer ratio moving the taste toward bitter, per 0.1 of ratio', () => {
+    const result = ratioCard([at(1800, -4), at(2000, -2), at(2200, 0), at(2400, 2)]);
+    expect(result).toMatchObject({
+      topic: 'dial-in',
+      title: 'Longer ratios taste more bitter',
+      sentence:
+        'On Guji Hambela, each 0.1 longer ratio moves the taste about 1 point toward bitter.',
+      chart: {
+        kind: 'scatter',
+        x: { measure: 'Ratio' },
+        y: { measure: 'Balance', axis: { from: -10, to: 10, labels: ['Sour', '0', 'Bitter'] } },
+        line: { slope: expect.closeTo(10, 6) }
+      }
+    });
+  });
+
+  it('a small slope is "barely"', () => {
+    expect(ratioCard([at(1800, 0), at(2000, 0), at(2400, 1)]).title).toBe(
+      'Ratio barely moves sour or bitter'
+    );
+  });
+
+  it('the ratio axis runs on whole tenths around ratios that fall between them', () => {
+    const result = ratioCard([at(1922, -1), at(2022, 0), at(2122, 1)]);
+    expect(result.chart).toMatchObject({
+      x: { axis: { from: 1.8, to: 2.3, ticks: [1.9, 2, 2.1, 2.2] } }
+    });
+  });
+
+  it('reads only the bean on Home, and shots with a balance', () => {
+    const result = ratioCard([
+      at(1800, -4),
+      at(2000, -2),
+      at(2400, null),
+      fact({ beanId: 'bean-kenya', ratio: 2400, balance: 4 })
+    ]);
+    expect(result.sentence).toBe(
+      'Taste 1 more shot of Guji Hambela to see how the ratio moves sour and bitter.'
+    );
+  });
+
+  it('needs two ratios, and a bean on Home', () => {
+    expect(ratioCard([at(2000, 0), at(2000, 1), at(2000, -1)]).sentence).toBe(
+      'Taste Guji Hambela at two ratios to see how the ratio moves sour and bitter.'
+    );
+    expect(ratioCard([], { ...home, homeBean: null }).sentence).toBe(
+      'Add a bean on Home to see how the ratio moves sour and bitter.'
+    );
   });
 });

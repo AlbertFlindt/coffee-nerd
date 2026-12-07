@@ -21,6 +21,8 @@ Milestone 3.0 on the way: more ways to brew.
 - **Home, the Journal and Insights per method.** Home follows the method you brewed last with the
   bean; Journal rows and the shot detail show a brew's water and steep time; Insights show one
   method at a time, with a choice when you brew more than one.
+- **More Insights cards:** score by flavor family, sour or bitter by ratio, and score by grinder
+  and by basket (or filter, for pour over).
 
 ## 2.1.0 (2026-12-07)
 

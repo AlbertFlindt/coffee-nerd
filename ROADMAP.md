@@ -45,7 +45,7 @@ Goal: the journal works for cold brew and pour over, not only espresso.
 ## Later
 - [ ] AeroPress and French press, on what 3.0 builds.
 - [ ] Households: share Library items between accounts (the `shared` columns are in place).
-- [ ] More Insights cards: grind vs. time, sour/bitter vs. ratio, flavor families, grinders and
+- [x] More Insights cards: grind vs. time, sour/bitter vs. ratio, flavor families, grinders and
       baskets (score by roaster is built).
 - [ ] Tap to type on the Setup sheet and pressure profile rows (−/+ only: 18 taps to 9.0 bar).
 - [ ] A choice of units (degrees Fahrenheit, ounces).

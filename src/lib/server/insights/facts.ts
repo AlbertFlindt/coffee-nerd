@@ -6,7 +6,8 @@ import { localDate, localHour, ratio, roastAgeDays } from '../../domain/bean';
 import type { SetupSnapshot } from '../../domain/schemas';
 import type { Thousandths } from '../../domain/units';
 import type { Queryable } from '../db/client';
-import { gear, prepStep, shotFacts } from '../db/schema';
+import { gear, prepStep, shotFacts, shotTag, tag } from '../db/schema';
+import { FAMILIES, type Family } from '../../domain/tags';
 import type { DimensionContext } from './registry';
 
 export type ShotFact = {
@@ -50,6 +51,8 @@ export type ShotFact = {
   countryCode: string | null;
   roaster: string | null;
   roastLevel: 'light' | 'medium_light' | 'medium' | 'dark' | null;
+  /** The flavor families of the shot's notes, each once, in the Tags screen's order; empty without notes. */
+  families: Family[];
   /** How many shots the recipe has, for "reused recipes only". */
   recipeShots: number;
   setup: SetupSnapshot;
@@ -89,10 +92,22 @@ export function loadShotFacts(
     .where(and(...where))
     .orderBy(asc(shotFacts.brewedAt), asc(shotFacts.shotId))
     .all();
+  // Each shot's flavor families, from its notes (archived notes included: they were tasted).
+  const familiesOf = new Map<string, Set<Family>>();
+  for (const { shotId, family } of db
+    .select({ shotId: shotTag.shotId, family: tag.family })
+    .from(shotTag)
+    .innerJoin(tag, eq(tag.id, shotTag.tagId))
+    .where(eq(tag.ownerId, ownerId))
+    .all())
+    familiesOf.set(shotId, (familiesOf.get(shotId) ?? new Set()).add(family));
+  const ordered = (shotId: string) =>
+    FAMILIES.map((f) => f.family).filter((f) => familiesOf.get(shotId)?.has(f));
   return rows.map(({ roastDate, ...row }) => {
     const localDay = localDate(row.brewedAt, timeZone);
     return {
       ...row,
+      families: ordered(row.shotId),
       localDay,
       week: mondayOf(localDay),
       localHour: localHour(row.brewedAt, timeZone),

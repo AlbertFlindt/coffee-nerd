@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Grind against shot time (Insights, built without a design, drawn like Home's Time vs. yield):
-  // one point per shot, grind across and time up, and the line that follows most shots. Shot time is
+  // Grind against shot time, and ratio against balance (Insights, built without a design, drawn like
+  // Home's Time vs. yield): one point per shot, grind (or ratio) across and time (or balance) up, and the line that follows most shots. Shot time is
   // a measure, not a score: the line is cream, the points secondary. Tapping a point shows its numbers,
   // and those of every shot drawn on top of it (shots at one grind often are).
   import { decimalText, statText, type Chart } from '../domain/insights';
@@ -59,9 +59,12 @@
 <div class="chart" bind:clientWidth={width}>
   {#if width > 0}
     <svg {width} height={HEIGHT} viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label}>
-      {#each yAxis.ticks as tick (tick)}
+      {#each yAxis.ticks as tick, i (tick)}
         <line class="grid" x1={LEFT} y1={y(tick)} x2={width - RIGHT} y2={y(tick)} />
-        <text class="caption" x="0" y={y(tick) + 4}>{tick} {chart.y.unit}</text>
+        <!-- A named scale (balance: Sour … Bitter) shows its words in place of numbers. -->
+        <text class="caption" x="0" y={y(tick) + 4}
+          >{yAxis.labels?.[i] ?? `${tick} ${chart.y.unit}`}</text
+        >
       {/each}
       {#each xAxis.ticks as tick (tick)}
         <line class="grid" x1={x(tick)} y1={TOP} x2={x(tick)} y2={HEIGHT - BOTTOM} />

@@ -1,13 +1,14 @@
 // A shot history for Insights' screenshots and tests (screens 23–25): 214 shots on 9 beans
 // over the last 13 weeks, 96 of them rated, shaped like the designed numbers (more rated naturals and
-// Ethiopians, scores rising and steadying over time, a Light roast routine on Guji's best recipe).
+// Ethiopians, scores rising and steadying over time, a Light roast routine on Guji's best recipe), with
+// flavor notes by process, a balance that follows the ratio, and a second grinder and basket.
 // Development and screenshots only, like the reference setup. Deterministic: the same `now`
 // always gives the same history.
 import { localDate } from '../../domain/bean';
 import type { SetupSnapshot } from '../../domain/schemas';
 import type { Db } from './client';
 import { newId } from './ids';
-import { bean, routine } from './schema';
+import { bean, gear, routine, tag } from './schema';
 import { REFERENCE, type SeededIds } from './seed';
 import { saveShot } from './shots';
 import { and, eq, ne } from 'drizzle-orm';
@@ -175,6 +176,34 @@ export function seedShotHistory(db: Db, ids: SeededIds, now: number): void {
           ]
         };
 
+  // A second grinder and basket for the Kenyan and Colombian beans, to compare by grinder and basket;
+  // Guji keeps the reference ones, so its Dial-in cards read one dial.
+  const copyOf = (id: string, name: string) => {
+    const original = db.select().from(gear).where(eq(gear.id, id)).get()!;
+    const copy = newId(start);
+    db.insert(gear)
+      .values({ ...original, id: copy, name, createdAt: start, updatedAt: start })
+      .run();
+    return copy;
+  };
+  const secondGrinder = copyOf(ids.grinderId, 'Comandante C40');
+  const secondBasket = copyOf(ids.basketId, 'IMS · 18 g');
+  const onSecond = (b: HistoryBean | null) => b !== null && ['KE', 'CO'].includes(b.countryCode);
+  // A rated shot's flavor note, by the bean's process: naturals taste fruity (Guji is one).
+  const tagId = (name: string) =>
+    db
+      .select({ id: tag.id })
+      .from(tag)
+      .where(and(eq(tag.ownerId, ids.userId), eq(tag.name, name)))
+      .get()!.id;
+  const NOTE = {
+    natural: tagId('Berry'),
+    washed: tagId('Jasmine'),
+    honey: tagId('Caramel'),
+    none: tagId('Nutty')
+  };
+  const noteOf = (b: HistoryBean | null) => (b ? NOTE[b.process ?? 'none'] : NOTE.natural);
+
   // Each shot's bean, in brewing order: the other beans spread over the weeks, Guji throughout and last.
   const order: (HistoryBean | null)[] = [];
   for (const b of BEANS) for (let i = 0; i < b.shots; i++) order.push(b);
@@ -253,6 +282,9 @@ export function seedShotHistory(db: Db, ids: SeededIds, now: number): void {
         (27.9 + (1600 - grind) / 25 + random.normal() * (routineId === lightRoast ? 2.1 : 1.4)) * 10
       ) * 100;
 
+    // A longer ratio tastes more bitter: about a point of balance per gram of yield over 36 g.
+    const yieldValue = 36000 + Math.round(random.normal() * 8) * 100;
+    const balance = Math.max(-10, Math.min(10, Math.round((yieldValue - 36000) / 1000)));
     saveShot(
       db,
       ids.userId,
@@ -260,18 +292,18 @@ export function seedShotHistory(db: Db, ids: SeededIds, now: number): void {
         id: newId(brewedAt),
         beanId,
         machineId: ids.machineId,
-        grinderId: ids.grinderId,
-        basketId: ids.basketId,
+        grinderId: onSecond(b) ? secondGrinder : ids.grinderId,
+        basketId: onSecond(b) ? secondBasket : ids.basketId,
         routineId,
         grind,
         dose: 18000,
         setup: { features: { ...REFERENCE.myFeatures }, routine: routineSnapshot(routineId) },
-        yield: 36000 + Math.round(random.normal() * 8) * 100,
+        yield: yieldValue,
         time,
         taste: rated
-          ? { score: tasted, balance: 0, body: null, sweetness: null, aftertaste: null }
+          ? { score: tasted, balance, body: null, sweetness: null, aftertaste: null }
           : { score: null, balance: null, body: null, sweetness: null, aftertaste: null },
-        tagIds: [],
+        tagIds: rated ? [noteOf(b)] : [],
         notes: null,
         brewedAt
       },
