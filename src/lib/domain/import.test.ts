@@ -245,6 +245,18 @@ describe('readImport', () => {
     expect(read(swapped).ok).toBe(false);
   });
 
+  it('a recipe whose method is not the one its brewer brews is refused', () => {
+    const coldBrewOnAMachine = file();
+    (coldBrewOnAMachine.recipes[0] as { method: string }).method = 'cold_brew';
+    expect(read(coldBrewOnAMachine).ok).toBe(false);
+  });
+
+  it('a recipe with a method the app does not know is refused', () => {
+    const unknown = file();
+    (unknown.recipes[0] as { method: string }).method = 'siphon';
+    expect(read(unknown).ok).toBe(false);
+  });
+
   it('two flavor notes with the same name, ignoring case, are refused', () => {
     const twice = file();
     twice.flavorNotes.push({

@@ -34,8 +34,8 @@ Minor releases before 3.0.
 
 ## 3.0: More ways to brew
 Goal: the journal works for cold brew and pour over, not only espresso.
-- [ ] A brew method on the recipe (`recipe.method` is in place). It goes into the fingerprint,
-      so recipe identity changes: agree the migration first. Espresso stays the default.
+- [x] A brew method on the recipe, from the brewer's gear kind. It goes into the fingerprint only
+      when it is not espresso, so no recipe changes identity and nothing is migrated.
 - [ ] Cold brew: ratio, steep time in hours, in the fridge or at room temperature, diluted or
       not. A brewer (jar, toddy) as gear.
 - [ ] Pour over: bloom (water and time), pours, total time, water temperature. Dripper and

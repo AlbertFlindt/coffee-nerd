@@ -2,11 +2,14 @@
 // It runs in the browser while the form changes and again on the server on save (docs/SPEC.md §4.1).
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { DEFAULT_METHOD, type BrewMethod } from './method';
 import type { FeatureValue, SetupSnapshot } from './schemas';
 import type { Thousandths } from './units';
 
 /** Everything that makes a recipe what it is, plus the machine (the matching scope) for describing changes. */
 export type RecipeIdentity = {
+  /** Absent means espresso, the default. */
+  method?: BrewMethod;
   machineId: string;
   grinderId: string;
   basketId: string | null;
@@ -29,13 +32,17 @@ export function sameDose(a: Thousandths, b: Thousandths): boolean {
  * on/value/pressure/choice (sorted by key), and each routine step's id and value in order. Labels, units
  * and names are left out; a switched-off feature counts only as "off". Bean and machine are the
  * matching scope and are not included. The dose is left out too: a recipe is its fingerprint plus a
- * dose, matched within 0.2 g. Changing what goes in here changes recipe identity.
+ * dose, matched within 0.2 g. The brew method goes first, but only when it is not espresso, so every
+ * espresso recipe keeps the fingerprint it had before brew methods. Changing what goes in here
+ * changes recipe identity.
  */
 export function recipeFingerprint(recipe: RecipeIdentity): string {
   const features = Object.keys(recipe.setup.features)
     .sort()
     .map((key) => [key, featureIdentity(recipe.setup.features[key])]);
+  const method = recipe.method ?? DEFAULT_METHOD;
   const canonical = [
+    ...(method === DEFAULT_METHOD ? [] : [['method', method]]),
     ['grinder', recipe.grinderId],
     ['basket', recipe.basketId],
     ['routine', recipe.routineId],
@@ -57,10 +64,12 @@ function stepIdentity(recipe: RecipeIdentity): unknown[] {
 
 /**
  * What differs between this recipe and the last shot's recipe, as words for the recipe tag, in a
- * fixed order: grind, dose, machine, grinder, basket, routine, then features by their current label.
+ * fixed order: method, grind, dose, machine, grinder, basket, routine, then features by their current label.
  */
 export function describeChange(current: RecipeIdentity, last: RecipeIdentity): string[] {
   const changes: string[] = [];
+  if ((current.method ?? DEFAULT_METHOD) !== (last.method ?? DEFAULT_METHOD))
+    changes.push('method');
   if (current.grind !== last.grind) changes.push('grind');
   if (!sameDose(current.dose, last.dose)) changes.push('dose');
   if (current.machineId !== last.machineId) changes.push('machine');

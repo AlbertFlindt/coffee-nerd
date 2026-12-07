@@ -16,7 +16,7 @@ query system and the offline queue. Release history is in `CHANGELOG.md`; open w
 6. **Everything a person creates belongs to their account** (`owner_id`). Library items also carry `shared` (off by default, no UI yet).
 7. **Things that shots point to are archived, not deleted** (`archived_at`). Archived beans, gear, steps and routines disappear from pickers, but past shots keep their links. Gear and routines that My setup uses cannot be archived. A bean that no shot points to can be deleted.
 8. **Times are stored in UTC** (milliseconds). The user's time zone decides what "Today" and "this week" mean; weeks start on Monday (ISO weeks).
-9. **Brew method is recorded from day one.** Recipes carry `method` (only `espresso` for now), so pour-over later is an addition, not a migration.
+9. **Every recipe has a brew method** (`espresso`, `cold_brew`, `pour_over`): the kind of gear in its brewer slot decides it (a machine brews espresso). It is part of the recipe's identity, but only when it is not espresso, so every recipe from before brew methods kept its fingerprint and nothing was migrated (§3, `recipe`).
 
 ---
 
@@ -212,8 +212,8 @@ A routine is a straight line, so an ordered list matches it exactly. Editing a r
 | Column | Notes |
 |---|---|
 | `id`, `owner_id` | |
-| `method` | `espresso` |
-| `bean_id`, `machine_id` | the matching scope |
+| `method` | `espresso`, `cold_brew` or `pour_over`; the brewer's gear kind decides it, never the browser |
+| `bean_id`, `machine_id` | the matching scope; `machine_id` is the brewer, whatever the method |
 | `grinder_id`, `basket_id`, `routine_id` | basket and routine can be empty (e.g. a bean-to-cup machine) |
 | `grind`, `dose` | the dose of the recipe's first shot; shots within 0.2 g of it belong to it |
 | `setup` | JSON snapshot (below) |
@@ -240,7 +240,7 @@ A routine is a straight line, so an ordered list matches it exactly. Editing a r
 }
 ```
 
-**Fingerprint** = SHA-256 of a canonical (sorted, fixed-format) list of: grinder, basket, routine, grind, every feature's `key` with its `on`/`value`/`pressure`/`choice`, and every routine step's `stepId` and `value` in order. **Labels, units and names are left out**, so renaming a feature or step never creates a new recipe. A switched-off feature counts only as "off", whatever value it had. The dose is left out: it is matched within 0.2 g instead (§4.1).
+**Fingerprint** = SHA-256 of a canonical (sorted, fixed-format) list of: the brew method (only when it is not espresso, so espresso recipes kept the fingerprints they had before methods existed), grinder, basket, routine, grind, every feature's `key` with its `on`/`value`/`pressure`/`choice`, and every routine step's `stepId` and `value` in order. **Labels, units and names are left out**, so renaming a feature or step never creates a new recipe. A switched-off feature counts only as "off", whatever value it had. The dose is left out: it is matched within 0.2 g instead (§4.1).
 
 ### `shot`
 | Column | Notes |
@@ -273,7 +273,7 @@ These are real tables rather than JSON on purpose: usage counts are one query, a
 2. It looks the fingerprint up among this bean's recipes on this machine (cached on the phone, so it also works offline).
    **Dose:** a recipe matches when the fingerprint is equal and its dose is within 0.2 g (200 thousandths) of the form's; the closest dose wins, and on a tie the recipe brewed most recently (then the one made first). A new recipe takes the shot's dose. The shot stores its own exact dose. Databases from before dose matching are matched again once when the server starts (`PRAGMA user_version` 1): in order of creation, a recipe within 0.2 g of an earlier one with the same new fingerprint gives it its shots and Brew next mark and is deleted.
 3. **Found** → "Recipe reused N×" (N = the recipe's shot count). The faint previous-score marker is the score of that recipe's latest rated shot.
-4. **Not found** → "New recipe · grind changed": the form is compared field by field with the recipe of **this bean's last shot** to name what changed (grind, dose, machine, grinder, basket, routine, or a feature by its label); with several changes, the first two are named and the rest counted, in the order grind, dose, machine, grinder, basket, routine, features; with nothing to name, just "New recipe".
+4. **Not found** → "New recipe · grind changed": the form is compared field by field with the recipe of **this bean's last shot** to name what changed (method, grind, dose, machine, grinder, basket, routine, or a feature by its label); with several changes, the first two are named and the rest counted, in the order method, grind, dose, machine, grinder, basket, routine, features; with nothing to name, just "New recipe".
 5. **On save** the server recomputes the fingerprint itself (it never trusts the browser's), then finds or creates the recipe and saves the shot, in one transaction. Flavor notes added on the Tasting tab are created in that transaction too, in the family Other, or matched to an existing note ignoring case.
 6. **Editing a shot** runs step 5 again. The shot may move to another recipe. A recipe left with no shots is removed, unless it is marked Brew next. **Deleting a shot** does the same for its recipe, in the same transaction.
 
@@ -309,7 +309,7 @@ A chip row picks one of four graphs for the bean on Home; the choice is kept in 
 Settings › **Export everything** writes all the account holds as JSON: every row of §3 except the account itself, sign-ins and the tag merge records, archived rows included, with the ids kept so the links hold. Quantities are decimals in their units (thousandths divided by 1000, also inside JSON values), times are UTC in ISO 8601. Importing reads such a file back, for moving to a new server: **Move my journal** when creating the account, or Settings › **Import everything**:
 - Into an **empty journal** (no gear, beans, puck prep steps, routines or shots) the file is taken whole, and the new account's built-in flavor notes give way to the file's.
 - Into a journal with content it **adds what isn't here yet**: rows whose id is already here are skipped (an id that belongs to another account stops the import), a tag with the same name (case ignored) and a recipe with the same bean, machine, fingerprint and dose are the one already here, and the file's shots link to them. My setup, the −/+ steps, the time zone and Brew next stay as they are. Importing the same file twice adds nothing.
-- The file's rows keep their ids and times. Decimals go back to thousandths, every JSON value is checked with the schema the app saves it with, and each recipe's fingerprint is worked out again (§4.1), never read from the file.
+- The file's rows keep their ids and times. Decimals go back to thousandths, every JSON value is checked with the schema the app saves it with, and each recipe's fingerprint is worked out again (§4.1), never read from the file. A recipe whose method is not the one its brewer brews is refused.
 - Every link must point to a row of the right kind in the same file (a recipe's grinder is a grinder), recipe identities and flavor note names must be unique, and taste values in range. Otherwise nothing is imported and the file is called "not an export, or changed after the export".
 - Into an empty journal, My setup, the −/+ steps, the time zone and Brew next come from the file; the account's name and password stay. One transaction: an import that fails changes nothing, and on first run makes no account.
 - The request size: the Docker image accepts files up to 16 MB (`BODY_SIZE_LIMIT`, about 20,000 shots); `node build` alone accepts 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
@@ -371,4 +371,3 @@ Topics in order: What I like, Progress, Dial-in, Comparisons, Numbers. A card wi
 - Measuring gear such as scales and refractometers — a new gear kind plus result fields.
 - Burr change and recalibration markers — a dated `gear_event` table.
 - Household sharing — the `shared` columns are in place; rules and UI are not.
-- Other brew methods — `recipe.method` is in place; each method gets its own setup shape.

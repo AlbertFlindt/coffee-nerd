@@ -293,3 +293,26 @@ describe('recipeTagText', () => {
     expect(recipeTagText({ kind: 'new', changes: [] })).toBe('New recipe');
   });
 });
+
+describe('brew method in the fingerprint', () => {
+  it('an espresso recipe keeps the fingerprint it had before brew methods', () => {
+    // The digest of `base` before `method` existed: espresso recipes must keep their identity.
+    const before = '9a5b27a4ea78050a51bd8ce8edbd22d367d2478de5bcd4b3c7939ab0a6eb2985';
+    expect(recipeFingerprint(base)).toBe(before);
+    expect(recipeFingerprint({ ...base, method: 'espresso' })).toBe(before);
+  });
+
+  it('the same setup brewed by another method is another recipe', () => {
+    const espresso = recipeFingerprint(base);
+    const coldBrew = recipeFingerprint({ ...base, method: 'cold_brew' });
+    const pourOver = recipeFingerprint({ ...base, method: 'pour_over' });
+    expect(new Set([espresso, coldBrew, pourOver]).size).toBe(3);
+  });
+
+  it('a change of method is named first among the changes', () => {
+    expect(describeChange({ ...base, method: 'pour_over', grind: 1500 }, base)).toEqual([
+      'method',
+      'grind'
+    ]);
+  });
+});

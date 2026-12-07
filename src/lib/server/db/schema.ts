@@ -12,6 +12,7 @@ import {
   text,
   uniqueIndex
 } from 'drizzle-orm/sqlite-core';
+import { BREW_METHODS } from '../../domain/method';
 import type {
   BasketSpec,
   FeatureValue,
@@ -206,9 +207,7 @@ export const recipe = sqliteTable(
   {
     id: id(),
     ownerId: owner(),
-    method: text('method', { enum: ['espresso'] })
-      .notNull()
-      .default('espresso'),
+    method: text('method', { enum: BREW_METHODS }).notNull().default('espresso'),
     beanId: text('bean_id')
       .notNull()
       .references(() => bean.id),
