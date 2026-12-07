@@ -34,8 +34,27 @@ export function methodOfBrewer(kind: string): BrewMethod | null {
   return found ? (found[0] as BrewMethod) : null;
 }
 
-/** Features that sit on the form as value cards instead of on the Setup sheet. */
-const CARD_KEYS: ReadonlySet<string> = new Set(['water', 'steep_time']);
+/** Features that sit on the form as value cards instead of on the Setup sheet, in order. */
+const CARDS: Record<BrewMethod, string[]> = {
+  espresso: [],
+  cold_brew: ['water', 'steep_time'],
+  pour_over: ['water']
+};
+
+/** The method's features shown as value cards after grind and dose. */
+export function cardFeatures(method: BrewMethod): string[] {
+  return CARDS[method];
+}
+
+/** Espresso and pour over keep how long they ran; a cold brew's steep time is part of its recipe. */
+export function hasTime(method: BrewMethod): boolean {
+  return method !== 'cold_brew';
+}
+
+/** What holds the coffee in the recipe's basket slot: a basket for espresso, a filter for pour over. */
+export function holderKind(method: BrewMethod): 'basket' | 'filter' | null {
+  return method === 'espresso' ? 'basket' : method === 'pour_over' ? 'filter' : null;
+}
 
 const feature = (
   key: string,
@@ -64,8 +83,29 @@ const FEATURES: Record<BrewMethod, FeatureDefinition[]> = {
     }),
     feature('diluted', 'Diluted', { kind: 'toggle' }, true)
   ],
-  // Comes with the dripper.
-  pour_over: []
+  pour_over: [
+    feature('water', 'Water', { kind: 'number', unit: 'g', step: 5000, min: 10000 }),
+    {
+      ...feature('temperature', 'Water temperature', {
+        kind: 'number',
+        unit: '°C',
+        step: 1000,
+        min: 70000,
+        max: 100000
+      }),
+      // The Setup sheet shows it on its own row, as a machine's temperature.
+      builtIn: true
+    },
+    feature('bloom_water', 'Bloom', { kind: 'number', unit: 'g', step: 5000, min: 5000 }, true),
+    feature('bloom_time', 'Bloom time', { kind: 'seconds', step: 5000, min: 5000 }, true),
+    feature('pours', 'Pours', {
+      kind: 'choice',
+      options: [1, 2, 3, 4, 5, 6].map((n) => ({
+        id: String(n),
+        label: n === 1 ? '1 pour' : `${n} pours`
+      }))
+    })
+  ]
 };
 
 /** A method's own features, in order; espresso has none (they come from the machine). */
@@ -75,7 +115,7 @@ export function methodFeatures(method: BrewMethod): FeatureDefinition[] {
 
 /** The features a method shows on the Setup sheet: its own, without those on the form's cards. */
 export function setupFeatures(method: BrewMethod): FeatureDefinition[] {
-  return FEATURES[method].filter((f) => !CARD_KEYS.has(f.key));
+  return FEATURES[method].filter((f) => !CARDS[method].includes(f.key));
 }
 
 /** Where a first brew of a method starts, without an earlier one to copy (§4.2). */
@@ -91,6 +131,17 @@ export function methodStart(method: BrewMethod): {
         steep_time: { label: 'Steep', unit: 'h', on: true, value: 18000 },
         steep_place: { label: 'Steeps', on: true, choice: 'fridge' },
         diluted: { label: 'Diluted', on: false }
+      }
+    };
+  if (method === 'pour_over')
+    return {
+      dose: 15000,
+      features: {
+        water: { label: 'Water', unit: 'g', on: true, value: 250000 },
+        temperature: { label: 'Water temperature', unit: '°C', on: true, value: 94000 },
+        bloom_water: { label: 'Bloom', unit: 'g', on: true, value: 45000 },
+        bloom_time: { label: 'Bloom time', on: true, value: 40000 },
+        pours: { label: 'Pours', on: true, choice: '3' }
       }
     };
   return { dose: 18000, features: {} };

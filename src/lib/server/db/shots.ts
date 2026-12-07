@@ -4,7 +4,7 @@
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { shouldAutoFinish } from '../../domain/bean';
-import { methodFeatures, methodOfBrewer, type BrewMethod } from '../../domain/method';
+import { holderKind, methodFeatures, methodOfBrewer, type BrewMethod } from '../../domain/method';
 import { recipeFingerprint } from '../../domain/fingerprint';
 import { closestDose } from '../../domain/shot-form';
 import {
@@ -335,7 +335,7 @@ function validate(
   const owned = and(eq(bean.id, input.beanId), eq(bean.ownerId, ownerId));
   if (!tx.select({ id: bean.id }).from(bean).where(owned).get()) problems.push('bean: not found');
 
-  const ownGear = (id: string, kind: 'machine' | 'grinder' | 'basket') => {
+  const ownGear = (id: string, kind: 'grinder' | 'basket' | 'filter') => {
     const row = tx
       .select()
       .from(gear)
@@ -356,9 +356,11 @@ function validate(
   const method = brewer ? methodOfBrewer(brewer.kind) : null;
   if (!brewer || !method) problems.push('machine: not found');
   ownGear(input.grinderId, 'grinder');
-  if (input.basketId !== null) {
-    if (method === 'espresso') ownGear(input.basketId, 'basket');
-    else problems.push('basket: only espresso has a basket');
+  // The basket slot holds a basket for espresso, a filter for pour over; cold brew has neither.
+  if (input.basketId !== null && method) {
+    const holder = holderKind(method);
+    if (holder) ownGear(input.basketId, holder);
+    else problems.push('basket: this brew method has no basket or filter');
   }
   if (method && method !== 'espresso' && input.routineId !== null)
     problems.push('routine: only espresso has puck prep');

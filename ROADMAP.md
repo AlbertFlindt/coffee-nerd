@@ -38,7 +38,7 @@ Goal: the journal works for cold brew and pour over, not only espresso.
       when it is not espresso, so no recipe changes identity and nothing is migrated.
 - [x] Cold brew: ratio, steep time in hours, in the fridge or at room temperature, diluted or
       not. A brewer (jar, toddy) as gear.
-- [ ] Pour over: bloom (water and time), pours, total time, water temperature. Dripper and
+- [x] Pour over: bloom (water and time), pours, total time, water temperature. Dripper and
       filter as gear.
 - [ ] Home, the Journal and Insights per method.
 

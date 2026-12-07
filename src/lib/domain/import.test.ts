@@ -13,6 +13,7 @@ const RECIPE = '019a0000-0000-7000-8000-000000000007';
 const SHOT = '019a0000-0000-7000-8000-000000000008';
 const REBUY = '019a0000-0000-7000-8000-000000000009';
 const BREWER = '019a0000-0000-7000-8000-00000000000a';
+const FILTER = '019a0000-0000-7000-8000-00000000000b';
 const AT = '2026-10-30T06:00:00.000Z';
 const times = { createdAt: AT, updatedAt: AT };
 const library = { shared: false, archivedAt: null };
@@ -272,6 +273,40 @@ describe('readImport', () => {
     const withPrep = structuredClone(coldBrew);
     withPrep.recipes[0].routineId = ROUTINE;
     expect(read(withPrep).ok).toBe(false);
+  });
+
+  it('a pour over recipe takes a filter where espresso takes a basket', () => {
+    const pourOver = file();
+    (pourOver.gear as unknown[]).push(
+      { id: BREWER, kind: 'dripper', name: 'V60', spec: { type: 'cone' }, ...library, ...times },
+      {
+        id: FILTER,
+        kind: 'filter',
+        name: 'Hario paper',
+        spec: { material: 'paper' },
+        ...library,
+        ...times
+      }
+    );
+    Object.assign(pourOver.recipes[0], {
+      method: 'pour_over',
+      machineId: BREWER,
+      basketId: FILTER,
+      routineId: null,
+      setup: { features: {}, routine: null }
+    });
+    expect(read(pourOver).ok).toBe(true);
+    const espressoWithFilter = file();
+    (espressoWithFilter.gear as unknown[]).push({
+      id: FILTER,
+      kind: 'filter',
+      name: 'Hario paper',
+      spec: { material: 'paper' },
+      ...library,
+      ...times
+    });
+    espressoWithFilter.recipes[0].basketId = FILTER as never;
+    expect(read(espressoWithFilter).ok).toBe(false);
   });
 
   it('a recipe with a method the app does not know is refused', () => {

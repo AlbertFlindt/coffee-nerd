@@ -2,7 +2,9 @@
 import type {
   BasketSpec,
   BrewerSpec,
+  DripperSpec,
   FeatureDefinition,
+  FilterSpec,
   GrinderSpec,
   MachineSpec
 } from './schemas';
@@ -66,6 +68,19 @@ export const BREWER_TYPE = { jar: 'Jar', toddy: 'Toddy', other: 'Other' };
 /** "Cold brew · Jar"; a brewer of another type is just "Cold brew". */
 export function brewerSummary(spec: BrewerSpec): string {
   return spec.type === 'other' ? 'Cold brew' : `Cold brew · ${BREWER_TYPE[spec.type]}`;
+}
+
+export const DRIPPER_TYPE = { cone: 'Cone', flat: 'Flat bottom', other: 'Other' };
+export const FILTER_MATERIAL = { paper: 'Paper', cloth: 'Cloth', metal: 'Metal' };
+
+/** "Pour over · Cone"; a dripper of another shape is just "Pour over". */
+export function dripperSummary(spec: DripperSpec): string {
+  return spec.type === 'other' ? 'Pour over' : `Pour over · ${DRIPPER_TYPE[spec.type]}`;
+}
+
+/** "Pour over · Paper". */
+export function filterSummary(spec: FilterSpec): string {
+  return `Pour over · ${FILTER_MATERIAL[spec.material]}`;
 }
 
 /** "Fits Lelit Bianca" for the machines whose group size matches; null without a diameter. */
@@ -144,7 +159,9 @@ export const NEW_GEAR = {
     shotSize: 'double',
     diameterMm: 58000
   }),
-  brewer: (): BrewerSpec => ({ type: 'jar' })
+  brewer: (): BrewerSpec => ({ type: 'jar' }),
+  dripper: (): DripperSpec => ({ type: 'cone' }),
+  filter: (): FilterSpec => ({ material: 'paper' })
 };
 
 const NUMBER = String.raw`\d+(?:[.,]\d+)?`;

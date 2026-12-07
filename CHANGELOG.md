@@ -15,6 +15,9 @@ Milestone 3.0 on the way: more ways to brew.
   Espresso · Cold brew. A cold brew keeps its grind, coffee, water, steep time in hours, whether it
   steeps in the fridge or at room temperature, and whether it is diluted; the ratio is water to
   coffee. The next cold brew starts from your last one, and "+" opens the method you brewed last.
+- **Pour over.** Add a dripper and filters in Gear and the shot form offers Pour over: grind,
+  coffee, water and total time on the form, the water temperature, the bloom (water and time), the
+  number of pours and the filter on the Setup sheet.
 
 ## 2.1.0 (2026-12-07)
 

@@ -3,6 +3,8 @@ import {
   basketName,
   basketSummary,
   brewerSummary,
+  dripperSummary,
+  filterSummary,
   builtInFeatures,
   fitsMachines,
   grinderSummary,
@@ -88,6 +90,15 @@ describe('brewerSummary', () => {
     expect(brewerSummary({ type: 'jar' })).toBe('Cold brew · Jar');
     expect(brewerSummary({ type: 'toddy' })).toBe('Cold brew · Toddy');
     expect(brewerSummary({ type: 'other' })).toBe('Cold brew');
+  });
+});
+
+describe('dripperSummary and filterSummary', () => {
+  it('names the shape of a dripper and what a filter is made of, with the method', () => {
+    expect(dripperSummary({ type: 'cone' })).toBe('Pour over · Cone');
+    expect(dripperSummary({ type: 'flat' })).toBe('Pour over · Flat bottom');
+    expect(dripperSummary({ type: 'other' })).toBe('Pour over');
+    expect(filterSummary({ material: 'cloth' })).toBe('Pour over · Cloth');
   });
 });
 

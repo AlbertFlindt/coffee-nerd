@@ -16,6 +16,8 @@ import { BREW_METHODS } from '../../domain/method';
 import type {
   BasketSpec,
   BrewerSpec,
+  DripperSpec,
+  FilterSpec,
   FeatureValue,
   GrinderSpec,
   MachineSpec,
@@ -163,16 +165,18 @@ export const bean = sqliteTable(
   (t) => [index('bean_owner').on(t.ownerId)]
 );
 
-/** Machines, grinders, baskets and brewers in one table, each with a spec for its kind. */
+/** Machines, grinders, baskets, cold brew brewers, drippers and filters in one table, each with a spec for its kind. */
 export const gear = sqliteTable(
   'gear',
   {
     id: id(),
     ...libraryItem(),
-    kind: text('kind', { enum: ['machine', 'grinder', 'basket', 'brewer'] }).notNull(),
+    kind: text('kind', {
+      enum: ['machine', 'grinder', 'basket', 'brewer', 'dripper', 'filter']
+    }).notNull(),
     name: text('name').notNull(),
     spec: text('spec', { mode: 'json' })
-      .$type<MachineSpec | GrinderSpec | BasketSpec | BrewerSpec>()
+      .$type<MachineSpec | GrinderSpec | BasketSpec | BrewerSpec | DripperSpec | FilterSpec>()
       .notNull(),
     ...timestamps
   },

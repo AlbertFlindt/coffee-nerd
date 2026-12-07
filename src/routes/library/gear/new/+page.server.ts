@@ -5,9 +5,9 @@ import { guideNext, guideOf, skipBasketStep } from '#lib/server/first-run.ts';
 import { saveGearForm } from '#lib/server/gear-form.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-const KINDS = ['machine', 'grinder', 'basket', 'brewer'] as const;
+const KINDS = ['machine', 'grinder', 'basket', 'brewer', 'dripper', 'filter'] as const;
 
-// Add gear: ?kind=machine|grinder|basket|brewer opens that kind's page, empty. With &guide=1 it is a step
+// Add gear: ?kind=machine|grinder|basket|brewer|dripper|filter opens that kind's page, empty. With &guide=1 it is a step
 // of the step-by-step start: "Step n of 5", "Next", and the basket step can be skipped.
 export const load: PageServerLoad = ({ locals, url }) => {
   if (!locals.user) error(401);
@@ -16,7 +16,11 @@ export const load: PageServerLoad = ({ locals, url }) => {
   return {
     kind,
     machines: loadMachineSizes(getDb(), locals.user.id),
-    guide: url.searchParams.has('guide') && kind !== 'brewer' ? guideOf(kind) : null
+    guide:
+      url.searchParams.has('guide') &&
+      (kind === 'machine' || kind === 'grinder' || kind === 'basket')
+        ? guideOf(kind)
+        : null
   };
 };
 

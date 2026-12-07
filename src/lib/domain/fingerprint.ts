@@ -2,7 +2,7 @@
 // It runs in the browser while the form changes and again on the server on save (docs/SPEC.md §4.1).
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import { DEFAULT_METHOD, type BrewMethod } from './method';
+import { DEFAULT_METHOD, holderKind, type BrewMethod } from './method';
 import type { FeatureValue, SetupSnapshot } from './schemas';
 import type { Thousandths } from './units';
 
@@ -64,7 +64,7 @@ function stepIdentity(recipe: RecipeIdentity): unknown[] {
 
 /**
  * What differs between this recipe and the last shot's recipe, as words for the recipe tag, in a
- * fixed order: method, grind, dose, machine, grinder, basket, routine, then features by their current label.
+ * fixed order: method, grind, dose, machine (brewer, dripper), grinder, basket (filter), routine, then features by their current label.
  */
 export function describeChange(current: RecipeIdentity, last: RecipeIdentity): string[] {
   const changes: string[] = [];
@@ -72,9 +72,10 @@ export function describeChange(current: RecipeIdentity, last: RecipeIdentity): s
     changes.push('method');
   if (current.grind !== last.grind) changes.push('grind');
   if (!sameDose(current.dose, last.dose)) changes.push('dose');
-  if (current.machineId !== last.machineId) changes.push('machine');
+  const method = current.method ?? DEFAULT_METHOD;
+  if (current.machineId !== last.machineId) changes.push(BREWER_WORD[method]);
   if (current.grinderId !== last.grinderId) changes.push('grinder');
-  if (current.basketId !== last.basketId) changes.push('basket');
+  if (current.basketId !== last.basketId) changes.push(holderKind(method) ?? 'basket');
   if (
     current.routineId !== last.routineId ||
     JSON.stringify(stepIdentity(current)) !== JSON.stringify(stepIdentity(last))
@@ -96,6 +97,13 @@ export function describeChange(current: RecipeIdentity, last: RecipeIdentity): s
   }
   return changes;
 }
+
+/** What the brewer slot is called in the recipe tag, by method. */
+const BREWER_WORD: Record<BrewMethod, string> = {
+  espresso: 'machine',
+  cold_brew: 'brewer',
+  pour_over: 'dripper'
+};
 
 /** "Preinfusion" → "preinfusion", "Low bar start" → "low bar start"; all-capital words stay ("RPM"). */
 function lowercaseLabel(label: string): string {
