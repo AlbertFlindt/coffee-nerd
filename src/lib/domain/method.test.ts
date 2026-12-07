@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  brewValues,
   brewerFeatures,
   cardFeatures,
   hasTime,
@@ -143,5 +144,24 @@ describe('brewerFeatures', () => {
 describe('espresso', () => {
   it('has no features of its own: they come from the machine', () => {
     expect(methodFeatures('espresso')).toEqual([]);
+  });
+});
+
+describe('brewValues', () => {
+  it('takes the water and steep time from the setup, and leaves out what is off', () => {
+    expect(brewValues('cold_brew', methodStart('cold_brew').features)).toEqual({
+      method: 'cold_brew',
+      water: 800000,
+      steep: 18000
+    });
+    expect(
+      brewValues('pour_over', {
+        water: { label: 'Water', unit: 'g', on: false, value: 250000 }
+      })
+    ).toEqual({ method: 'pour_over', water: null, steep: null });
+  });
+
+  it('espresso has neither', () => {
+    expect(brewValues('espresso', {})).toEqual({ method: 'espresso', water: null, steep: null });
   });
 });

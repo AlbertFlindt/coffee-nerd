@@ -108,6 +108,32 @@ describe('coreValuesText', () => {
       '1.6 · 18.0 → 38.5 g'
     );
   });
+
+  it('a pour over names its method and shows the water where espresso shows the yield', () => {
+    expect(
+      coreValuesText(
+        { grind: 2200, dose: 15000, yield: null, time: 185000, method: 'pour_over', water: 250000 },
+        steps
+      )
+    ).toBe('Pour over · 2.2 · 15.0 → 250 g · 185 s');
+  });
+
+  it('a cold brew shows its steep time in hours instead of a time', () => {
+    expect(
+      coreValuesText(
+        {
+          grind: 3000,
+          dose: 100000,
+          yield: null,
+          time: null,
+          method: 'cold_brew',
+          water: 800000,
+          steep: 18000
+        },
+        steps
+      )
+    ).toBe('Cold brew · 3.0 · 100.0 → 800 g · 18 h');
+  });
 });
 
 describe('journalTasteText', () => {

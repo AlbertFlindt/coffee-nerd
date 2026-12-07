@@ -130,6 +130,7 @@ export function recipesApartFromRoutine(facts: readonly ShotFact[]): Map<string,
 
 function fingerprintWithoutRoutine(fact: ShotFact): string {
   return recipeFingerprint({
+    method: fact.method,
     machineId: fact.machineId,
     grinderId: fact.grinderId,
     basketId: fact.basketId,

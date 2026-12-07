@@ -40,7 +40,7 @@ Goal: the journal works for cold brew and pour over, not only espresso.
       not. A brewer (jar, toddy) as gear.
 - [x] Pour over: bloom (water and time), pours, total time, water temperature. Dripper and
       filter as gear.
-- [ ] Home, the Journal and Insights per method.
+- [x] Home, the Journal and Insights per method.
 
 ## Later
 - [ ] AeroPress and French press, on what 3.0 builds.

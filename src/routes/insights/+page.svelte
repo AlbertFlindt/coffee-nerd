@@ -1,9 +1,11 @@
 <script lang="ts">
   // Insights (screens 23–25): the data basis, the topic chips and the cards of the chosen topic.
   // It opens on What I like each time; only the card list scrolls.
+  import { resolve } from '$app/paths';
   import InsightCard from '#lib/components/InsightCard.svelte';
   import TabBar from '#lib/components/TabBar.svelte';
   import { count, TOPICS, type Topic } from '#lib/domain/insights.ts';
+  import { METHOD_LABEL } from '#lib/domain/method.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -22,6 +24,23 @@
       : `From ${count(insights.shots, 'shot')} · ${count(insights.beans, 'bean')}`}</span
   >
 </header>
+
+{#if insights.methods.length > 1}
+  <!-- With shots of more than one brew method, the cards are of one; built from the shot form's choice. -->
+  <form class="methods" method="GET" action={resolve('/insights')}>
+    <div class="cn-seg" role="radiogroup" aria-label="Brew method">
+      {#each insights.methods as m (m)}
+        <button
+          type="submit"
+          name="method"
+          value={m}
+          role="radio"
+          aria-checked={m === insights.method}>{METHOD_LABEL[m]}</button
+        >
+      {/each}
+    </div>
+  </form>
+{/if}
 
 <div class="cn-tabs topics" role="tablist" aria-label="Insight topics">
   {#each TOPICS as t (t.id)}
@@ -61,6 +80,10 @@
   .basis {
     font-size: 14px;
     color: var(--ink-muted);
+  }
+
+  .methods {
+    padding: 0 var(--space-5) var(--space-2);
   }
 
   .topics {

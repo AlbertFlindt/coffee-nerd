@@ -18,6 +18,9 @@ Milestone 3.0 on the way: more ways to brew.
 - **Pour over.** Add a dripper and filters in Gear and the shot form offers Pour over: grind,
   coffee, water and total time on the form, the water temperature, the bloom (water and time), the
   number of pours and the filter on the Setup sheet.
+- **Home, the Journal and Insights per method.** Home follows the method you brewed last with the
+  bean; Journal rows and the shot detail show a brew's water and steep time; Insights show one
+  method at a time, with a choice when you brew more than one.
 
 ## 2.1.0 (2026-12-07)
 

@@ -37,6 +37,8 @@ request template.
 - Single sign-on against a running Pocket ID, Authelia, Authentik or Tinyauth: the README setups are
   written from each one's docs and checked against the code, and CI signs in through a test provider
   with their quirks (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine.
+- Cold brew and pour over on the phone at the brew station: tried in the tests and at 412 × 915 in
+  Chromium only.
 - Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
   Safari's engine (`tests/e2e/safari-shot.test.ts`); WebKit doesn't run on the Arch development machine.
 
@@ -46,9 +48,6 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
 2. Milestone 3.0: brew methods (cold brew, pour over), merged as a stack bottom-up.
 
 ## Known issues / limitations
-- **Cold brew and pour over outside the shot form:** the shot detail shows the yield (and a cold
-  brew's time) as "Not set", and Home, the Journal and Insights mix them with espresso until they
-  are per method (`ROADMAP.md` 3.0).
 - **Offline, another brew method's form** opens only if the phone has kept it: it keeps the form "+" opens.
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
   page the phone hasn't kept waits as long as the browser does.

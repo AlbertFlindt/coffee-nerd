@@ -117,6 +117,52 @@ describe('lastShotValues', () => {
       labels(lastShotValues({ ...shot, yield: null, time: null, balance: null }, steps))
     ).toEqual({ left: ['Grind', 'In'], right: [] });
   });
+
+  it('a pour over shows its water as out and the ratio of water to coffee', () => {
+    expect(
+      lastShotValues(
+        {
+          ...shot,
+          dose: 15000,
+          yield: null,
+          time: 185000,
+          method: 'pour_over',
+          water: 250000
+        },
+        steps
+      )
+    ).toEqual({
+      left: [
+        { label: 'Grind', value: '1.6' },
+        { label: 'In', value: '15.0 g' },
+        { label: 'Ratio', value: '1 : 16.7' }
+      ],
+      right: [
+        { label: 'Time', value: '185 s' },
+        { label: 'Water', value: '250 g' },
+        { label: 'Taste', value: 'Slightly sour' }
+      ]
+    });
+  });
+
+  it('a cold brew shows its steep where espresso shows the time', () => {
+    expect(
+      labels(
+        lastShotValues(
+          {
+            ...shot,
+            dose: 100000,
+            yield: null,
+            time: null,
+            method: 'cold_brew',
+            water: 800000,
+            steep: 18000
+          },
+          steps
+        )
+      )
+    ).toEqual({ left: ['Grind', 'In', 'Ratio'], right: ['Steep', 'Water', 'Taste'] });
+  });
 });
 
 describe('dialInProgress', () => {

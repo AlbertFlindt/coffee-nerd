@@ -2,6 +2,7 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { localDate } from '../../domain/bean';
 import type { InsightCard } from '../../domain/insights';
+import { BREW_METHODS, DEFAULT_METHOD, type BrewMethod } from '../../domain/method';
 import type { Queryable } from '../db/client';
 import { homeBeans } from '../db/home';
 import { bean, userSettings } from '../db/schema';
@@ -9,7 +10,11 @@ import { evaluateInsights, type InsightContext } from './definitions';
 import { loadDimensionContext, loadShotFacts, mondayOf } from './facts';
 
 export type InsightsPage = {
-  /** Every shot and every bean with a shot, unrated ones too. */
+  /** The brew method shown: the one asked for if it has shots, else the one brewed last. */
+  method: BrewMethod;
+  /** Methods with shots, in their fixed order; a choice is offered with more than one. */
+  methods: BrewMethod[];
+  /** Every shot and every bean with a shot of the method, unrated ones too. */
   shots: number;
   beans: number;
   cards: InsightCard[];
@@ -18,10 +23,22 @@ export type InsightsPage = {
 /** The weekly line covers the last 12 weeks. */
 const WEEKS = 12;
 
-export function loadInsights(db: Queryable, ownerId: string, now: number): InsightsPage {
+export function loadInsights(
+  db: Queryable,
+  ownerId: string,
+  now: number,
+  asked?: BrewMethod
+): InsightsPage {
   const settings = db.select().from(userSettings).where(eq(userSettings.userId, ownerId)).get();
   if (!settings) throw new Error('Signed-in user without settings');
-  const facts = loadShotFacts(db, ownerId, settings.timeZone);
+  // Every card reads one method's shots: a cold brew's ratio or score says nothing about espresso.
+  const every = loadShotFacts(db, ownerId, settings.timeZone);
+  const methods = BREW_METHODS.filter((m) => every.some((f) => f.method === m));
+  const method =
+    asked !== undefined && methods.includes(asked)
+      ? asked
+      : (every.at(-1)?.method ?? DEFAULT_METHOD);
+  const facts = every.filter((f) => f.method === method);
 
   const thisWeek = mondayOf(localDate(now, settings.timeZone));
   const weeks = Array.from({ length: WEEKS }, (_, i) => {
@@ -57,6 +74,8 @@ export function loadInsights(db: Queryable, ownerId: string, now: number): Insig
     homeBean: home ? { id: home.id, name: home.name } : null
   };
   return {
+    method,
+    methods,
     shots: facts.length,
     beans: new Set(facts.map((f) => f.beanId)).size,
     cards: evaluateInsights(facts, loadDimensionContext(db, ownerId), context)

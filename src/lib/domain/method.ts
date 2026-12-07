@@ -163,3 +163,21 @@ export function brewerFeatures(kind: string, spec: unknown): FeatureDefinition[]
   if (method === 'espresso') return (spec as { features: FeatureDefinition[] }).features;
   return method ? FEATURES[method] : [];
 }
+
+/** What a brew adds to grind, dose, yield and time on a row or card: its method, water and steep time. */
+export type BrewValues = {
+  /** Espresso when left out. */
+  method?: BrewMethod;
+  water?: Thousandths | null;
+  /** A cold brew's steep time, in hours. */
+  steep?: Thousandths | null;
+};
+
+/** A recipe's brew values, from its method and setup features. */
+export function brewValues(
+  method: BrewMethod,
+  features: Record<string, FeatureValue>
+): Required<BrewValues> {
+  const on = (key: string) => (features[key]?.on ? (features[key].value ?? null) : null);
+  return { method, water: on('water'), steep: on('steep_time') };
+}

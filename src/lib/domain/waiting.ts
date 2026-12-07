@@ -2,7 +2,7 @@
 // the queue in the browser stores these entries, and the pages show them with what the server sent.
 import type { ShotState } from '../components/shot-state';
 import { recipeFingerprint, type RecipeIdentity, type RecipeMatch } from './fingerprint';
-import { DEFAULT_METHOD, type BrewMethod } from './method';
+import { brewValues, DEFAULT_METHOD, type BrewMethod, type BrewValues } from './method';
 import { lastShotValues, type ShotValue } from './home';
 import type { Prefill } from './prefill';
 import { closestDose, type KnownRecipe } from './shot-form';
@@ -209,7 +209,7 @@ function mine(entries: readonly WaitingEntry[], ownerId: string) {
 }
 
 /** A shot as the Journal shows it (the server's row). */
-export type JournalLike = {
+export type JournalLike = BrewValues & {
   id: string;
   brewedAt: number;
   beanName: string;
@@ -244,6 +244,7 @@ function shownValues(shot: ShotState, show: WaitingShow) {
     dose: shot.dose,
     yield: shot.yield,
     time: shot.time,
+    ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features),
     score: shot.taste.score,
     balance: shot.taste.balance,
     recipeTag: show.recipeTag,
@@ -327,7 +328,11 @@ export function lastShotWithWaiting<T extends LastShotLike>(
       score: shot.taste.score,
       previousScore: show.previousScore,
       values: lastShotValues(
-        { ...shot, balance: shot.taste.balance },
+        {
+          ...shot,
+          ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features),
+          balance: shot.taste.balance
+        },
         { ...show.steps, grind: show.grindStep }
       ),
       recipeTag: show.recipeTag,
@@ -345,7 +350,11 @@ export function lastShotWithWaiting<T extends LastShotLike>(
     ...last,
     score: shot.taste.score,
     values: lastShotValues(
-      { ...shot, balance: shot.taste.balance },
+      {
+        ...shot,
+        ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features),
+        balance: shot.taste.balance
+      },
       { ...show.steps, grind: show.grindStep }
     ),
     recipeTag: show.recipeTag,

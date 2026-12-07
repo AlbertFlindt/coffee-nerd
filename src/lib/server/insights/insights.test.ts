@@ -2,7 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { methodStart } from '../../domain/method';
 import { openDatabase } from '../db/client';
+import { addGear } from '../db/gear';
 import { newId } from '../db/ids';
 import { REFERENCE, seedReferenceSetup } from '../db/seed';
 import { bean } from '../db/schema';
@@ -181,6 +183,75 @@ describe('loadInsights', () => {
         { label: 'Ratio', value: '1 : 2.0' },
         { label: 'Average score', value: '7' }
       ]
+    });
+  });
+});
+
+describe('Insights per brew method', () => {
+  function withColdBrew(name: string) {
+    const db = openDatabase(join(dir, name));
+    const ids = seedReferenceSetup(db, { now: T0, name: 'Demo', passwordHash: 'x' });
+    shot(db, ids, T0 + 1000, 8);
+    shot(db, ids, T0 + 2000, 7);
+    const brewerId = addGear(
+      db,
+      ids.userId,
+      { kind: 'brewer', name: 'Mason jar', spec: { type: 'jar' } },
+      T0
+    );
+    const start = methodStart('cold_brew');
+    const brewedAt = T0 + 3000;
+    saveShot(
+      db,
+      ids.userId,
+      {
+        id: newId(brewedAt),
+        beanId: ids.beanId,
+        machineId: brewerId,
+        grinderId: ids.grinderId,
+        basketId: null,
+        routineId: null,
+        grind: 3000,
+        dose: start.dose,
+        setup: { features: start.features, routine: null },
+        yield: null,
+        time: null,
+        taste: { score: 6, balance: null, body: null, sweetness: null, aftertaste: null },
+        tagIds: [],
+        notes: null,
+        brewedAt
+      },
+      brewedAt
+    );
+    return { db, ids };
+  }
+
+  it('opens on the method brewed last and counts only its shots', () => {
+    const { db, ids } = withColdBrew('per-method-last.db');
+    const page = loadInsights(db, ids.userId, T0 + DAY);
+    expect(page).toMatchObject({
+      method: 'cold_brew',
+      methods: ['espresso', 'cold_brew'],
+      shots: 1
+    });
+  });
+
+  it('shows the method asked for, and only methods with shots', () => {
+    const { db, ids } = withColdBrew('per-method-asked.db');
+    expect(loadInsights(db, ids.userId, T0 + DAY, 'espresso')).toMatchObject({
+      method: 'espresso',
+      shots: 2
+    });
+    expect(loadInsights(db, ids.userId, T0 + DAY, 'pour_over').method).toBe('cold_brew');
+  });
+
+  it('with only espresso, no method is offered', () => {
+    const db = openDatabase(join(dir, 'per-method-espresso.db'));
+    const ids = seedReferenceSetup(db, { now: T0, name: 'Demo', passwordHash: 'x' });
+    shot(db, ids, T0 + 1000, 8);
+    expect(loadInsights(db, ids.userId, T0 + DAY)).toMatchObject({
+      method: 'espresso',
+      methods: ['espresso']
     });
   });
 });

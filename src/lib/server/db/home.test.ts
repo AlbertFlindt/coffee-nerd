@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { methodStart } from '../../domain/method';
 import { finishBean } from './beans';
 import { openDatabase, type Db } from './client';
 import { chooseHomeBean, chooseHomeGraph, loadHome } from './home';
+import { addGear } from './gear';
 import { newId } from './ids';
 import { appState, bean, user, userSettings } from './schema';
 import { REFERENCE, seedReferenceSetup, type SeededIds } from './seed';
@@ -316,5 +318,51 @@ describe('chooseHomeGraph', () => {
     expect(chooseHomeGraph(db, ids.userId, 'roast-age', T0)).toBe(true);
     expect(chooseHomeGraph(db, ids.userId, 'pie', T0)).toBe(false);
     expect(db.select().from(appState).get()?.homeGraph).toBe('roast-age');
+  });
+});
+
+describe('Home with another brew method', () => {
+  const pourOver = (brewedAt: number, score: number): ShotInput => {
+    const dripperId = addGear(
+      db,
+      ids.userId,
+      { kind: 'dripper', name: 'V60', spec: { type: 'cone' } },
+      T0
+    );
+    const start = methodStart('pour_over');
+    return shotAt(brewedAt, {
+      machineId: dripperId,
+      basketId: null,
+      routineId: null,
+      grind: 2200,
+      dose: start.dose,
+      setup: { features: start.features, routine: null },
+      yield: null,
+      time: 185000,
+      taste: taste(score)
+    });
+  };
+
+  it('follows the method brewed last: its last shot shows its water', () => {
+    save(shotAt(T0 - HOUR, { taste: taste(9) }));
+    save(pourOver(T0, 6));
+    const home = loadHome(db, ids.userId, T0 + MINUTE);
+    if (home.state !== 'ready') throw new Error('Home not ready');
+    expect(home.lastShot!.values.right.map((v) => v.label)).toEqual(['Time', 'Water', 'Taste']);
+  });
+
+  it('its best recipe and graphs read only that method, while grams left count every shot', () => {
+    db.update(bean).set({ bagWeight: 250000 }).where(eq(bean.id, ids.beanId)).run();
+    save(shotAt(T0 - 2 * HOUR, { taste: taste(9) }));
+    save(shotAt(T0 - HOUR, { taste: taste(9) }));
+    save(pourOver(T0, 6));
+    save(pourOver(T0 + MINUTE, 7));
+    const home = loadHome(db, ids.userId, T0 + HOUR);
+    if (home.state !== 'ready') throw new Error('Home not ready');
+    expect(home.best!.title).toBe('Grind 2.2 · 15.0 g → 250 g · 185 s');
+    expect(home.ratedShots).toBe(2);
+    expect(home.graph!.points.map((p) => p.score)).toEqual([6, 7]);
+    // 250 g − 2 × 18 g − 2 × 15 g.
+    expect(home.bean.gramsLeft).toBe('184 g left');
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { methodStart } from './method';
 import type { ShotState } from '../components/shot-state';
 import { recipeFingerprint } from './fingerprint';
 import {
@@ -204,6 +205,21 @@ describe('journalWithWaiting', () => {
     const rows = journalWithWaiting([row('s1', 2000)], entries, ME, all);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ grind: 1400, waiting: { status: 'waiting' } });
+  });
+
+  it('a waiting pour over shows its method and water on its row', () => {
+    const pourOver = shot('w1', {
+      method: 'pour_over',
+      yield: null,
+      setup: { features: methodStart('pour_over').features, routine: null }
+    });
+    const rows = journalWithWaiting(
+      [],
+      queue({ kind: 'new', shot: pourOver, brewedAt: 3000, show }),
+      ME,
+      all
+    );
+    expect(rows[0]).toMatchObject({ method: 'pour_over', water: 250000, steep: null });
   });
 
   it('a refused shot shows as not saved', () => {

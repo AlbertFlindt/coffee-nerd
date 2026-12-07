@@ -12,6 +12,7 @@ export function fact(overrides: Partial<ShotFact> = {}): ShotFact {
     beanId: 'bean-guji',
     beanName: 'Guji Hambela',
     machineId: 'machine',
+    method: 'espresso',
     grinderId: 'grinder',
     grinderName: 'Timemore 064S',
     grindStep: 100,

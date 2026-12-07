@@ -337,6 +337,7 @@ export const shotFacts = sqliteView('shot_facts', {
   beanId: text('bean_id').notNull(),
   beanName: text('bean_name').notNull(),
   machineId: text('machine_id').notNull(),
+  method: text('method', { enum: BREW_METHODS }).notNull(),
   grinderId: text('grinder_id').notNull(),
   grinderName: text('grinder_name').notNull(),
   grindStep: integer('grind_step').notNull(),
@@ -366,7 +367,7 @@ export const shotFacts = sqliteView('shot_facts', {
 
 export const SHOT_FACTS_SQL = `create view shot_facts as select
     s.id as shot_id, s.owner_id, s.recipe_id, r.bean_id, b.name as bean_name, r.machine_id,
-    r.grinder_id, g.name as grinder_name, json_extract(g.spec, '$.dial.step') as grind_step,
+    r.method, r.grinder_id, g.name as grinder_name, json_extract(g.spec, '$.dial.step') as grind_step,
     r.basket_id, k.name as basket_name, r.routine_id, rt.name as routine_name,
     s.brewed_at, s.score, s.balance, s.body, s.sweetness, s.aftertaste, s.dose, s.yield, s.time,
     r.grind, r.dose as recipe_dose, b.roast_date, b.process, b.country_code, b.roaster, b.roast_level,
