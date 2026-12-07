@@ -309,6 +309,15 @@ describe('brew method in the fingerprint', () => {
     expect(new Set([espresso, coldBrew, pourOver]).size).toBe(3);
   });
 
+  it('a pour over names its dripper and filter, a cold brew its brewer', () => {
+    const pourOver = { ...base, method: 'pour_over' as const, routineId: null };
+    expect(
+      describeChange({ ...pourOver, machineId: 'other', basketId: 'paper' }, pourOver)
+    ).toEqual(['dripper', 'filter']);
+    const coldBrew = { ...base, method: 'cold_brew' as const };
+    expect(describeChange({ ...coldBrew, machineId: 'other' }, coldBrew)).toEqual(['brewer']);
+  });
+
   it('a change of method is named first among the changes', () => {
     expect(describeChange({ ...base, method: 'pour_over', grind: 1500 }, base)).toEqual([
       'method',

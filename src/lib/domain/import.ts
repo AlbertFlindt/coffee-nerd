@@ -4,10 +4,12 @@
 // fingerprint again, and every link between rows must point to a row in the same file.
 import { z } from 'zod';
 import { recipeFingerprint } from './fingerprint';
-import { BREW_METHODS, methodOfBrewer, type BrewMethod } from './method';
+import { BREW_METHODS, holderKind, methodOfBrewer, type BrewMethod } from './method';
 import {
   basketSpecSchema,
   brewerSpecSchema,
+  dripperSpecSchema,
+  filterSpecSchema,
   featureValueSchema,
   grinderSpecSchema,
   machineSpecSchema,
@@ -17,6 +19,8 @@ import {
   tasteSchema,
   type BasketSpec,
   type BrewerSpec,
+  type DripperSpec,
+  type FilterSpec,
   type FeatureValue,
   type GrinderSpec,
   type MachineSpec,
@@ -70,7 +74,9 @@ const gearRow = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('machine'), spec: stored(machineSpecSchema) }),
   z.object({ kind: z.literal('grinder'), spec: stored(grinderSpecSchema) }),
   z.object({ kind: z.literal('basket'), spec: stored(basketSpecSchema) }),
-  z.object({ kind: z.literal('brewer'), spec: stored(brewerSpecSchema) })
+  z.object({ kind: z.literal('brewer'), spec: stored(brewerSpecSchema) }),
+  z.object({ kind: z.literal('dripper'), spec: stored(dripperSpecSchema) }),
+  z.object({ kind: z.literal('filter'), spec: stored(filterSpecSchema) })
 ]);
 
 const fileSchema = z.object({
@@ -196,9 +202,9 @@ export type ImportData = {
   brewNextRecipeId: string | null;
   gear: ({
     id: string;
-    kind: 'machine' | 'grinder' | 'basket' | 'brewer';
+    kind: 'machine' | 'grinder' | 'basket' | 'brewer' | 'dripper' | 'filter';
     name: string;
-    spec: MachineSpec | GrinderSpec | BasketSpec | BrewerSpec;
+    spec: MachineSpec | GrinderSpec | BasketSpec | BrewerSpec | DripperSpec | FilterSpec;
   } & Library &
     Stamps)[];
   beans: ({
@@ -374,9 +380,9 @@ function linksHold(data: ImportData): boolean {
         !beans.has(r.beanId) ||
         methodOfBrewer(kindOf.get(r.machineId) ?? '') !== r.method ||
         !isGear(r.grinderId, 'grinder') ||
-        !isGear(r.basketId, 'basket') ||
+        (r.basketId !== null && kindOf.get(r.basketId) !== holderKind(r.method)) ||
         !isRoutine(r.routineId) ||
-        (r.method !== 'espresso' && (r.basketId !== null || r.routineId !== null))
+        (r.method !== 'espresso' && r.routineId !== null)
     )
   )
     return false;

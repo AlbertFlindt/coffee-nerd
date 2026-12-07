@@ -152,11 +152,21 @@ export type BasketSpec = z.infer<typeof basketSpecSchema>;
 export const brewerSpecSchema = z.object({ type: z.enum(['jar', 'toddy', 'other']) });
 export type BrewerSpec = z.infer<typeof brewerSpecSchema>;
 
+/** A pour over dripper: a cone (V60), a flat bottom (Kalita Wave) or another shape. */
+export const dripperSpecSchema = z.object({ type: z.enum(['cone', 'flat', 'other']) });
+export type DripperSpec = z.infer<typeof dripperSpecSchema>;
+
+/** A pour over filter, by what it is made of. */
+export const filterSpecSchema = z.object({ material: z.enum(['paper', 'cloth', 'metal']) });
+export type FilterSpec = z.infer<typeof filterSpecSchema>;
+
 export const gearSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('machine'), name, spec: machineSpecSchema }),
   z.object({ kind: z.literal('grinder'), name, spec: grinderSpecSchema }),
   z.object({ kind: z.literal('basket'), name, spec: basketSpecSchema }),
-  z.object({ kind: z.literal('brewer'), name, spec: brewerSpecSchema })
+  z.object({ kind: z.literal('brewer'), name, spec: brewerSpecSchema }),
+  z.object({ kind: z.literal('dripper'), name, spec: dripperSpecSchema }),
+  z.object({ kind: z.literal('filter'), name, spec: filterSpecSchema })
 ]);
 export type Gear = z.infer<typeof gearSchema>;
 

@@ -10,6 +10,7 @@ import {
   brewerKind,
   methodFeatures,
   methodStart,
+  holderKind,
   type BrewMethod
 } from '../../domain/method';
 import {
@@ -97,7 +98,7 @@ type GearRow = typeof gear.$inferSelect;
 /**
  * The brewers of a method (machines for espresso), grinders and baskets the form offers: the ones not
  * archived, plus the ones in `keep` (what the shot already uses, even when archived since), sorted by
- * name. Only espresso has baskets.
+ * name. The baskets are a pour over's filters; cold brew has none.
  */
 function gearChoices(rows: GearRow[], keep: (string | null)[], method: BrewMethod) {
   const offered = rows
@@ -115,7 +116,7 @@ function gearChoices(rows: GearRow[], keep: (string | null)[], method: BrewMetho
       name: g.name,
       dial: (g.spec as GrinderSpec).dial
     })),
-    baskets: (method === 'espresso' ? of('basket') : []).map((g) => {
+    baskets: of(holderKind(method) ?? '').map((g) => {
       const { doseRange } = g.spec as BasketSpec;
       return doseRange ? { id: g.id, name: g.name, doseRange } : { id: g.id, name: g.name };
     })
@@ -390,8 +391,9 @@ function brewerSpecs(rows: GearRow[], method: BrewMethod): PrefillContext['machi
 
 /**
  * What a bean's first brew of another method than espresso starts from, in place of My setup: your
- * latest brew of that method with any bean (its brewer and grinder while not archived, its grind, dose
- * and setup), else the method's start with your first brewer of it and My setup's grinder and grind
+ * latest brew of that method with any bean (its brewer, grinder and filter while not archived, its
+ * grind, dose and setup), else the method's start with your first brewer and filter of it by name and
+ * My setup's grinder and grind
  * (docs/SPEC.md §4.2).
  */
 function methodSetup(
@@ -412,11 +414,15 @@ function methodSetup(
     .where(and(eq(shot.ownerId, ownerId), eq(recipe.method, method)))
     .orderBy(...newestShot)
     .get();
-  const none = { basketId: null, routineId: null, yield: null };
+  const filter = rows
+    .filter((g) => g.kind === holderKind(method) && g.archivedAt === null)
+    .sort((a, b) => a.name.localeCompare(b.name))[0];
+  const none = { routineId: null, yield: null };
   if (last) {
     const r = last.recipe;
     return {
       ...none,
+      basketId: r.basketId && live(r.basketId) ? r.basketId : null,
       machineId: live(r.machineId) ? r.machineId : brewers[0].id,
       grinderId: live(r.grinderId) ? r.grinderId : mySetup.grinderId,
       grind: r.grind,
@@ -427,6 +433,7 @@ function methodSetup(
   const start = methodStart(method);
   return {
     ...none,
+    basketId: filter?.id ?? null,
     machineId: brewers[0].id,
     grinderId: mySetup.grinderId,
     grind: mySetup.grind,

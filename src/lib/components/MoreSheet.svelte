@@ -7,6 +7,7 @@
   import { closeOnBack } from '#lib/back-closes.ts';
   import BottomSheet from './BottomSheet.svelte';
   import ChoiceRow from './ChoiceRow.svelte';
+  import { holderKind, type BrewMethod } from '../domain/method';
   import PickRow from './PickRow.svelte';
   import SetupRow from './SetupRow.svelte';
   import TasteSlider from './TasteSlider.svelte';
@@ -19,7 +20,7 @@
     shot = $bindable(),
     tab,
     features,
-    espresso = true,
+    method = 'espresso',
     baskets,
     routines,
     gearNames,
@@ -31,8 +32,8 @@
     shot: ShotState;
     tab: 'setup' | 'tasting';
     features: FeatureDefinition[];
-    /** Only espresso has a basket and puck prep. */
-    espresso?: boolean;
+    /** Espresso has a basket and puck prep, pour over a filter, cold brew neither. */
+    method?: BrewMethod;
     baskets: { id: string; name: string }[];
     routines: { id: string; name: string; routine: RoutineNow }[];
     gearNames: Record<string, string>;
@@ -74,6 +75,10 @@
     }
   }
 
+  /** What the basket slot holds: a basket for espresso, a filter for pour over. */
+  const holder = $derived(holderKind(method) ?? 'basket');
+  const HOLDER = { basket: 'Basket', filter: 'Filter' };
+
   const PHASES = ['flat_pressure', 'preinfusion', 'low_bar_start', 'low_bar_end'];
   const present = $derived(features.filter((f) => shot.setup.features[f.key]));
   const temperature = $derived(present.find((f) => f.key === 'temperature'));
@@ -114,7 +119,7 @@
       ? [
           {
             id: 'none',
-            name: 'No basket',
+            name: `No ${holder}`,
             chosen: shot.basketId === null,
             pick: () => (shot.basketId = null)
           },
@@ -261,7 +266,7 @@
           >Back to Setup</button
         >
       {:else if picking}
-        <h3>{picking === 'basket' ? 'Basket' : 'Puck prep'}</h3>
+        <h3>{picking === 'basket' ? HOLDER[holder] : 'Puck prep'}</h3>
         <div class="list">
           {#each choices as item (item.id)}
             <PickRow
@@ -316,15 +321,17 @@
             {/each}
           </div>
         {/if}
-        {#if espresso}
+        {#if holderKind(method)}
           <button type="button" class="link-row cn-tap" onclick={() => (picking = 'basket')}>
-            <span class="strong">Basket</span>
+            <span class="strong">{HOLDER[holder]}</span>
             <span class="end" class:changed={changes.basket}
               >{shot.basketId
                 ? (gearNames[shot.basketId] ?? '')
-                : 'No basket'}{@render chevron()}</span
+                : `No ${holder}`}{@render chevron()}</span
             >
           </button>
+        {/if}
+        {#if method === 'espresso'}
           <button
             type="button"
             class="link-row prep cn-tap"

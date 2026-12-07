@@ -719,3 +719,56 @@ describe('a cold brew', () => {
     ).toThrow(ShotRejected);
   });
 });
+
+describe('a pour over', () => {
+  let dripperId: string;
+  beforeEach(() => {
+    dripperId = addGear(
+      db,
+      ids.userId,
+      { kind: 'dripper', name: 'V60', spec: { type: 'cone' } },
+      T0
+    );
+  });
+  const pourOver = (overrides: Partial<ShotInput> = {}, minutes = 1): ShotInput => {
+    const start = methodStart('pour_over');
+    return input(
+      {
+        machineId: dripperId,
+        basketId: null,
+        routineId: null,
+        grind: 2200,
+        dose: start.dose,
+        setup: { features: start.features, routine: null },
+        yield: null,
+        time: 180000,
+        ...overrides
+      },
+      minutes
+    );
+  };
+  const addFilter = (name = 'Hario paper', material: 'paper' | 'metal' = 'paper') =>
+    addGear(db, ids.userId, { kind: 'filter', name, spec: { material } }, T0);
+
+  it('is saved on a pour over recipe, with its filter and its total time', () => {
+    const filterId = addFilter();
+    const { recipeId, shotId } = save(pourOver({ basketId: filterId }));
+    const stored = db.select().from(recipe).where(eq(recipe.id, recipeId)).get()!;
+    expect(stored).toMatchObject({ method: 'pour_over', basketId: filterId });
+    expect(db.select().from(shot).where(eq(shot.id, shotId)).get()!.time).toBe(180000);
+  });
+
+  it('takes a filter, never a basket; an espresso never a filter', () => {
+    expect(() => save(pourOver({ basketId: ids.basketId }))).toThrow(ShotRejected);
+    expect(() => save(input({ basketId: addFilter() }))).toThrow(ShotRejected);
+    expect(recipeCount()).toBe(0);
+  });
+
+  it('the same pour over reuses its recipe; another filter is a new one', () => {
+    const paper = addFilter();
+    const metal = addFilter('Kone', 'metal');
+    const first = save(pourOver({ basketId: paper }, 1));
+    expect(save(pourOver({ basketId: paper }, 2)).recipeId).toBe(first.recipeId);
+    expect(save(pourOver({ basketId: metal }, 3)).recipeId).not.toBe(first.recipeId);
+  });
+});

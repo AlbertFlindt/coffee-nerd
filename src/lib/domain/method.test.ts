@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   brewerFeatures,
+  cardFeatures,
+  hasTime,
+  holderKind,
   brewerKind,
   methodFeatures,
   methodOfBrewer,
@@ -64,6 +67,67 @@ describe('cold brew', () => {
     const { features } = methodStart('cold_brew');
     expect(ratioWater('cold_brew', features, null)).toBe(800000);
     expect(ratioWater('espresso', features, 36000)).toBe(36000);
+  });
+});
+
+describe('pour over', () => {
+  it('a dripper brews pour over', () => {
+    expect(methodOfBrewer('dripper')).toBe('pour_over');
+    expect(brewerKind('pour_over')).toBe('dripper');
+  });
+
+  it('its recipe is water, water temperature, the bloom and the pours', () => {
+    expect(methodFeatures('pour_over').map((f) => f.key)).toEqual([
+      'water',
+      'temperature',
+      'bloom_water',
+      'bloom_time',
+      'pours'
+    ]);
+  });
+
+  it('starts from 15 g in 250 g at 94 °C, a 45 g bloom for 40 s and three pours', () => {
+    const start = methodStart('pour_over');
+    expect(start.dose).toBe(15000);
+    expect(start.features).toMatchObject({
+      water: { on: true, value: 250000 },
+      temperature: { on: true, value: 94000 },
+      bloom_water: { on: true, value: 45000 },
+      bloom_time: { on: true, value: 40000 },
+      pours: { on: true, choice: '3' }
+    });
+    expect(
+      validateSetupAgainstMachine(
+        { features: start.features, routine: null },
+        { type: 'manual', features: methodFeatures('pour_over') }
+      )
+    ).toEqual([]);
+  });
+
+  it('water sits on the form beside the total time; the rest on the Setup sheet', () => {
+    expect(cardFeatures('pour_over')).toEqual(['water']);
+    expect(setupFeatures('pour_over').map((f) => f.key)).toEqual([
+      'temperature',
+      'bloom_water',
+      'bloom_time',
+      'pours'
+    ]);
+  });
+
+  it('only espresso and pour over have a time, and a basket or a filter', () => {
+    expect(hasTime('espresso')).toBe(true);
+    expect(hasTime('pour_over')).toBe(true);
+    expect(hasTime('cold_brew')).toBe(false);
+    expect(holderKind('espresso')).toBe('basket');
+    expect(holderKind('pour_over')).toBe('filter');
+    expect(holderKind('cold_brew')).toBeNull();
+  });
+});
+
+describe('cardFeatures', () => {
+  it('cold brew shows water and steep time as cards; espresso none', () => {
+    expect(cardFeatures('cold_brew')).toEqual(['water', 'steep_time']);
+    expect(cardFeatures('espresso')).toEqual([]);
   });
 });
 

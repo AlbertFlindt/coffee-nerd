@@ -30,7 +30,14 @@
   import { reconcileFeatures } from '../domain/prefill';
   import { validateSetupAgainstMachine } from '../domain/schemas';
   import { coreChanges, matchRecipe, setupChanges, setupSummary } from '../domain/shot-form';
-  import { METHOD_LABEL, ratioWater, setupFeatures, type BrewMethod } from '../domain/method';
+  import {
+    METHOD_LABEL,
+    cardFeatures,
+    hasTime,
+    ratioWater,
+    setupFeatures,
+    type BrewMethod
+  } from '../domain/method';
   import { decimalsFor, formatNumber, formatRatio } from '../domain/units';
   import { isLibraryPage, type Origin } from '../domain/origin';
   import {
@@ -445,6 +452,21 @@
           change={changes.dose}
           onchange={(v) => v !== null && (shot.dose = v)}
         />
+        {#each cardFeatures(data.method) as key (key)}
+          {@const card = featureCard(key)}
+          <ValueCard
+            label={card.label}
+            value={card.value}
+            unit={card.unit}
+            unitName={UNIT_NAME[card.unit] ?? card.unit}
+            step={card.step}
+            decimals={shown(card.value, card.step)}
+            min={card.min}
+            max={card.max}
+            change={card.change}
+            onchange={card.onchange}
+          />
+        {/each}
         {#if espresso}
           <ValueCard
             label="Yield"
@@ -457,6 +479,8 @@
             change={changes.yield}
             onchange={(v) => (shot.yield = v)}
           />
+        {/if}
+        {#if hasTime(data.method)}
           <ValueCard
             label="Time"
             value={shot.time}
@@ -468,22 +492,6 @@
             change={changes.time}
             onchange={(v) => (shot.time = v)}
           />
-        {:else}
-          {#each ['water', 'steep_time'] as key (key)}
-            {@const card = featureCard(key)}
-            <ValueCard
-              label={card.label}
-              value={card.value}
-              unit={card.unit}
-              unitName={UNIT_NAME[card.unit] ?? card.unit}
-              step={card.step}
-              decimals={shown(card.value, card.step)}
-              min={card.min}
-              max={card.max}
-              change={card.change}
-              onchange={card.onchange}
-            />
-          {/each}
         {/if}
       </section>
 
@@ -544,7 +552,7 @@
         bind:shot
         tab={sheet}
         features={sheetFeatures}
-        {espresso}
+        method={data.method}
         baskets={data.baskets}
         routines={data.routines}
         gearNames={data.gearNames}

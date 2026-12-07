@@ -555,3 +555,38 @@ describe('loadShotForm per brew method', () => {
     expect(form.routines).toEqual([]);
   });
 });
+
+describe('loadShotForm for pour over', () => {
+  it('offers drippers and filters; a first pour over starts with your first filter', () => {
+    const dripperId = addGear(
+      db,
+      ids.userId,
+      { kind: 'dripper', name: 'V60', spec: { type: 'cone' } },
+      T0
+    );
+    const filterId = addGear(
+      db,
+      ids.userId,
+      { kind: 'filter', name: 'Hario paper', spec: { material: 'paper' } },
+      T0
+    );
+    const form = ready(loadShotForm(db, ids.userId, undefined, T0, 'pour_over'));
+    expect(form.methods).toEqual(['espresso', 'pour_over']);
+    expect(form.machines.map((m) => m.id)).toEqual([dripperId]);
+    expect(form.baskets.map((b) => b.id)).toEqual([filterId]);
+    expect(form.prefill).toMatchObject({
+      machineId: dripperId,
+      basketId: filterId,
+      dose: 15000,
+      time: null
+    });
+    expect(form.prefill.setup.features).toEqual(methodStart('pour_over').features);
+  });
+
+  it('without a filter a pour over starts with none', () => {
+    addGear(db, ids.userId, { kind: 'dripper', name: 'V60', spec: { type: 'cone' } }, T0);
+    const form = ready(loadShotForm(db, ids.userId, undefined, T0, 'pour_over'));
+    expect(form.baskets).toEqual([]);
+    expect(form.prefill.basketId).toBeNull();
+  });
+});
