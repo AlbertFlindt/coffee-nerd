@@ -47,7 +47,10 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified").
-2. Milestone 3.0: brew methods (cold brew, pour over), merged as a stack bottom-up.
+2. Milestone 3.0: the Library per brew method (`ROADMAP.md`), its last open item; design it first.
+3. The release of the CHANGELOG's "2.2.0 (unreleased)" is **3.0.0**, not 2.2.0: it carries milestone
+   3.0, and a done milestone is a major (release skill). Bump it with `version.mjs bump 3.0.0` in the
+   release pull request, once every 3.0 item is checked.
 
 ## Known issues / limitations
 - **Offline, another brew method's form** opens only if the phone has kept it: it keeps the form "+" opens.
