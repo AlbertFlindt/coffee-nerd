@@ -3,6 +3,15 @@
 All notable changes to Coffee Nerd. Each version is a tag and a GitHub release; the version at the
 top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each merge).
 
+## 2.2.0 (unreleased)
+
+Milestone 3.0 on the way: more ways to brew.
+
+### Added
+- **Brew methods underneath.** Every recipe now knows how it was brewed. All your recipes are
+  espresso and stay exactly as they were; cold brew and pour over build on this. An export with a
+  recipe whose method doesn't match its brewer is refused on import.
+
 ## 2.1.0 (2026-12-07)
 
 Milestone 2.x on the way: a household shares one server. The first stable release since 1.5.0:

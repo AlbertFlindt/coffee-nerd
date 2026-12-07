@@ -4,6 +4,7 @@
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { shouldAutoFinish } from '../../domain/bean';
+import { methodOfBrewer, type BrewMethod } from '../../domain/method';
 import { recipeFingerprint } from '../../domain/fingerprint';
 import { closestDose } from '../../domain/shot-form';
 import {
@@ -115,9 +116,14 @@ export function saveShot(db: Db, ownerId: string, input: ShotInput, now: number)
     }
 
     input = { ...input, tagIds: currentTags(tx, ownerId, input.tagIds) };
-    const setup = validate(tx, ownerId, input);
+    const { setup, method } = validate(tx, ownerId, input);
     const tagIds = [...input.tagIds, ...addTags(tx, ownerId, input.newTagNames ?? [], now)];
-    const { recipeId, newRecipe } = findOrCreateRecipe(tx, ownerId, { ...input, setup }, now);
+    const { recipeId, newRecipe } = findOrCreateRecipe(
+      tx,
+      ownerId,
+      { ...input, setup, method },
+      now
+    );
     tx.insert(shot)
       .values({
         id: input.id,
@@ -214,14 +220,19 @@ export function editShot(
       .where(eq(recipe.id, existing.recipeId))
       .get()!;
     input = { ...input, tagIds: currentTags(tx, ownerId, input.tagIds) };
-    const setup = validate(
+    const { setup, method } = validate(
       tx,
       ownerId,
       input,
       brewed.routineId === input.routineId ? brewed.setup.routine : null
     );
     const tagIds = [...input.tagIds, ...addTags(tx, ownerId, input.newTagNames ?? [], now)];
-    const { recipeId, newRecipe } = findOrCreateRecipe(tx, ownerId, { ...input, setup }, now);
+    const { recipeId, newRecipe } = findOrCreateRecipe(
+      tx,
+      ownerId,
+      { ...input, setup, method },
+      now
+    );
     tx.update(shot)
       .set({ recipeId, ...shotValues(input), updatedAt: now })
       .where(and(eq(shot.id, shotId), eq(shot.ownerId, ownerId)))
@@ -295,7 +306,7 @@ function shotValues(input: ShotInput) {
 
 /**
  * Checks everything the shot points to and every value it carries; throws ShotRejected. Returns the
- * setup as checked, so only known fields reach the recipe snapshot.
+ * setup as checked, so only known fields reach the recipe snapshot, and the brew method its brewer gives.
  */
 function validate(
   tx: Queryable,
@@ -303,7 +314,7 @@ function validate(
   input: ShotInput,
   /** The routine of the shot being edited, as it was brewed. */
   kept: SetupSnapshot['routine'] = null
-): SetupSnapshot {
+): { setup: SetupSnapshot; method: BrewMethod } {
   const problems: string[] = [];
   const wholeNumber = (value: unknown, min: number) =>
     Number.isSafeInteger(value) && (value as number) >= min;
@@ -337,6 +348,7 @@ function validate(
     return row;
   };
   const machine = ownGear(input.machineId, 'machine');
+  const method = machine ? methodOfBrewer(machine.kind) : null;
   ownGear(input.grinderId, 'grinder');
   if (input.basketId !== null) ownGear(input.basketId, 'basket');
 
@@ -396,8 +408,8 @@ function validate(
     if (typeof name !== 'string' || name.trim().length === 0 || name.trim().length > MAX_TAG_NAME)
       problems.push('tag: a new flavor note needs a name of 1 to 40 characters');
 
-  if (problems.length > 0) throw new ShotRejected(problems);
-  return setup.data;
+  if (problems.length > 0 || method === null) throw new ShotRejected(problems);
+  return { setup: setup.data, method };
 }
 
 /**
@@ -407,7 +419,7 @@ function validate(
 function findOrCreateRecipe(
   tx: Queryable,
   ownerId: string,
-  input: ShotInput,
+  input: ShotInput & { method: BrewMethod },
   now: number
 ): { recipeId: string; newRecipe: boolean } {
   const fingerprint = recipeFingerprint(input);
@@ -440,6 +452,7 @@ function findOrCreateRecipe(
     .values({
       id: recipeId,
       ownerId,
+      method: input.method,
       beanId: input.beanId,
       machineId: input.machineId,
       grinderId: input.grinderId,

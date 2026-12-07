@@ -4,6 +4,7 @@
 // fingerprint again, and every link between rows must point to a row in the same file.
 import { z } from 'zod';
 import { recipeFingerprint } from './fingerprint';
+import { BREW_METHODS, methodOfBrewer, type BrewMethod } from './method';
 import {
   basketSpecSchema,
   featureValueSchema,
@@ -142,7 +143,7 @@ const fileSchema = z.object({
   recipes: z.array(
     z.object({
       id,
-      method: z.literal('espresso'),
+      method: z.enum(BREW_METHODS),
       beanId: id,
       machineId: id,
       grinderId: id,
@@ -227,7 +228,7 @@ export type ImportData = {
     Stamps)[];
   recipes: ({
     id: string;
-    method: 'espresso';
+    method: BrewMethod;
     beanId: string;
     machineId: string;
     grinderId: string;
@@ -368,7 +369,7 @@ function linksHold(data: ImportData): boolean {
     data.recipes.some(
       (r) =>
         !beans.has(r.beanId) ||
-        !isGear(r.machineId, 'machine') ||
+        methodOfBrewer(kindOf.get(r.machineId) ?? '') !== r.method ||
         !isGear(r.grinderId, 'grinder') ||
         !isGear(r.basketId, 'basket') ||
         !isRoutine(r.routineId)
