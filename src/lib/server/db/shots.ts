@@ -362,8 +362,6 @@ function validate(
     if (holder) ownGear(input.basketId, holder);
     else problems.push('basket: this brew method has no basket or filter');
   }
-  if (method && method !== 'espresso' && input.routineId !== null)
-    problems.push('routine: only espresso has puck prep');
 
   if (brewer && method) {
     const features =
@@ -374,10 +372,10 @@ function validate(
       problems.push(`setup: ${p.label} ${p.problem.replaceAll('_', ' ')}`);
   }
 
-  // Puck prep: the routine and its snapshot go together; values fit their steps.
+  // Brew prep: the routine and its snapshot go together; values fit their steps.
   const routineSnapshot = setup.data.routine;
   if ((input.routineId === null) !== (routineSnapshot === null)) {
-    problems.push('routine: puck prep does not match the routine');
+    problems.push('routine: brew prep does not match the routine');
   } else if (input.routineId !== null && routineSnapshot) {
     const owns = tx
       .select({ id: routine.id })

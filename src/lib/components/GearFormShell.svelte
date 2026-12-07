@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The frame every gear page shares (screens 12, 15, 16): back to Gear, the kind as
+  // The frame every gear page shares (screens 12, 15, 16): back to its Gear section, the kind as
   // title with the Default chip, the page's own fields, then Save. A quiet "Archive" with a
   // confirmation, or, for an item My setup uses, "Used in My setup · choose another default
   // first". Adding titles the page "Add machine" and its button the same. As a step of the
@@ -9,6 +9,7 @@
   import { resolve } from '$app/paths';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import type { Guide } from '#lib/domain/guide.ts';
+  import { SECTION_TITLE, sectionOf, sectionSlug } from '#lib/domain/gear-section.ts';
 
   let {
     kind,
@@ -37,6 +38,8 @@
     dripper: 'Dripper',
     filter: 'Filter'
   };
+  // Back goes to the Gear section that lists this kind.
+  const section = $derived(sectionOf(kind));
   let confirm = $state(false);
   // Adding keeps ?kind= (and the guide) in the URL, so the page can show what to fix.
   const query = $derived(adding ? `?kind=${kind}${guide ? '&guide=1' : ''}&` : '?');
@@ -47,8 +50,14 @@
 <header class:adding>
   <a
     class="icon cn-tap"
-    href={guide ? resolve('/') : resolve('/library/gear')}
-    aria-label={guide ? 'Leave for now' : adding ? 'Close without saving' : 'Back to Gear'}
+    href={guide
+      ? resolve('/')
+      : resolve('/library/gear/[section=section]', { section: sectionSlug(section) })}
+    aria-label={guide
+      ? 'Leave for now'
+      : adding
+        ? 'Close without saving'
+        : `Back to ${SECTION_TITLE[section]}`}
   >
     <svg
       width="22"

@@ -120,12 +120,14 @@ describe('migration 0007 and the merge, on a database from before doses were mat
     ];
     for (const column of LATER_USER_COLUMNS)
       old.$client.exec(`alter table user add ${column} text`);
+    old.$client.exec(`alter table routine add methods text not null default '["espresso"]'`);
     const seeded = seedReferenceSetup(old, { now: T0, name: 'Demo', passwordHash: 'x' });
     const views = old.$client
       .prepare("select name, sql from sqlite_master where type = 'view'")
       .all() as { name: string; sql: string }[];
     for (const view of views) old.$client.exec(`drop view ${view.name}`);
     for (const column of LATER_USER_COLUMNS) old.$client.exec(`alter table user drop ${column}`);
+    old.$client.exec('alter table routine drop methods');
     for (const view of views) old.$client.exec(view.sql);
     const insertRecipe = (dose: number, n: number) => {
       const id = newId(T0 + n);

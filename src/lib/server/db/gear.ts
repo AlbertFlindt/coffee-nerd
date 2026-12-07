@@ -21,11 +21,31 @@ import {
   type GrinderSpec,
   type MachineSpec
 } from '../../domain/schemas';
+import {
+  brewerKind,
+  cardFeatures,
+  holderKind,
+  methodFeatures,
+  setupFeatures,
+  type BrewMethod
+} from '../../domain/method';
+import { SECTION_KINDS, type GearSection } from '../../domain/gear-section';
 import { setupDetail } from '../../domain/shot-form';
 import { decimalsFor, formatQuantity } from '../../domain/units';
 import type { Db, Queryable } from './client';
 import { newId } from './ids';
-import { bean, gear, prepStep, recipe, routine, shotTag, tag, userSettings } from './schema';
+import {
+  bean,
+  gear,
+  methodSetup,
+  prepStep,
+  recipe,
+  routine,
+  shotTag,
+  tag,
+  userSettings
+} from './schema';
+import { setupUses } from './setup-uses';
 
 type Kind = 'machine' | 'grinder' | 'basket' | 'brewer' | 'dripper' | 'filter';
 
@@ -50,18 +70,23 @@ export type GearItem = {
 
 export type GearRow = { id: string; name: string; summary: string; isDefault: boolean };
 
+/** A My setup card: what a method's new beans start from. */
+export type MySetupCard = {
+  /** The machine, brewer or dripper. */
+  machine: string;
+  grinder: string;
+  /** The basket or filter. */
+  basket: string | null;
+  routine: string | null;
+  /** "Dose 18.0 g · Yield 36.0 g · Grind 1.6"; a brew's water where espresso's yield is. */
+  values: string;
+  /** "93 °C · Flat 9.0 bar · Preinfusion 4 s" */
+  setup: string;
+};
+
 export type GearPage = {
   /** The My setup card; null until My setup has a machine and a grinder. */
-  mySetup: {
-    machine: string;
-    grinder: string;
-    basket: string | null;
-    routine: string | null;
-    /** "Dose 18.0 g · Yield 36.0 g · Grind 1.6" */
-    values: string;
-    /** "93 °C · Flat 9.0 bar · Preinfusion 4 s" */
-    setup: string;
-  } | null;
+  mySetup: MySetupCard | null;
   machines: GearRow[];
   grinders: GearRow[];
   baskets: GearRow[];
@@ -83,14 +108,6 @@ function settingsOf(db: Queryable, ownerId: string) {
   return db.select().from(userSettings).where(eq(userSettings.userId, ownerId)).get();
 }
 
-function defaultsOf(settings: ReturnType<typeof settingsOf>): Set<string> {
-  return new Set(
-    [settings?.defaultMachineId, settings?.defaultGrinderId, settings?.defaultBasketId].filter(
-      (id): id is string => !!id
-    )
-  );
-}
-
 export function summaryOf(kind: Kind, spec: unknown): string {
   if (kind === 'machine') return machineSummary(spec as MachineSpec);
   if (kind === 'grinder') return grinderSummary(spec as GrinderSpec);
@@ -103,7 +120,7 @@ export function summaryOf(kind: Kind, spec: unknown): string {
 /** The Gear page: My setup, then machines, grinders, baskets and brewers; archived gear is left out. */
 export function loadGearPage(db: Queryable, ownerId: string): GearPage {
   const settings = settingsOf(db, ownerId);
-  const defaults = defaultsOf(settings);
+  const defaults = setupUses(db, ownerId).gear;
   const rows = db
     .select()
     .from(gear)
@@ -130,11 +147,108 @@ export function loadGearPage(db: Queryable, ownerId: string): GearPage {
   };
 }
 
+/** A section's page: its My setup card (not for grinders) and its gear by kind. */
+export type GearSectionPage = {
+  section: GearSection;
+  /** Null until the method's My setup is saved; always null for grinders. */
+  mySetup: MySetupCard | null;
+  groups: { kind: Kind; rows: GearRow[] }[];
+};
+
+/** The Gear page: each section with two short lines. */
+export function loadGearOverview(
+  db: Queryable,
+  ownerId: string
+): { section: GearSection; lines: string[] }[] {
+  const rows = db
+    .select({ kind: gear.kind, name: gear.name, id: gear.id })
+    .from(gear)
+    .where(and(eq(gear.ownerId, ownerId), isNull(gear.archivedAt)))
+    .orderBy(asc(gear.createdAt), asc(gear.id))
+    .all();
+  const uses = setupUses(db, ownerId);
+  const settings = settingsOf(db, ownerId);
+  const words: Record<Kind, [string, string]> = {
+    machine: ['machine', 'machines'],
+    basket: ['basket', 'baskets'],
+    dripper: ['dripper', 'drippers'],
+    filter: ['filter', 'filters'],
+    brewer: ['brewer', 'brewers'],
+    grinder: ['grinder', 'grinders']
+  };
+  return (['espresso', 'pour_over', 'cold_brew', 'grinders'] as const).map((section) => {
+    const counts = (SECTION_KINDS[section] as readonly Kind[])
+      .map((kind) => [kind, rows.filter((r) => r.kind === kind).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([kind, n]) => plural(n, ...words[kind]))
+      .join(' · ');
+    if (section === 'grinders') {
+      const inUse = rows
+        .filter((r) => r.kind === 'grinder' && uses.gear.has(r.id))
+        .map((r) => r.name);
+      return {
+        section,
+        lines: [
+          counts || 'No grinders yet',
+          inUse.length ? `In use: ${inUse.join(' · ')}` : null
+        ].filter((l): l is string => !!l)
+      };
+    }
+    const brewer = SECTION_KINDS[section][0];
+    const has = rows.some((r) => r.kind === brewer);
+    const setUp =
+      section === 'espresso' ? !!settings?.defaultMachineId : uses.gearByMethod.has(section);
+    return {
+      section,
+      lines: [
+        counts || `No ${words[brewer][0]} yet`,
+        has ? (setUp ? 'My setup ready' : 'My setup not set up yet') : null
+      ].filter((l): l is string => !!l)
+    };
+  });
+}
+
+/** One section's page; archived gear is left out. The Default chip marks what its My setup uses. */
+export function loadGearSection(
+  db: Queryable,
+  ownerId: string,
+  section: GearSection
+): GearSectionPage {
+  const uses = setupUses(db, ownerId);
+  const defaults =
+    section === 'grinders' ? uses.gear : (uses.gearByMethod.get(section) ?? new Set());
+  const rows = db
+    .select()
+    .from(gear)
+    .where(and(eq(gear.ownerId, ownerId), isNull(gear.archivedAt)))
+    .orderBy(asc(gear.createdAt), asc(gear.id))
+    .all();
+  return {
+    section,
+    mySetup:
+      section === 'grinders' ? null : mySetupCard(db, ownerId, settingsOf(db, ownerId), section),
+    groups: (SECTION_KINDS[section] as readonly Kind[]).map((kind) => ({
+      kind,
+      rows: rows
+        .filter((r) => r.kind === kind)
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          summary: summaryOf(kind, r.spec),
+          isDefault: defaults.has(r.id)
+        }))
+    }))
+  };
+}
+
+/** What the method's My setup card shows; espresso's from `user_settings`, another's from `method_setup`. */
 function mySetupCard(
   db: Queryable,
   ownerId: string,
-  settings: ReturnType<typeof settingsOf>
-): GearPage['mySetup'] {
+  settings: ReturnType<typeof settingsOf>,
+  method: BrewMethod = 'espresso'
+): MySetupCard | null {
+  if (method !== 'espresso') return methodSetupCard(db, ownerId, settings, method);
   if (!settings?.defaultMachineId || !settings.defaultGrinderId) return null;
   const byId = (id: string | null) =>
     id
@@ -180,6 +294,65 @@ function mySetupCard(
   };
 }
 
+function methodSetupCard(
+  db: Queryable,
+  ownerId: string,
+  settings: ReturnType<typeof settingsOf>,
+  method: Exclude<BrewMethod, 'espresso'>
+): MySetupCard | null {
+  const own = db
+    .select()
+    .from(methodSetup)
+    .where(and(eq(methodSetup.userId, ownerId), eq(methodSetup.method, method)))
+    .get();
+  if (!own) return null;
+  const named = (id: string | null) =>
+    id
+      ? db
+          .select({ name: gear.name, spec: gear.spec, kind: gear.kind })
+          .from(gear)
+          .where(and(eq(gear.id, id), eq(gear.ownerId, ownerId)))
+          .get()
+      : undefined;
+  const brewer = named(own.brewerId);
+  const grinder = named(own.grinderId);
+  if (!brewer || !grinder || brewer.kind !== brewerKind(method)) return null;
+  const holder = holderKind(method) ? named(own.holderId) : undefined;
+  const r = own.routineId
+    ? db
+        .select({ name: routine.name })
+        .from(routine)
+        .where(and(eq(routine.id, own.routineId), eq(routine.ownerId, ownerId)))
+        .get()
+    : undefined;
+  const doseStep = settings?.doseStep ?? 100;
+  const dialStep = (grinder.spec as GrinderSpec).dial.step;
+  const cards = methodFeatures(method).filter((f) => cardFeatures(method).includes(f.key));
+  const values = [
+    `Dose ${formatQuantity(own.dose, { decimals: Math.max(1, decimalsFor(own.dose, doseStep)), unit: 'g' })}`,
+    ...cards
+      .filter((f) => own.features[f.key]?.on && own.features[f.key].value !== undefined)
+      .map((f) => {
+        const unit = f.value.kind === 'number' ? f.value.unit : undefined;
+        return `${f.label} ${trimmedQuantity(own.features[f.key].value!, unit)}`;
+      }),
+    `Grind ${formatQuantity(own.grind, { decimals: decimalsFor(own.grind, dialStep) })}`
+  ];
+  return {
+    machine: brewer.name,
+    grinder: grinder.name,
+    basket: holder?.name ?? null,
+    routine: r?.name ?? null,
+    values: values.join(' · '),
+    setup: setupDetail({ features: own.features, routine: null }, setupFeatures(method))
+  };
+}
+
+/** "250 g", "18 h": whole numbers without decimals, others with as many as they have. */
+function trimmedQuantity(value: number, unit: string | undefined): string {
+  return formatQuantity(value, { decimals: decimalsFor(value, 1000), unit });
+}
+
 /** One gear item for its page; null when it is not yours. */
 export function loadGear(db: Queryable, ownerId: string, id: string): GearItem | null {
   const row = db
@@ -193,7 +366,7 @@ export function loadGear(db: Queryable, ownerId: string, id: string): GearItem |
     kind: row.kind,
     name: row.name,
     spec: row.spec as GearItem['spec'],
-    isDefault: defaultsOf(settingsOf(db, ownerId)).has(row.id),
+    isDefault: setupUses(db, ownerId).gear.has(row.id),
     archived: row.archivedAt !== null
   };
 }
@@ -301,7 +474,7 @@ export function archiveGear(
   now: number
 ): 'archived' | 'in_my_setup' | null {
   if (!loadGear(db, ownerId, id)) return null;
-  if (defaultsOf(settingsOf(db, ownerId)).has(id)) return 'in_my_setup';
+  if (setupUses(db, ownerId).gear.has(id)) return 'in_my_setup';
   db.update(gear)
     .set({ archivedAt: now, updatedAt: now })
     .where(and(eq(gear.id, id), eq(gear.ownerId, ownerId)))
@@ -316,7 +489,7 @@ export function loadLibrary(
   db: Queryable,
   ownerId: string,
   now: number
-): { beans: string[]; gear: string[]; puckPrep: string[]; tags: string[] } {
+): { beans: string[]; gear: string[]; brewPrep: string[]; tags: string[] } {
   const settings = settingsOf(db, ownerId);
   const timeZone = settings?.timeZone ?? 'UTC';
 
@@ -345,7 +518,8 @@ export function loadLibrary(
     .from(prepStep)
     .where(and(eq(prepStep.ownerId, ownerId), isNull(prepStep.archivedAt)))
     .get()!.n;
-  const usedRoutine = routines.find((r) => r.id === settings?.defaultRoutineId)?.name;
+  const inSetup = setupUses(db, ownerId).routines;
+  const usedRoutines = routines.filter((r) => inSetup.has(r.id)).map((r) => r.name);
 
   const tagCount = db
     .select({ n: count() })
@@ -368,9 +542,9 @@ export function loadLibrary(
       freshest !== null ? `Freshest: ${plural(freshest, 'day')}` : null
     ),
     gear: lines(plural(items.length, 'item'), inUse.length > 0 ? inUse.join(' · ') : null),
-    puckPrep: lines(
+    brewPrep: lines(
       `${plural(routines.length, 'routine')} · ${plural(steps, 'step')}`,
-      usedRoutine ? `In use: ${usedRoutine}` : null
+      usedRoutines.length > 0 ? `In use: ${usedRoutines.join(' · ')}` : null
     ),
     tags: lines(plural(tagCount, 'flavor note'), mostUsed ? `Most used: ${mostUsed.name}` : null)
   };

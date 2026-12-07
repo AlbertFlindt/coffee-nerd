@@ -274,7 +274,7 @@ test('once a shot used it, the routine is archived, and so is its step', async (
   await page.getByRole('button', { name: 'Save shot' }).click();
   await expect(page.getByRole('status')).toContainText('Shot saved');
 
-  await page.goto('/library/puck-prep');
+  await page.goto('/library/brew-prep');
   await page.getByRole('link', { name: /^Light roast/ }).click();
   await expect(page.getByRole('button', { name: 'Delete routine' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
@@ -284,7 +284,7 @@ test('once a shot used it, the routine is archived, and so is its step', async (
     .click();
   // Archiving is a plain form post: the Puck prep page loads anew. Its heading shows before the
   // page has started, when the step chips do not open their sheet yet, so wait for the load.
-  await page.waitForURL('/library/puck-prep');
+  await page.waitForURL('/library/brew-prep');
   await expect(page.getByRole('heading', { name: 'Puck prep', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Light roast/ })).toHaveCount(0);
 

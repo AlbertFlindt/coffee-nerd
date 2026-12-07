@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Library (screen 17): Beans, Gear, Puck prep and Tags, each with two live lines.
+  // Library (screen 17): Beans, Gear, Brew prep and Tags, each with two live lines.
   import { resolve } from '$app/paths';
   import TabBar from '#lib/components/TabBar.svelte';
   import type { PageProps } from './$types';
@@ -78,7 +78,7 @@
     {@render text('Gear', library.gear)}
     {@render chevron()}
   </a>
-  <a class="door cn-tap" href={resolve('/library/puck-prep')}>
+  <a class="door cn-tap" href={resolve('/library/brew-prep')}>
     <span class="tile"
       ><svg
         width="24"
@@ -99,7 +99,7 @@
         /><path d="M9 6h4a2 2 0 0 1 2 2v7" /></svg
       ></span
     >
-    {@render text('Puck prep', library.puckPrep)}
+    {@render text('Brew prep', library.brewPrep)}
     {@render chevron()}
   </a>
   <a class="door cn-tap" href={resolve('/library/tags')}>

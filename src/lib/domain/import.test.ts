@@ -253,7 +253,7 @@ describe('readImport', () => {
     expect(read(coldBrewOnAMachine).ok).toBe(false);
   });
 
-  it('a cold brew recipe on a brewer is read; with puck prep it is refused', () => {
+  it('a cold brew recipe on a brewer is read, with or without brew prep', () => {
     const coldBrew = file();
     (coldBrew.gear as unknown[]).push({
       id: BREWER,
@@ -272,7 +272,7 @@ describe('readImport', () => {
     expect(read(coldBrew).ok).toBe(true);
     const withPrep = structuredClone(coldBrew);
     withPrep.recipes[0].routineId = ROUTINE;
-    expect(read(withPrep).ok).toBe(false);
+    expect(read(withPrep).ok).toBe(true);
   });
 
   it('a pour over recipe takes a filter where espresso takes a basket', () => {

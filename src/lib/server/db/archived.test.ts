@@ -7,7 +7,7 @@ import { archivedCount, loadArchived, restoreArchived } from './archived';
 import { openDatabase, type Db } from './client';
 import { addGear, archiveGear, loadGearPage, type GearInput } from './gear';
 import { newId } from './ids';
-import { loadPuckPrep } from './puck-prep';
+import { loadBrewPrep } from './brew-prep';
 import { prepStep, routine, tag } from './schema';
 import { seedReferenceSetup, type SeededIds } from './seed';
 import { loadTags } from './tags';
@@ -86,7 +86,7 @@ describe('archived puck prep', () => {
         updatedAt: T0
       })
       .run();
-    expect(loadArchived(db, ids.userId, 'puck-prep')).toEqual([
+    expect(loadArchived(db, ids.userId, 'brew-prep')).toEqual([
       {
         title: 'Routines',
         items: [
@@ -95,13 +95,13 @@ describe('archived puck prep', () => {
       },
       { title: 'Steps', items: [{ kind: 'step', id: stepId, name: 'Paper filter', detail: null }] }
     ]);
-    expect(archivedCount(db, ids.userId, 'puck-prep')).toBe(2);
+    expect(archivedCount(db, ids.userId, 'brew-prep')).toBe(2);
 
     expect(restoreArchived(db, ids.userId, 'routine', routineId, T0)).toBe('restored');
-    const page = loadPuckPrep(db, ids.userId);
+    const page = loadBrewPrep(db, ids.userId);
     expect(page.routines.map((r) => r.name)).toContain('Light roast');
     expect(page.steps.map((s) => s.name)).toContain('Paper filter');
-    expect(archivedCount(db, ids.userId, 'puck-prep')).toBe(0);
+    expect(archivedCount(db, ids.userId, 'brew-prep')).toBe(0);
   });
 
   it('a step is restored on its own', () => {

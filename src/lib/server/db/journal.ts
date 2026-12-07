@@ -223,7 +223,7 @@ export type ShotDetail = Required<BrewValues> & {
   gear: string;
   /** The pressure profile and other features. */
   setup: string;
-  /** "Daily routine: WDT 20 s · Distributor · Tamp 15 kg"; null without puck prep. */
+  /** "Daily routine: WDT 20 s · Distributor · Tamp 15 kg"; null without brew prep. */
   prep: string | null;
   recipeTag: RecipeMatch;
   grind: Thousandths;
@@ -351,7 +351,7 @@ function changesSincePrevious(
   return previous ? describeChange(r, previous.recipe) : [];
 }
 
-/** Names a list option of a puck prep step by its label; any other value as it is. */
+/** Names a list option of a brew prep step by its label; any other value as it is. */
 function optionLabels(
   db: Queryable,
   ownerId: string

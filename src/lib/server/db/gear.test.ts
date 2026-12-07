@@ -227,7 +227,7 @@ describe('loadLibrary', () => {
     const library = loadLibrary(db, ids.userId, T0);
     expect(library.beans).toEqual(['1 open · 1 finished', 'Freshest: 12 days']);
     expect(library.gear).toEqual(['3 items', 'Lelit Bianca · Timemore 064S']);
-    expect(library.puckPrep).toEqual(['1 routine · 4 steps', 'In use: Daily routine']);
+    expect(library.brewPrep).toEqual(['1 routine · 4 steps', 'In use: Daily routine']);
     expect(library.tags[0]).toMatch(/^\d+ flavor notes$/);
   });
 });

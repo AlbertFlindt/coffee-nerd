@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The routine builder (screen 19): a name, then a straight line of steps between
-  // "Dose in basket" and "Lock in and brew". A small + between two items inserts a step from your steps,
+  // The routine builder (screen 19): a name, the brew methods it is for (one or more), then a straight
+  // line of steps between "Dose in basket" and "Lock in and brew" (for espresso alone; otherwise
+  // "Grind and dose" and "Brew"). A small + between two items inserts a step from your steps,
   // the amber value opens a small sheet to set it, the handle drags (or ArrowUp/ArrowDown
   // moves) a step, × removes it. Only the flow scrolls. Archive or delete sits under Save.
   import { untrack } from 'svelte';
@@ -12,8 +13,9 @@
   import TextField from '#lib/components/TextField.svelte';
   import ValueCard from '#lib/components/ValueCard.svelte';
   import { trimmed } from '#lib/domain/gear.ts';
+  import { BREW_METHODS, METHOD_LABEL, type BrewMethod } from '#lib/domain/method.ts';
   import { decimalsForStep } from '#lib/domain/units.ts';
-  import type { RoutineItem, StepItem } from '#lib/server/db/puck-prep.ts';
+  import type { RoutineItem, StepItem } from '#lib/server/db/brew-prep.ts';
 
   let {
     routine,
@@ -36,6 +38,19 @@
   // svelte-ignore state_referenced_locally
   let name = $state(routine?.name ?? '');
   // svelte-ignore state_referenced_locally
+  let methods = $state<BrewMethod[]>(routine?.methods ?? ['espresso']);
+  const espressoOnly = $derived(methods.length === 1 && methods[0] === 'espresso');
+  const caps = $derived(
+    espressoOnly ? ['Dose in basket', 'Lock in and brew'] : ['Grind and dose', 'Brew']
+  );
+  /** A method My setup uses the routine for stays; the last one stays too. */
+  function toggle(method: BrewMethod) {
+    if (methods.includes(method)) {
+      if (methods.length > 1 && !routine?.setupMethods.includes(method))
+        methods = methods.filter((m) => m !== method);
+    } else methods = BREW_METHODS.filter((m) => m === method || methods.includes(m));
+  }
+  // svelte-ignore state_referenced_locally
   let items = $state<Entry[]>((routine?.steps ?? []).map((s) => ({ key: nextKey++, ...s })));
   let sheet = $state<
     | { kind: 'insert'; position: number }
@@ -49,7 +64,11 @@
 
   const byId = $derived(new Map(steps.map((s) => [s.id, s])));
   const payload = $derived(
-    JSON.stringify({ name, steps: items.map(({ stepId, value }) => ({ stepId, value })) })
+    JSON.stringify({
+      name,
+      methods,
+      steps: items.map(({ stepId, value }) => ({ stepId, value }))
+    })
   );
   const editKey = $derived(
     sheet !== null && typeof sheet === 'object' && sheet.kind === 'value' ? sheet.key : null
@@ -163,7 +182,7 @@
 {/snippet}
 
 <header>
-  <a class="icon cn-tap" href={resolve('/library/puck-prep')} aria-label="Close without saving">
+  <a class="icon cn-tap" href={resolve('/library/brew-prep')} aria-label="Close without saving">
     <svg
       width="22"
       height="22"
@@ -182,6 +201,20 @@
 <main>
   <TextField label="Name" id="routine-name" bind:value={name} autocomplete="off" />
 
+  <fieldset class="methods">
+    <legend class="cn-label">Used for</legend>
+    <div class="chips">
+      {#each BREW_METHODS as method (method)}
+        <button
+          type="button"
+          class="cn-chip"
+          aria-pressed={methods.includes(method)}
+          onclick={() => toggle(method)}>{METHOD_LABEL[method]}</button
+        >
+      {/each}
+    </div>
+  </fieldset>
+
   <div class="flow">
     <ol
       aria-label="Steps, top to bottom"
@@ -190,8 +223,8 @@
       onpointerup={dragend}
       onpointercancel={dragend}
     >
-      <li class="cap">Dose in basket</li>
-      {@render connector(0, 'Dose in basket')}
+      <li class="cap">{caps[0]}</li>
+      {@render connector(0, caps[0])}
       {#each items as entry, i (entry.key)}
         {@const label = nameOf(entry)}
         {@const pill = pillText(entry)}
@@ -248,7 +281,7 @@
         </li>
         {@render connector(i + 1, label)}
       {/each}
-      <li class="cap">Lock in and brew</li>
+      <li class="cap">{caps[1]}</li>
     </ol>
     <p class="hint">Drag ⠿ to reorder · tap + to insert a step</p>
   </div>
@@ -296,7 +329,7 @@
   >
     {#if sheet === 'archive'}
       <h2 class="sheet-title">Archive this routine?</h2>
-      <p class="note">It leaves the Puck prep page and the pickers. Past shots keep its name.</p>
+      <p class="note">It leaves the Brew prep page and the pickers. Past shots keep its name.</p>
     {:else}
       <h2 class="sheet-title">Delete this routine?</h2>
       <p class="note">No shot has used it. This cannot be undone.</p>
@@ -401,6 +434,26 @@
 {/if}
 
 <style>
+  .methods {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  .methods legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
   header {
     display: grid;
     grid-template-columns: 48px 1fr 48px;

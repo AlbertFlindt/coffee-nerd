@@ -38,7 +38,7 @@ const PAGES = {
   'library/beans/[id]': await import('./library/beans/[id]/+page.server'),
   'library/beans/[id]/edit': await import('./library/beans/[id]/edit/+page.server'),
   'library/gear/[id]': await import('./library/gear/[id]/+page.server'),
-  'library/puck-prep/routine/[id]': await import('./library/puck-prep/routine/[id]/+page.server')
+  'library/brew-prep/routine/[id]': await import('./library/brew-prep/routine/[id]/+page.server')
 };
 
 async function statusOf(path: keyof typeof PAGES, params: Record<string, string>, userId = bea.id) {
@@ -65,7 +65,7 @@ describe('another account’s ids in a page address', () => {
     expect(await statusOf('library/beans/[id]', { id: demo.beanId })).toBe(404);
     expect(await statusOf('library/beans/[id]/edit', { id: demo.beanId })).toBe(404);
     expect(await statusOf('library/gear/[id]', { id: demo.machineId })).toBe(404);
-    expect(await statusOf('library/puck-prep/routine/[id]', { id: demo.routineId })).toBe(404);
+    expect(await statusOf('library/brew-prep/routine/[id]', { id: demo.routineId })).toBe(404);
     // The same addresses open for their own account.
     expect(await statusOf('journal/[id]', { id: shotId }, demo.userId)).toBe(200);
     expect(await statusOf('library/beans/[id]', { id: demo.beanId }, demo.userId)).toBe(200);

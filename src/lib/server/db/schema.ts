@@ -12,7 +12,7 @@ import {
   text,
   uniqueIndex
 } from 'drizzle-orm/sqlite-core';
-import { BREW_METHODS } from '../../domain/method';
+import { BREW_METHODS, type BrewMethod } from '../../domain/method';
 import type {
   BasketSpec,
   BrewerSpec,
@@ -132,6 +132,33 @@ export const userSettings = sqliteTable('user_settings', {
   ...timestamps
 });
 
+/**
+ * My setup for a brew method other than espresso (espresso's is in `user_settings`): where a bean's
+ * first brew of that method starts. `holder_id` is a pour over's filter.
+ */
+export const methodSetup = sqliteTable(
+  'method_setup',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    method: text('method', { enum: BREW_METHODS }).notNull(),
+    brewerId: text('brewer_id')
+      .notNull()
+      .references(() => gear.id),
+    grinderId: text('grinder_id')
+      .notNull()
+      .references(() => gear.id),
+    holderId: text('holder_id').references(() => gear.id),
+    routineId: text('routine_id').references(() => routine.id),
+    grind: integer('grind').notNull(),
+    dose: integer('dose').notNull(),
+    features: text('features', { mode: 'json' }).$type<Record<string, FeatureValue>>().notNull(),
+    ...timestamps
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.method] })]
+);
+
 /** Fast-changing state: Home's bean, Brew next (one column, so only one mark), last graph. */
 export const appState = sqliteTable('app_state', {
   userId: text('user_id')
@@ -218,6 +245,11 @@ export const routine = sqliteTable(
     ...libraryItem(),
     name: text('name').notNull(),
     steps: text('steps', { mode: 'json' }).$type<RoutineSteps>().notNull(),
+    /** The brew methods it is offered for; routines from before brew prep are espresso's puck prep. */
+    methods: text('methods', { mode: 'json' })
+      .$type<BrewMethod[]>()
+      .notNull()
+      .default(sql`'["espresso"]'`),
     ...timestamps
   },
   (t) => [index('routine_owner').on(t.ownerId)]

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The quiet "Archived" row at the end of Gear, Puck prep and Tags, shown while anything there is
+  // The quiet "Archived" row at the end of Gear, Brew prep and Tags, shown while anything there is
   // archived.
   import { resolve } from '$app/paths';
   import type { ArchiveArea } from '#lib/server/db/archived.ts';
@@ -8,7 +8,7 @@
   const href = $derived(
     {
       gear: resolve('/library/gear/archived'),
-      'puck-prep': resolve('/library/puck-prep/archived'),
+      'brew-prep': resolve('/library/brew-prep/archived'),
       tags: resolve('/library/tags/archived')
     }[area]
   );

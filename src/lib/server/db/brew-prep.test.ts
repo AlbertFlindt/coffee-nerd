@@ -11,7 +11,7 @@ import {
   addStep,
   archiveRoutine,
   deleteRoutine,
-  loadPuckPrep,
+  loadBrewPrep,
   loadRoutine,
   removeStep,
   RoutineRejected,
@@ -19,13 +19,13 @@ import {
   saveStep,
   StepRejected,
   useForNewShots
-} from './puck-prep';
+} from './brew-prep';
 import { prepStep, routine, userSettings } from './schema';
 import { seedReferenceSetup, type SeededIds } from './seed';
 import { loadShotForm } from './shot-form';
 import { saveShot } from './shots';
 
-const dir = mkdtempSync(join(tmpdir(), 'coffee-nerd-puck-prep-'));
+const dir = mkdtempSync(join(tmpdir(), 'coffee-nerd-brew-prep-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const T0 = Date.UTC(2026, 9, 19, 6, 0);
@@ -34,7 +34,7 @@ let ids: SeededIds;
 let counter = 0;
 
 beforeEach(() => {
-  db = openDatabase(join(dir, `puck-prep-${counter++}.db`));
+  db = openDatabase(join(dir, `brew-prep-${counter++}.db`));
   ids = seedReferenceSetup(db, { now: T0, name: 'Demo', passwordHash: 'x' });
 });
 
@@ -84,14 +84,15 @@ function lightRoast(): string {
   return id;
 }
 
-describe('loadPuckPrep', () => {
+describe('loadBrewPrep', () => {
   it('routines with their steps in order, then your steps with their unit', () => {
-    const page = loadPuckPrep(db, ids.userId);
+    const page = loadBrewPrep(db, ids.userId);
     expect(page.routines).toEqual([
       {
         id: ids.routineId,
         name: 'Daily routine',
         steps: ['WDT', 'Distributor', 'Tamp', 'Puck screen'],
+        methods: ['espresso'],
         inUse: true,
         inMySetup: true,
         shots: 0,
@@ -110,18 +111,18 @@ describe('loadPuckPrep', () => {
     brew(1, 7);
     brew(2, 8);
     brew(3, null);
-    const [daily] = loadPuckPrep(db, ids.userId).routines;
+    const [daily] = loadBrewPrep(db, ids.userId).routines;
     expect(daily).toMatchObject({ shots: 3, averageScore: 7.5 });
   });
 
   it('"In use" on My setup’s routine and on the last shot’s routine', () => {
     const light = lightRoast();
-    expect(loadPuckPrep(db, ids.userId).routines.map((r) => [r.name, r.inUse])).toEqual([
+    expect(loadBrewPrep(db, ids.userId).routines.map((r) => [r.name, r.inUse])).toEqual([
       ['Daily routine', true],
       ['Light roast', false]
     ]);
     brew(1, null, light);
-    expect(loadPuckPrep(db, ids.userId).routines.map((r) => [r.name, r.inUse])).toEqual([
+    expect(loadBrewPrep(db, ids.userId).routines.map((r) => [r.name, r.inUse])).toEqual([
       ['Daily routine', true],
       ['Light roast', true]
     ]);
@@ -129,18 +130,18 @@ describe('loadPuckPrep', () => {
       .set({ defaultRoutineId: light })
       .where(eq(userSettings.userId, ids.userId))
       .run();
-    expect(loadPuckPrep(db, ids.userId).routines.map((r) => r.inUse)).toEqual([false, true]);
+    expect(loadBrewPrep(db, ids.userId).routines.map((r) => r.inUse)).toEqual([false, true]);
   });
 
   it('only your own, and archived ones are left out', () => {
     db.update(prepStep).set({ archivedAt: T0 }).where(eq(prepStep.id, ids.stepIds[3])).run();
-    expect(loadPuckPrep(db, ids.userId).steps).toHaveLength(3);
-    expect(loadPuckPrep(db, 'someone-else')).toEqual({ routines: [], steps: [] });
+    expect(loadBrewPrep(db, ids.userId).steps).toHaveLength(3);
+    expect(loadBrewPrep(db, 'someone-else')).toEqual({ routines: [], steps: [] });
   });
 
   it('a step knows the routines that contain it', () => {
     lightRoast();
-    const wdt = loadPuckPrep(db, ids.userId).steps[0];
+    const wdt = loadBrewPrep(db, ids.userId).steps[0];
     expect(wdt.routines).toEqual(['Daily routine', 'Light roast']);
   });
 });
@@ -148,7 +149,7 @@ describe('loadPuckPrep', () => {
 describe('addStep and saveStep', () => {
   it('a new step is saved with its setting', () => {
     const id = addStep(db, ids.userId, { name: ' RDT ', setting: sprays }, T0);
-    const step = loadPuckPrep(db, ids.userId).steps.find((s) => s.id === id);
+    const step = loadBrewPrep(db, ids.userId).steps.find((s) => s.id === id);
     expect(step).toMatchObject({ name: 'RDT', unit: 'sprays', used: false, routines: [] });
   });
 
@@ -169,7 +170,7 @@ describe('addStep and saveStep', () => {
   it('an unused step can change anything', () => {
     const id = addStep(db, ids.userId, { name: 'RDT', setting: sprays }, T0);
     saveStep(db, ids.userId, id, { name: 'Spritz', setting: { kind: 'none' } }, T0);
-    expect(loadPuckPrep(db, ids.userId).steps.find((s) => s.id === id)).toMatchObject({
+    expect(loadBrewPrep(db, ids.userId).steps.find((s) => s.id === id)).toMatchObject({
       name: 'Spritz',
       unit: null
     });
@@ -340,7 +341,7 @@ describe('removeStep', () => {
 
   it('a step a routine contains stays', () => {
     expect(removeStep(db, ids.userId, ids.stepIds[0], T0)).toBe('in_routine');
-    expect(loadPuckPrep(db, ids.userId).steps).toHaveLength(4);
+    expect(loadBrewPrep(db, ids.userId).steps).toHaveLength(4);
   });
 
   it('a step a shot used is archived, once no routine contains it', () => {
@@ -375,7 +376,7 @@ describe('routines', () => {
       inMySetup: false,
       used: false
     });
-    expect(loadPuckPrep(db, ids.userId).routines.map((r) => r.name)).toEqual([
+    expect(loadBrewPrep(db, ids.userId).routines.map((r) => r.name)).toEqual([
       'Daily routine',
       'Light roast'
     ]);
@@ -447,7 +448,7 @@ describe('routines', () => {
     expect(deleteRoutine(db, ids.userId, light)).toBe('used');
     expect(archiveRoutine(db, ids.userId, light, T0)).toBe('archived');
     expect(loadRoutine(db, ids.userId, light)).toBeNull();
-    expect(loadPuckPrep(db, ids.userId).routines.map((r) => r.name)).toEqual(['Daily routine']);
+    expect(loadBrewPrep(db, ids.userId).routines.map((r) => r.name)).toEqual(['Daily routine']);
   });
 
   it('not another user’s routine', () => {

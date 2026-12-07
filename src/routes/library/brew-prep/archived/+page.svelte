@@ -8,4 +8,4 @@
 
 <svelte:head><title>Archived · Coffee Nerd</title></svelte:head>
 
-<ArchivedPage area="puck-prep" groups={data.groups} problem={form} />
+<ArchivedPage area="brew-prep" groups={data.groups} problem={form} />

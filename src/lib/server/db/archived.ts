@@ -1,4 +1,4 @@
-// What was archived, and Restore. Gear, Puck prep and Tags each end with an "Archived" row that opens
+// What was archived, and Restore. Gear, Brew prep and Tags each end with an "Archived" row that opens
 // a list of what was archived there: gear; routines and steps; flavor notes. Restore puts an item back in its
 // list and pickers. Past shots kept pointing to it all along (docs/SPEC.md §1).
 import { and, asc, count, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
@@ -6,10 +6,10 @@ import { fitRoutine } from '../../domain/schemas';
 import { FAMILIES } from '../../domain/tags';
 import type { Db, Queryable } from './client';
 import { summaryOf } from './gear';
-import { unitOf } from './puck-prep';
+import { unitOf } from './brew-prep';
 import { gear, prepStep, routine, tag } from './schema';
 
-export type ArchiveArea = 'gear' | 'puck-prep' | 'tags';
+export type ArchiveArea = 'gear' | 'brew-prep' | 'tags';
 export type ArchivedKind = 'gear' | 'routine' | 'step' | 'tag';
 export type ArchivedItem = { kind: ArchivedKind; id: string; name: string; detail: string | null };
 export type ArchivedGroup = { title: string; items: ArchivedItem[] };
@@ -37,7 +37,7 @@ export function loadArchived(db: Queryable, ownerId: string, area: ArchiveArea):
           .filter((r) => r.kind === kind)
           .map((r) => ({ kind: 'gear', id: r.id, name: r.name, detail: summaryOf(kind, r.spec) }))
       });
-  } else if (area === 'puck-prep') {
+  } else if (area === 'brew-prep') {
     const routines = db
       .select()
       .from(routine)
@@ -100,7 +100,7 @@ export function archivedCount(db: Queryable, ownerId: string, area: ArchiveArea)
       .where(and(eq(table.ownerId, ownerId), isNotNull(table.archivedAt)))
       .get()!.n;
   if (area === 'gear') return of(gear);
-  if (area === 'puck-prep') return of(routine) + of(prepStep);
+  if (area === 'brew-prep') return of(routine) + of(prepStep);
   return of(tag);
 }
 

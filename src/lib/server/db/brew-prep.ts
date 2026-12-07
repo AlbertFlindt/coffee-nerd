@@ -1,5 +1,5 @@
-// Library › Puck prep: your routines and the steps they are built from. Every query is scoped
-// to the signed-in account. A step a shot used keeps what its recorded values mean; a step in a routine
+// Library › Brew prep: your routines, each for one or more brew methods, and the steps they are built
+// from. Every query is scoped to the signed-in account. A step a shot used keeps what its recorded values mean; a step in a routine
 // stays.
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
@@ -11,18 +11,22 @@ import {
   type RoutineSteps
 } from '../../domain/schemas';
 import { trimmed } from '../../domain/gear';
+import { BREW_METHODS, type BrewMethod } from '../../domain/method';
 import type { Db, Queryable } from './client';
 import { newId } from './ids';
-import { appState, prepStep, recipe, routine, shot, userSettings } from './schema';
+import { appState, methodSetup, prepStep, recipe, routine, shot, userSettings } from './schema';
+import { setupUses } from './setup-uses';
 
 export type RoutineCard = {
   id: string;
   name: string;
   /** Step names in order: the mini flow on the card. */
   steps: string[];
-  /** My setup's routine or the last shot's. */
+  /** The brew methods it is offered for, in the order of BREW_METHODS. */
+  methods: BrewMethod[];
+  /** A My setup's routine or the last shot's. */
   inUse: boolean;
-  /** My setup's routine: it is not asked about for new shots. */
+  /** Every method it is for has it in its My setup: it is not asked about for new shots. */
   inMySetup: boolean;
   shots: number;
   /** Average over the rated shots; null when none is rated. */
@@ -41,7 +45,7 @@ export type StepItem = {
   routines: string[];
 };
 
-export type PuckPrepPage = { routines: RoutineCard[]; steps: StepItem[] };
+export type BrewPrepPage = { routines: RoutineCard[]; steps: StepItem[] };
 
 export type StepInput = { name: string; setting: PrepStepSetting };
 
@@ -71,8 +75,8 @@ function usedStepIds(db: Queryable, ownerId: string): Set<string> {
   return ids;
 }
 
-/** The Puck prep page: routines and steps in the order they were made. */
-export function loadPuckPrep(db: Queryable, ownerId: string): PuckPrepPage {
+/** The Brew prep page: routines and steps in the order they were made. */
+export function loadBrewPrep(db: Queryable, ownerId: string): BrewPrepPage {
   const steps = db
     .select()
     .from(prepStep)
@@ -94,7 +98,7 @@ export function loadPuckPrep(db: Queryable, ownerId: string): PuckPrepPage {
       .map((s) => [s.id, s.name])
   );
 
-  const settings = db.select().from(userSettings).where(eq(userSettings.userId, ownerId)).get();
+  const uses = setupUses(db, ownerId);
   const last = db
     .select({ routineId: recipe.routineId })
     .from(shot)
@@ -102,7 +106,7 @@ export function loadPuckPrep(db: Queryable, ownerId: string): PuckPrepPage {
     .where(eq(shot.ownerId, ownerId))
     .orderBy(desc(shot.brewedAt), desc(shot.id))
     .get();
-  const inUse = new Set([settings?.defaultRoutineId, last?.routineId].filter(Boolean));
+  const inUse = new Set([...uses.routines.keys(), last?.routineId].filter(Boolean));
 
   const scores = db
     .select({ routineId: recipe.routineId, score: shot.score })
@@ -120,8 +124,9 @@ export function loadPuckPrep(db: Queryable, ownerId: string): PuckPrepPage {
         id: r.id,
         name: r.name,
         steps: r.steps.map((s) => allSteps.get(s.stepId) ?? ''),
+        methods: ordered(r.methods),
         inUse: inUse.has(r.id),
-        inMySetup: settings?.defaultRoutineId === r.id,
+        inMySetup: ordered(r.methods).every((m) => uses.routines.get(r.id)?.includes(m)),
         shots: ofRoutine.length,
         averageScore: rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null
       };
@@ -273,14 +278,27 @@ export function removeStep(
 
 // --- routines ---
 
-export type RoutineInput = { name: string; steps: RoutineSteps };
+export type RoutineInput = {
+  name: string;
+  steps: RoutineSteps;
+  /** The brew methods it is for; espresso when left out (a routine from before brew prep). */
+  methods?: BrewMethod[];
+};
+
+/** Methods in a fixed order, without repeats or unknown ones. */
+export function ordered(methods: readonly string[]): BrewMethod[] {
+  return BREW_METHODS.filter((m) => methods.includes(m));
+}
 
 export type RoutineItem = {
   id: string;
   name: string;
   steps: RoutineSteps;
-  /** My setup uses it: it is neither archived nor deleted. */
+  methods: BrewMethod[];
+  /** A My setup uses it: it is neither archived nor deleted. */
   inMySetup: boolean;
+  /** The methods whose My setup uses it: it stays for them. */
+  setupMethods: BrewMethod[];
   /** A shot used it: it is archived, not deleted. */
   used: boolean;
 };
@@ -291,16 +309,6 @@ export class RoutineRejected extends Error {
     super(`Routine rejected: ${problems.join('; ')}`);
     this.name = 'RoutineRejected';
   }
-}
-
-function defaultRoutineOf(db: Queryable, ownerId: string): string | null {
-  return (
-    db
-      .select({ id: userSettings.defaultRoutineId })
-      .from(userSettings)
-      .where(eq(userSettings.userId, ownerId))
-      .get()?.id ?? null
-  );
 }
 
 function routineUsed(db: Queryable, ownerId: string, id: string): boolean {
@@ -319,21 +327,30 @@ export function loadRoutine(db: Queryable, ownerId: string, id: string): Routine
     .where(and(eq(routine.id, id), eq(routine.ownerId, ownerId), isNull(routine.archivedAt)))
     .get();
   if (!row) return null;
+  const setupMethods = setupUses(db, ownerId).routines.get(row.id) ?? [];
   return {
     id: row.id,
     name: row.name,
     steps: row.steps,
-    inMySetup: defaultRoutineOf(db, ownerId) === row.id,
+    methods: ordered(row.methods),
+    inMySetup: setupMethods.length > 0,
+    setupMethods: ordered(setupMethods),
     used: routineUsed(db, ownerId, row.id)
   };
 }
 
-/** The routine as typed, checked: a name, at least one of your steps, values that fit. */
-function checkedRoutine(db: Queryable, ownerId: string, input: RoutineInput): RoutineInput {
+/** The routine as typed, checked: a name, a brew method, at least one of your steps, values that fit. */
+function checkedRoutine(
+  db: Queryable,
+  ownerId: string,
+  input: RoutineInput
+): Required<RoutineInput> {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   const parsed = routineStepsSchema.safeParse(input.steps);
+  const methods = Array.isArray(input.methods) ? ordered(input.methods) : ['espresso' as const];
   const problems: string[] = [];
   if (!name) problems.push('name: required');
+  if (methods.length === 0) problems.push('methods: none');
   if (!parsed.success) throw new RoutineRejected([...problems, 'steps: invalid']);
   const steps = parsed.data;
   if (steps.length === 0) problems.push('steps: none');
@@ -353,7 +370,7 @@ function checkedRoutine(db: Queryable, ownerId: string, input: RoutineInput): Ro
   const found = validateRoutineAgainstSteps(steps, settings);
   if (found.length > 0)
     throw new RoutineRejected(found.map((p) => `steps.${p.index}: ${p.problem}`));
-  return { name, steps };
+  return { name, steps, methods };
 }
 
 /** New routine. */
@@ -374,15 +391,19 @@ export function saveRoutine(
   input: RoutineInput,
   now: number
 ): void {
-  if (!loadRoutine(db, ownerId, id)) throw new RoutineRejected(['routine: not found']);
+  const item = loadRoutine(db, ownerId, id);
+  if (!item) throw new RoutineRejected(['routine: not found']);
   const r = checkedRoutine(db, ownerId, input);
+  // A method whose My setup uses the routine keeps it.
+  if (item.setupMethods.some((m) => !r.methods.includes(m)))
+    throw new RoutineRejected(['methods: in_my_setup']);
   db.update(routine)
     .set({ ...r, updatedAt: now })
     .where(and(eq(routine.id, id), eq(routine.ownerId, ownerId)))
     .run();
 }
 
-/** Archives a routine: not My setup's. Null when it is not yours. */
+/** Archives a routine: not a My setup's. Null when it is not yours. */
 export function archiveRoutine(
   db: Db,
   ownerId: string,
@@ -400,21 +421,29 @@ export function archiveRoutine(
 }
 
 /**
- * "Use it for new shots?" answered yes: the routine becomes My setup's, and the next shot starts
- * with it. False when it is not yours or is archived.
+ * "Use it for new shots?" answered yes: the routine becomes the My setup routine of each method it is
+ * for (that has a My setup), and the next shot of those methods starts with it. False when it is not
+ * yours or is archived.
  */
 export function useForNewShots(db: Db, ownerId: string, id: string, now: number): boolean {
   const found = db
-    .select({ id: routine.id })
+    .select({ id: routine.id, methods: routine.methods })
     .from(routine)
     .where(and(eq(routine.id, id), eq(routine.ownerId, ownerId), isNull(routine.archivedAt)))
     .get();
   if (!found) return false;
   db.transaction((tx) => {
-    tx.update(userSettings)
-      .set({ defaultRoutineId: id, updatedAt: now })
-      .where(eq(userSettings.userId, ownerId))
-      .run();
+    if (found.methods.includes('espresso'))
+      tx.update(userSettings)
+        .set({ defaultRoutineId: id, updatedAt: now })
+        .where(eq(userSettings.userId, ownerId))
+        .run();
+    const others = found.methods.filter((m) => m !== 'espresso');
+    if (others.length > 0)
+      tx.update(methodSetup)
+        .set({ routineId: id, updatedAt: now })
+        .where(and(eq(methodSetup.userId, ownerId), inArray(methodSetup.method, others)))
+        .run();
     tx.update(appState)
       .set({ nextRoutineId: id, updatedAt: now })
       .where(eq(appState.userId, ownerId))

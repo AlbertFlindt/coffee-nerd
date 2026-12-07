@@ -56,7 +56,7 @@ export type PrefillContext = {
   machines: Record<string, MachineSpec>;
   /** Routines as they are now, by id. */
   routines: Record<string, RoutineNow>;
-  /** Puck prep steps' settings as they are now, by id: a copied value is brought into range. */
+  /** Brew prep steps' settings as they are now, by id: a copied value is brought into range. */
   stepSettings?: Record<string, PrepStepSetting>;
   /** Ids of archived gear and routines. */
   archivedIds: ReadonlySet<string>;

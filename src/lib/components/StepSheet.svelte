@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The step sheet (screen 20): a bottom sheet on the Puck prep page. Adds a step, or edits one:
+  // The step sheet (screen 20): a bottom sheet on the Brew prep page. Adds a step, or edits one:
   // once a shot used it the kind and unit stay and listed options cannot be removed. A step that
   // a routine contains cannot be deleted or archived. It posts to the page's form actions.
   import { enhance } from '$app/forms';
@@ -10,7 +10,7 @@
   import { randomId } from '#lib/domain/id.ts';
   import type { PrepStepSetting } from '#lib/domain/schemas.ts';
   import { decimalsFor, formatNumber } from '#lib/domain/units.ts';
-  import type { StepItem } from '#lib/server/db/puck-prep.ts';
+  import type { StepItem } from '#lib/server/db/brew-prep.ts';
 
   type Kind = PrepStepSetting['kind'];
 

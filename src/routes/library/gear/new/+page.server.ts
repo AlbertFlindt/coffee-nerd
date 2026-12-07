@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { sectionOf, sectionSlug } from '#lib/domain/gear-section.ts';
 import { addGear, loadMachineSizes } from '#lib/server/db/gear.ts';
 import { getDb } from '#lib/server/db/connection.ts';
 import { guideNext, guideOf, skipBasketStep } from '#lib/server/first-run.ts';
@@ -29,11 +30,19 @@ export const actions: Actions = {
     if (!locals.user) error(401);
     const ownerId = locals.user.id;
     const db = getDb();
+    let kind: Parameters<typeof sectionOf>[0] = 'machine';
     const problem = await saveGearForm(request, (input) => {
       addGear(db, ownerId, input, Date.now());
+      kind = input.kind;
     });
     if (problem) return problem;
-    redirect(303, url.searchParams.has('guide') ? guideNext(db, ownerId) : '/library/gear');
+    // Back to the section that lists the new gear.
+    redirect(
+      303,
+      url.searchParams.has('guide')
+        ? guideNext(db, ownerId)
+        : `/library/gear/${sectionSlug(sectionOf(kind))}`
+    );
   },
   // The basket step can be skipped; the guide remembers it.
   skip: ({ locals }) => {

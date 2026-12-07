@@ -12,6 +12,7 @@ import {
   appState,
   bean,
   gear,
+  methodSetup,
   prepStep,
   recipe,
   routine,
@@ -390,6 +391,7 @@ export function removeAccount(db: Db, adminId: string, accountId: string): Remov
     tx.delete(tag).where(eq(tag.ownerId, accountId)).run();
     tx.delete(appState).where(eq(appState.userId, accountId)).run();
     tx.delete(userSettings).where(eq(userSettings.userId, accountId)).run();
+    tx.delete(methodSetup).where(eq(methodSetup.userId, accountId)).run();
     tx.delete(bean).where(eq(bean.ownerId, accountId)).run();
     tx.delete(routine).where(eq(routine.ownerId, accountId)).run();
     tx.delete(prepStep).where(eq(prepStep.ownerId, accountId)).run();

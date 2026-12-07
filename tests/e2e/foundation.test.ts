@@ -148,7 +148,7 @@ test('step by step from the machine to a ready shot form; leaving halfway resume
   await page.goto('/library/gear/archived');
   await expect(page.getByText('Nothing archived.')).toBeVisible();
   // Screen 51: no routines yet, and the heading has no count.
-  await page.goto('/library/puck-prep');
+  await page.goto('/library/brew-prep');
   await expect(page.getByText('No routines yet.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Routines', exact: true })).toBeVisible();
   await page.screenshot({ path: 'screenshots/PuckPrepEmpty.png' });

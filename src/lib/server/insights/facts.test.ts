@@ -7,7 +7,7 @@ import { methodStart } from '../../domain/method';
 import { openDatabase, type Db } from '../db/client';
 import { addGear } from '../db/gear';
 import { newId } from '../db/ids';
-import { addStep } from '../db/puck-prep';
+import { addStep } from '../db/brew-prep';
 import { bean, gear, recipe, shot, tag, user } from '../db/schema';
 import { REFERENCE, seedReferenceSetup, type SeededIds } from '../db/seed';
 import { saveShot, type ShotInput } from '../db/shots';

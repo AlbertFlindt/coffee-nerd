@@ -1,9 +1,11 @@
 <script lang="ts">
-  // Edit My setup (screen 13): the starting point for new beans. Gear in a 2×2 grid of pickers, the
+  // Edit My setup (screen 13): the starting point for a brew method's new beans. Espresso's as below; a
+  // pour over's or cold brew's has its dripper or brewer where the machine is, a filter (pour over)
+  // where the basket is, its water (and steep time) where the yield is, and its own features as rows. Gear in a 2×2 grid of pickers, the
   // default values as −/+ cards (steps from your settings and the grinder), the ratio, and the
   // pressure profile as one row that opens the same phase rows as the Setup sheet, then your own
   // features as their the Setup sheet rows. What shows follows the chosen machine's switched-on
-  // features and the grinder's dial. One Save at the bottom; it fits the screen. Basket and puck prep may be none. As step 4 of the step-by-step start it
+  // features and the grinder's dial. One Save at the bottom; it fits the screen. Basket and brew prep may be none. As step 4 of the step-by-step start it
   // says so under the title and its button is "Next".
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
@@ -13,7 +15,9 @@
   import ChoiceRow from './ChoiceRow.svelte';
   import SetupRow from './SetupRow.svelte';
   import ValueCard from './ValueCard.svelte';
+  import { cardFeatures, METHOD_LABEL } from '../domain/method';
   import { reconcileFeatures } from '../domain/prefill';
+  import { sectionSlug } from '../domain/gear-section';
   import {
     validateSetupAgainstMachine,
     type FeatureDefinition,
@@ -37,6 +41,17 @@
   } = $props();
 
   const PHASES = ['flat_pressure', 'preinfusion', 'low_bar_start', 'low_bar_end'];
+  // svelte-ignore state_referenced_locally
+  const method = setup.method;
+  const espresso = method === 'espresso';
+  const cards = cardFeatures(method);
+  /** What holds the brew and what holds the coffee, by method; cold brew has no holder. */
+  const WORDS = {
+    espresso: { brewer: 'Machine', brewers: 'machines', holder: 'Basket', none: 'No basket' },
+    pour_over: { brewer: 'Dripper', brewers: 'drippers', holder: 'Filter', none: 'No filter' },
+    cold_brew: { brewer: 'Brewer', brewers: 'brewers', holder: null, none: '' }
+  } as const;
+  const words = WORDS[method];
   const asMachine = (features: FeatureDefinition[]): MachineSpec => ({
     type: 'semi_auto',
     features
@@ -87,8 +102,12 @@
   const temperature = $derived(present.find((f) => f.key === 'temperature'));
   const pressure = $derived(present.filter((f) => PHASES.includes(f.key)));
   // Your own features have a default here too, as the same rows as the Setup sheet.
-  const custom = $derived(present.filter((f) => !f.builtIn));
-  const ratio = $derived(formatRatio(yieldAmount, dose));
+  const custom = $derived(present.filter((f) => !f.builtIn && !cards.includes(f.key)));
+  // A brew's ratio is its water to the coffee, espresso's its yield.
+  const ratio = $derived(
+    formatRatio(espresso ? yieldAmount : (features.water?.value ?? null), dose)
+  );
+  const cardDefs = $derived(present.filter((f) => cards.includes(f.key)));
   const dial = $derived(grinder?.dial);
 
   const shown = (value: Thousandths | null, step: Thousandths, atLeast = 0) =>
@@ -149,7 +168,7 @@
     };
   }
 
-  /** What the picker offers: the list for the picked kind, with "No basket" / "No puck prep" first. */
+  /** What the picker offers: the list for the picked kind, with "No basket" / "No brew prep" first. */
   const choices = $derived.by(() => {
     if (picking === 'machine')
       return setup.machines.map((m) => ({
@@ -167,7 +186,7 @@
       }));
     if (picking === 'basket')
       return [
-        { id: 'none', name: 'No basket', chosen: basketId === null, pick: () => (basketId = null) },
+        { id: 'none', name: words.none, chosen: basketId === null, pick: () => (basketId = null) },
         ...setup.baskets.map((b) => ({
           id: b.id,
           name: b.name,
@@ -179,7 +198,7 @@
       return [
         {
           id: 'none',
-          name: 'No puck prep',
+          name: 'No brew prep',
           chosen: routineId === null,
           pick: () => (routineId = null)
         },
@@ -194,15 +213,18 @@
   });
 
   const PICKER_TITLE = {
-    machine: 'Machine',
+    machine: words.brewer,
     grinder: 'Grinder',
-    basket: 'Basket',
-    routine: 'Puck prep'
+    basket: words.holder ?? 'Basket',
+    routine: 'Brew prep'
   } as const;
 
   /** What shows when there is nothing to choose from yet (screen 45). */
   const EMPTY_NOTE = {
-    machine: { title: 'No machines yet.', line: 'Add one in Library › Gear.' },
+    machine: {
+      title: `No ${words.brewers} yet.`,
+      line: `Add one in Library › Gear › ${METHOD_LABEL[method]}.`
+    },
     grinder: { title: 'No grinders yet.', line: 'Add one in Library › Gear.' },
     basket: { title: '', line: '' },
     routine: { title: '', line: '' }
@@ -212,10 +234,12 @@
     // Temperature and flat pressure cannot be switched off, so they wait for a value; the server
     // checks again. Screen 49 draws one of these lines; the others are in open items.
     const found: string[] = [];
-    if (!machine) found.push('Choose a machine');
+    if (!machine) found.push(`Choose a ${words.brewer.toLowerCase()}`);
     if (!grinder) found.push('Choose a grinder');
     if (dose === null || dose <= 0) found.push('Set Dose first.');
     if (grind === null) found.push('Set Grind first.');
+    for (const f of cardDefs)
+      if (features[f.key]?.value === undefined) found.push(`Set ${f.label} first.`);
     if (machine) {
       for (const p of validateSetupAgainstMachine(
         { features, routine: null },
@@ -268,7 +292,9 @@
     <header>
       <a
         class="icon cn-tap"
-        href={guide ? resolve('/') : resolve('/library/gear')}
+        href={guide
+          ? resolve('/')
+          : resolve('/library/gear/[section=section]', { section: sectionSlug(method) })}
         aria-label={guide ? 'Leave for now' : 'Close without saving'}
       >
         <svg
@@ -285,7 +311,9 @@
       <div class="title">
         <h1>My setup</h1>
         <span class="cn-caption"
-          >{guide ? `Step ${guide.step} of ${guide.of} · ` : ''}Starting point for new beans</span
+          >{guide ? `Step ${guide.step} of ${guide.of} · ` : ''}{espresso
+            ? ''
+            : `${METHOD_LABEL[method]} · `}Starting point for new beans</span
         >
       </div>
       <span></span>
@@ -294,10 +322,12 @@
     <main>
       <h2>Gear</h2>
       <div class="grid">
-        {@render picker('machine', 'Machine', machine?.name ?? 'Choose')}
+        {@render picker('machine', words.brewer, machine?.name ?? 'Choose')}
         {@render picker('grinder', 'Grinder', grinder?.name ?? 'Choose')}
-        {@render picker('basket', 'Basket', basket?.name ?? 'No basket')}
-        {@render picker('routine', 'Puck prep', routine?.name ?? 'No puck prep')}
+        {#if words.holder}
+          {@render picker('basket', words.holder, basket?.name ?? words.none)}
+        {/if}
+        {@render picker('routine', 'Brew prep', routine?.name ?? 'No brew prep')}
       </div>
 
       <h2 class="second">Default values</h2>
@@ -312,16 +342,33 @@
           min={setup.steps.dose}
           onchange={(v) => (dose = v)}
         />
-        <ValueCard
-          label="Yield"
-          value={yieldAmount}
-          unit="g"
-          unitName="gram"
-          step={setup.steps.yield}
-          decimals={shown(yieldAmount, setup.steps.yield, 1)}
-          min={0}
-          onchange={(v) => (yieldAmount = v)}
-        />
+        {#if espresso}
+          <ValueCard
+            label="Yield"
+            value={yieldAmount}
+            unit="g"
+            unitName="gram"
+            step={setup.steps.yield}
+            decimals={shown(yieldAmount, setup.steps.yield, 1)}
+            min={0}
+            onchange={(v) => (yieldAmount = v)}
+          />
+        {/if}
+        {#each cardDefs as f (f.key)}
+          {#if f.value.kind === 'number'}
+            <ValueCard
+              label={f.label}
+              value={features[f.key].value ?? null}
+              unit={f.value.unit}
+              unitName={{ g: 'gram', h: 'hour' }[f.value.unit] ?? f.value.unit}
+              step={f.value.step}
+              decimals={shown(features[f.key].value ?? null, f.value.step)}
+              min={f.value.min}
+              max={f.value.max}
+              onchange={(v) => v !== null && update(f.key, { value: v })}
+            />
+          {/if}
+        {/each}
         {#if dial}
           <ValueCard
             label="Grind"
@@ -377,7 +424,7 @@
         <div class="group">
           {#each custom as f (f.key)}
             {#if f.value.kind === 'number' || f.value.kind === 'seconds'}
-              <SetupRow label={f.label} switchable {...rowProps(f)} />
+              <SetupRow label={f.label} switchable={f.switchable} {...rowProps(f)} />
             {:else}
               <ChoiceRow
                 feature={f}
@@ -438,7 +485,7 @@
         {/if}
         {#if choices.length > 0 && picking === 'routine'}
           <p class="note">
-            Shots are easier to repeat with a puck prep routine. Add one in Library › Puck prep.
+            Shots are easier to repeat with a brew prep routine. Add one in Library › Brew prep.
           </p>
         {/if}
       </BottomSheet>
