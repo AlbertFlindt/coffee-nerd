@@ -46,6 +46,9 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
 2. Milestone 3.0: brew methods (cold brew, pour over), merged as a stack bottom-up.
 
 ## Known issues / limitations
+- **Cold brew outside the shot form:** the shot detail shows its yield and time as "Not set", and Home,
+  the Journal and Insights mix it with espresso until they are per method (`ROADMAP.md` 3.0).
+- **Offline, another brew method's form** opens only if the phone has kept it: it keeps the form "+" opens.
 - **A server that does not answer** in 4 seconds counts as away: a kept page opens from its copy; a
   page the phone hasn't kept waits as long as the browser does.
 - **What the phone keeps:** Home, the Journal (as last filtered) and the shot form for every open

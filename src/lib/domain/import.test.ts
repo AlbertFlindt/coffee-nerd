@@ -12,6 +12,7 @@ const TAG = '019a0000-0000-7000-8000-000000000006';
 const RECIPE = '019a0000-0000-7000-8000-000000000007';
 const SHOT = '019a0000-0000-7000-8000-000000000008';
 const REBUY = '019a0000-0000-7000-8000-000000000009';
+const BREWER = '019a0000-0000-7000-8000-00000000000a';
 const AT = '2026-10-30T06:00:00.000Z';
 const times = { createdAt: AT, updatedAt: AT };
 const library = { shared: false, archivedAt: null };
@@ -249,6 +250,28 @@ describe('readImport', () => {
     const coldBrewOnAMachine = file();
     (coldBrewOnAMachine.recipes[0] as { method: string }).method = 'cold_brew';
     expect(read(coldBrewOnAMachine).ok).toBe(false);
+  });
+
+  it('a cold brew recipe on a brewer is read; with puck prep it is refused', () => {
+    const coldBrew = file();
+    (coldBrew.gear as unknown[]).push({
+      id: BREWER,
+      kind: 'brewer',
+      name: 'Hario jar',
+      spec: { type: 'jar' },
+      ...library,
+      ...times
+    });
+    Object.assign(coldBrew.recipes[0], {
+      method: 'cold_brew',
+      machineId: BREWER,
+      routineId: null,
+      setup: { features: {}, routine: null }
+    });
+    expect(read(coldBrew).ok).toBe(true);
+    const withPrep = structuredClone(coldBrew);
+    withPrep.recipes[0].routineId = ROUTINE;
+    expect(read(withPrep).ok).toBe(false);
   });
 
   it('a recipe with a method the app does not know is refused', () => {

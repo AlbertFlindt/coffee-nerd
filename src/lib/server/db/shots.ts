@@ -4,7 +4,7 @@
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { shouldAutoFinish } from '../../domain/bean';
-import { methodOfBrewer, type BrewMethod } from '../../domain/method';
+import { methodFeatures, methodOfBrewer, type BrewMethod } from '../../domain/method';
 import { recipeFingerprint } from '../../domain/fingerprint';
 import { closestDose } from '../../domain/shot-form';
 import {
@@ -347,14 +347,28 @@ function validate(
     }
     return row;
   };
-  const machine = ownGear(input.machineId, 'machine');
-  const method = machine ? methodOfBrewer(machine.kind) : null;
+  // The brewer slot holds a machine for espresso, a brewer for cold brew; it decides the method.
+  const brewer = tx
+    .select()
+    .from(gear)
+    .where(and(eq(gear.id, input.machineId), eq(gear.ownerId, ownerId)))
+    .get();
+  const method = brewer ? methodOfBrewer(brewer.kind) : null;
+  if (!brewer || !method) problems.push('machine: not found');
   ownGear(input.grinderId, 'grinder');
-  if (input.basketId !== null) ownGear(input.basketId, 'basket');
+  if (input.basketId !== null) {
+    if (method === 'espresso') ownGear(input.basketId, 'basket');
+    else problems.push('basket: only espresso has a basket');
+  }
+  if (method && method !== 'espresso' && input.routineId !== null)
+    problems.push('routine: only espresso has puck prep');
 
-  if (machine) {
-    const spec = machineSpecSchema.parse(machine.spec);
-    for (const p of validateSetupAgainstMachine(setup.data, spec))
+  if (brewer && method) {
+    const features =
+      method === 'espresso'
+        ? machineSpecSchema.parse(brewer.spec).features
+        : methodFeatures(method);
+    for (const p of validateSetupAgainstMachine(setup.data, { type: 'manual', features }))
       problems.push(`setup: ${p.label} ${p.problem.replaceAll('_', ' ')}`);
   }
 

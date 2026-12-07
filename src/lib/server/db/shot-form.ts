@@ -6,6 +6,13 @@ import { roastAgeDays } from '../../domain/bean';
 import { bestRecipe } from '../../domain/best-recipe';
 import type { RecipeIdentity } from '../../domain/fingerprint';
 import {
+  BREW_METHODS,
+  brewerKind,
+  methodFeatures,
+  methodStart,
+  type BrewMethod
+} from '../../domain/method';
+import {
   prefill,
   type Prefill,
   type PrefillContext,
@@ -50,11 +57,15 @@ export type BeanChoice = {
 
 export type ShotFormData = {
   state: 'ready';
+  /** The brew method of this form; a shot keeps its own when edited. */
+  method: BrewMethod;
+  /** The methods you can brew: espresso, and each method you have a brewer for. */
+  methods: BrewMethod[];
   prefill: Prefill;
   bean: BeanChoice;
   /** Open beans for the bean switcher. */
   openBeans: BeanChoice[];
-  /** Machines and grinders you can pick, with their switched-on features and dial. */
+  /** Brewers of the form's method (machines for espresso) and grinders you can pick, with their switched-on features and dial. */
   machines: MachineChoice[];
   grinders: GrinderChoice[];
   /** My setup's feature values: what a machine switched to on the form starts from. */
@@ -84,43 +95,60 @@ export type GrinderChoice = { id: string; name: string; dial: GrinderSpec['dial'
 type GearRow = typeof gear.$inferSelect;
 
 /**
- * The machines, grinders and baskets the form offers: the ones not archived, plus the ones in `keep`
- * (what the shot already uses, even when archived since), sorted by name.
+ * The brewers of a method (machines for espresso), grinders and baskets the form offers: the ones not
+ * archived, plus the ones in `keep` (what the shot already uses, even when archived since), sorted by
+ * name. Only espresso has baskets.
  */
-function gearChoices(rows: GearRow[], keep: (string | null)[]) {
+function gearChoices(rows: GearRow[], keep: (string | null)[], method: BrewMethod) {
   const offered = rows
     .filter((g) => g.archivedAt === null || keep.includes(g.id))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const of = (kind: GearRow['kind']) => offered.filter((g) => g.kind === kind);
+  const of = (kind: string) => offered.filter((g) => g.kind === kind);
   return {
-    machines: of('machine').map((g) => ({
+    machines: of(brewerKind(method)).map((g) => ({
       id: g.id,
       name: g.name,
-      features: (g.spec as MachineSpec).features.filter((f) => f.enabled)
+      features: brewerFeatures(g, method)
     })),
     grinders: of('grinder').map((g) => ({
       id: g.id,
       name: g.name,
       dial: (g.spec as GrinderSpec).dial
     })),
-    baskets: of('basket').map((g) => {
+    baskets: (method === 'espresso' ? of('basket') : []).map((g) => {
       const { doseRange } = g.spec as BasketSpec;
       return doseRange ? { id: g.id, name: g.name, doseRange } : { id: g.id, name: g.name };
     })
   };
 }
 
+/** A brewer's switched-on features: a machine's own, or the fixed ones of its method. */
+function brewerFeatures(row: GearRow, method: BrewMethod): FeatureDefinition[] {
+  return method === 'espresso'
+    ? (row.spec as MachineSpec).features.filter((f) => f.enabled)
+    : methodFeatures(method);
+}
+
+/** Espresso, and each method you have a brewer for that is not archived. */
+function methodsOffered(rows: GearRow[]): BrewMethod[] {
+  return BREW_METHODS.filter(
+    (m) => m === 'espresso' || rows.some((g) => g.kind === brewerKind(m) && g.archivedAt === null)
+  );
+}
+
 export type ShotFormEmpty = { state: 'empty'; missing: 'setup' | 'bean' };
 
 /**
- * The shot form for the current bean, or for `beanId` when one of your open beans is chosen.
- * Brew next applies unless another bean was chosen.
+ * The shot form for the current bean, or for `beanId` when one of your open beans is chosen, by the
+ * brew method asked for (`method`, if you have its brewer), else Brew next's, else your latest shot's,
+ * else espresso. Brew next applies unless another bean or another method was chosen.
  */
 export function loadShotForm(
   db: Queryable,
   ownerId: string,
   beanId?: string,
-  now = Date.now()
+  now = Date.now(),
+  asked?: BrewMethod
 ): ShotFormData | ShotFormEmpty {
   const settings = db.select().from(userSettings).where(eq(userSettings.userId, ownerId)).get();
   const mySetup = settings && readMySetup(settings);
@@ -129,16 +157,27 @@ export function loadShotForm(
   const openBeans = openBeansOf(db, ownerId, settings.timeZone, now);
   const state = db.select().from(appState).where(eq(appState.userId, ownerId)).get();
   const chosen = openBeans.find((b) => b.id === beanId);
+  const gearRows = db.select().from(gear).where(eq(gear.ownerId, ownerId)).all();
+  const methods = methodsOffered(gearRows);
   const brewNextRow = state?.brewNextRecipeId
     ? recipeRow(db, ownerId, state.brewNextRecipeId)
     : undefined;
   // The mark applies to an open bean, unless you chose another bean on the form.
-  const brewNext =
+  const marked =
     brewNextRow &&
     openBeans.some((b) => b.id === brewNextRow.beanId) &&
-    (!chosen || chosen.id === brewNextRow.beanId)
+    (!chosen || chosen.id === brewNextRow.beanId) &&
+    methods.includes(brewNextRow.method)
       ? brewNextRow
       : undefined;
+  const latestMethod = latestShotMethod(db, ownerId);
+  const method: BrewMethod =
+    asked && methods.includes(asked)
+      ? asked
+      : (marked?.method ??
+        (latestMethod && methods.includes(latestMethod) ? latestMethod : 'espresso'));
+  // …and to its own method only.
+  const brewNext = marked?.method === method ? marked : undefined;
   const current =
     openBeans.find((b) => b.id === brewNext?.beanId) ??
     chosen ??
@@ -146,11 +185,15 @@ export function loadShotForm(
     openBeans[0];
   if (!current) return { state: 'empty', missing: 'bean' };
 
-  const gearRows = db.select().from(gear).where(eq(gear.ownerId, ownerId)).all();
   const routineRows = db.select().from(routine).where(eq(routine.ownerId, ownerId)).all();
   const routines = routinesNow(db, ownerId, routineRows);
   const stepSettings = stepSettingsOf(db, ownerId);
-  const latest = latestShotOfBean(db, ownerId, current.id);
+  const latest = latestShotOfBean(db, ownerId, current.id, method);
+  const archivedIds = new Set(
+    [...gearRows, ...routineRows].filter((r) => r.archivedAt !== null).map((r) => r.id)
+  );
+  const start =
+    method === 'espresso' ? mySetup : methodSetup(db, ownerId, method, mySetup, gearRows);
 
   const context: PrefillContext = {
     beanId: current.id,
@@ -158,33 +201,30 @@ export function loadShotForm(
       ? { recipe: toValues(brewNext), latestShot: latestShotOfRecipe(db, ownerId, brewNext.id) }
       : null,
     latestShotOfBean: latest,
-    rebuyChain: rebuyChain(db, ownerId, current.id),
-    mySetup,
-    machines: Object.fromEntries(
-      gearRows.filter((g) => g.kind === 'machine').map((g) => [g.id, g.spec as MachineSpec])
-    ),
+    rebuyChain: rebuyChain(db, ownerId, current.id, method),
+    mySetup: start,
+    machines: brewerSpecs(gearRows, method),
     routines,
     stepSettings,
-    archivedIds: new Set(
-      [...gearRows, ...routineRows].filter((r) => r.archivedAt !== null).map((r) => r.id)
-    ),
-    nextRoutineId: state?.nextRoutineId ?? null
+    archivedIds,
+    nextRoutineId: method === 'espresso' ? (state?.nextRoutineId ?? null) : null
   };
-  const start = prefill(context);
 
   return {
     state: 'ready',
-    prefill: start,
+    method,
+    methods,
+    prefill: prefill(context),
     bean: current,
     openBeans,
-    ...gearChoices(gearRows, []),
-    defaultFeatures: mySetup.features,
+    ...gearChoices(gearRows, [], method),
+    defaultFeatures: start.features,
     gearNames: Object.fromEntries(gearRows.map((g) => [g.id, g.name])),
     stepSettings,
     routines: routineRows
-      .filter((r) => r.archivedAt === null)
+      .filter((r) => method === 'espresso' && r.archivedAt === null)
       .map((r) => ({ id: r.id, name: r.name, routine: routines[r.id] })),
-    recipes: knownRecipes(db, ownerId, current.id),
+    recipes: knownRecipes(db, ownerId, current.id, method),
     lastShot: latest ? { recipe: latest.recipe, ...latest.shot } : null,
     tags: tagsByUse(db, ownerId),
     steps: { dose: settings.doseStep, yield: settings.yieldStep, time: settings.timeStep }
@@ -233,7 +273,8 @@ export function loadEditShotForm(
   const routineRows = db.select().from(routine).where(eq(routine.ownerId, ownerId)).all();
   const routines = routinesNow(db, ownerId, routineRows);
   const before = { brewedAt: s.brewedAt, id: s.id };
-  const previous = latestShotOfBean(db, ownerId, current.id, before);
+  const method = r.method;
+  const previous = latestShotOfBean(db, ownerId, current.id, method, before);
   const tagIds = db
     .select({ id: shotTag.tagId })
     .from(shotTag)
@@ -243,6 +284,8 @@ export function loadEditShotForm(
 
   return {
     state: 'ready',
+    method,
+    methods: [method],
     prefill: {
       ...toValues(r),
       beanId: current.id,
@@ -255,14 +298,14 @@ export function loadEditShotForm(
     bean: current,
     openBeans,
     // The shot keeps its own gear, even when archived since.
-    ...gearChoices(gearRows, [r.machineId, r.grinderId, r.basketId]),
+    ...gearChoices(gearRows, [r.machineId, r.grinderId, r.basketId], method),
     defaultFeatures: settings.defaultFeatures,
     gearNames: Object.fromEntries(gearRows.map((g) => [g.id, g.name])),
     stepSettings: stepSettingsOf(db, ownerId),
     routines: routineRows
-      .filter((x) => x.archivedAt === null || x.id === r.routineId)
+      .filter((x) => method === 'espresso' && (x.archivedAt === null || x.id === r.routineId))
       .map((x) => ({ id: x.id, name: x.name, routine: routines[x.id] })),
-    recipes: knownRecipes(db, ownerId, current.id, before),
+    recipes: knownRecipes(db, ownerId, current.id, method, before),
     lastShot: previous ? { recipe: previous.recipe, ...previous.shot } : null,
     tags: tagsByUse(db, ownerId, tagIds),
     steps: { dose: settings.doseStep, yield: settings.yieldStep, time: settings.timeStep },
@@ -318,6 +361,80 @@ function toValues(row: RecipeRow): RecipeValues {
 
 const newestShot = [desc(shot.brewedAt), desc(shot.id)];
 
+/** The method of your latest shot; null without shots. */
+function latestShotMethod(db: Queryable, ownerId: string): BrewMethod | null {
+  return (
+    db
+      .select({ method: recipe.method })
+      .from(shot)
+      .innerJoin(recipe, eq(shot.recipeId, recipe.id))
+      .where(eq(shot.ownerId, ownerId))
+      .orderBy(...newestShot)
+      .get()?.method ?? null
+  );
+}
+
+/** The brewers of a method as the prefill reads them: their switched-on features by id. */
+function brewerSpecs(rows: GearRow[], method: BrewMethod): PrefillContext['machines'] {
+  return Object.fromEntries(
+    rows
+      .filter((g) => g.kind === brewerKind(method))
+      .map((g) => [
+        g.id,
+        method === 'espresso'
+          ? (g.spec as MachineSpec)
+          : { type: 'manual' as const, features: methodFeatures(method) }
+      ])
+  );
+}
+
+/**
+ * What a bean's first brew of another method than espresso starts from, in place of My setup: your
+ * latest brew of that method with any bean (its brewer and grinder while not archived, its grind, dose
+ * and setup), else the method's start with your first brewer of it and My setup's grinder and grind
+ * (docs/SPEC.md §4.2).
+ */
+function methodSetup(
+  db: Queryable,
+  ownerId: string,
+  method: BrewMethod,
+  mySetup: PrefillContext['mySetup'],
+  rows: GearRow[]
+): PrefillContext['mySetup'] {
+  const live = (id: string) => rows.some((g) => g.id === id && g.archivedAt === null);
+  const brewers = rows
+    .filter((g) => g.kind === brewerKind(method) && g.archivedAt === null)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const last = db
+    .select({ recipe, dose: shot.dose })
+    .from(shot)
+    .innerJoin(recipe, eq(shot.recipeId, recipe.id))
+    .where(and(eq(shot.ownerId, ownerId), eq(recipe.method, method)))
+    .orderBy(...newestShot)
+    .get();
+  const none = { basketId: null, routineId: null, yield: null };
+  if (last) {
+    const r = last.recipe;
+    return {
+      ...none,
+      machineId: live(r.machineId) ? r.machineId : brewers[0].id,
+      grinderId: live(r.grinderId) ? r.grinderId : mySetup.grinderId,
+      grind: r.grind,
+      dose: last.dose,
+      features: r.setup.features
+    };
+  }
+  const start = methodStart(method);
+  return {
+    ...none,
+    machineId: brewers[0].id,
+    grinderId: mySetup.grinderId,
+    grind: mySetup.grind,
+    dose: start.dose,
+    features: start.features
+  };
+}
+
 /** A shot's place in time; the same moment falls back to the id, which is time-ordered (UUID v7). */
 type ShotMoment = { brewedAt: number; id: string };
 
@@ -345,13 +462,21 @@ function latestShotOfBean(
   db: Queryable,
   ownerId: string,
   beanId: string,
+  method: BrewMethod,
   before?: ShotMoment
 ): { recipe: RecipeValues; shot: ShotResult } | null {
   const row = db
     .select({ recipe, dose: shot.dose, yield: shot.yield, time: shot.time })
     .from(shot)
     .innerJoin(recipe, eq(shot.recipeId, recipe.id))
-    .where(and(eq(recipe.beanId, beanId), eq(shot.ownerId, ownerId), brewedBefore(before)))
+    .where(
+      and(
+        eq(recipe.beanId, beanId),
+        eq(recipe.method, method),
+        eq(shot.ownerId, ownerId),
+        brewedBefore(before)
+      )
+    )
     .orderBy(...newestShot)
     .get();
   // The shot's own dose beside its recipe's: the next shot starts from it, while the recipe tag
@@ -361,8 +486,13 @@ function latestShotOfBean(
     : null;
 }
 
-/** Earlier bags of a re-buy, nearest first, with their best recipe and latest shot. */
-function rebuyChain(db: Queryable, ownerId: string, beanId: string): PrefillContext['rebuyChain'] {
+/** Earlier bags of a re-buy, nearest first, with their best recipe and latest shot of this method. */
+function rebuyChain(
+  db: Queryable,
+  ownerId: string,
+  beanId: string,
+  method: BrewMethod
+): PrefillContext['rebuyChain'] {
   const chain: PrefillContext['rebuyChain'] = [];
   const seen = new Set([beanId]);
   let earlier = db
@@ -377,7 +507,7 @@ function rebuyChain(db: Queryable, ownerId: string, beanId: string): PrefillCont
       .select({ recipe, score: shot.score, brewedAt: shot.brewedAt })
       .from(shot)
       .innerJoin(recipe, eq(shot.recipeId, recipe.id))
-      .where(and(eq(recipe.beanId, bagId), eq(shot.ownerId, ownerId)))
+      .where(and(eq(recipe.beanId, bagId), eq(recipe.method, method), eq(shot.ownerId, ownerId)))
       .all();
     const recipes = new Map<
       string,
@@ -397,7 +527,7 @@ function rebuyChain(db: Queryable, ownerId: string, beanId: string): PrefillCont
       best: bestRow
         ? { recipe: toValues(bestRow), latestShot: latestShotOfRecipe(db, ownerId, bestRow.id) }
         : null,
-      latest: latestShotOfBean(db, ownerId, bagId)
+      latest: latestShotOfBean(db, ownerId, bagId, method)
     });
     earlier = db
       .select({ rebuyOfId: bean.rebuyOfId })
@@ -460,6 +590,7 @@ function knownRecipes(
   db: Queryable,
   ownerId: string,
   beanId: string,
+  method: BrewMethod,
   before?: ShotMoment
 ): KnownRecipe[] {
   // Editing: only the shots brewed before the edited one count, as when it was brewed.
@@ -480,7 +611,7 @@ function knownRecipes(
     })
     .from(recipe)
     .leftJoin(shot, and(eq(shot.recipeId, recipe.id), brewedBefore(before)))
-    .where(and(eq(recipe.beanId, beanId), eq(recipe.ownerId, ownerId)))
+    .where(and(eq(recipe.beanId, beanId), eq(recipe.method, method), eq(recipe.ownerId, ownerId)))
     .groupBy(recipe.id)
     // The order the server matches in, so a tie between two doses goes the same way.
     .orderBy(asc(recipe.createdAt), asc(recipe.id))

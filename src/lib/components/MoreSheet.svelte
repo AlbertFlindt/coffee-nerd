@@ -19,6 +19,7 @@
     shot = $bindable(),
     tab,
     features,
+    espresso = true,
     baskets,
     routines,
     gearNames,
@@ -30,6 +31,8 @@
     shot: ShotState;
     tab: 'setup' | 'tasting';
     features: FeatureDefinition[];
+    /** Only espresso has a basket and puck prep. */
+    espresso?: boolean;
     baskets: { id: string; name: string }[];
     routines: { id: string; name: string; routine: RoutineNow }[];
     gearNames: Record<string, string>;
@@ -313,29 +316,31 @@
             {/each}
           </div>
         {/if}
-        <button type="button" class="link-row cn-tap" onclick={() => (picking = 'basket')}>
-          <span class="strong">Basket</span>
-          <span class="end" class:changed={changes.basket}
-            >{shot.basketId
-              ? (gearNames[shot.basketId] ?? '')
-              : 'No basket'}{@render chevron()}</span
+        {#if espresso}
+          <button type="button" class="link-row cn-tap" onclick={() => (picking = 'basket')}>
+            <span class="strong">Basket</span>
+            <span class="end" class:changed={changes.basket}
+              >{shot.basketId
+                ? (gearNames[shot.basketId] ?? '')
+                : 'No basket'}{@render chevron()}</span
+            >
+          </button>
+          <button
+            type="button"
+            class="link-row prep cn-tap"
+            onclick={() => (picking = shot.setup.routine ? 'prep' : 'routine')}
           >
-        </button>
-        <button
-          type="button"
-          class="link-row prep cn-tap"
-          onclick={() => (picking = shot.setup.routine ? 'prep' : 'routine')}
-        >
-          <span class="prep-text">
-            <span class="strong">Puck prep <span class="soft">· {routineName}</span></span>
-            <span class="flow" class:changed={changes.routine}>
-              {#each shot.setup.routine?.steps ?? [] as step, i (i)}
-                {#if i > 0}{@render arrow()}{/if}{step.name}
-              {/each}
+            <span class="prep-text">
+              <span class="strong">Puck prep <span class="soft">· {routineName}</span></span>
+              <span class="flow" class:changed={changes.routine}>
+                {#each shot.setup.routine?.steps ?? [] as step, i (i)}
+                  {#if i > 0}{@render arrow()}{/if}{step.name}
+                {/each}
+              </span>
             </span>
-          </span>
-          <span class="end">{@render chevron()}</span>
-        </button>
+            <span class="end">{@render chevron()}</span>
+          </button>
+        {/if}
       {/if}
     </div>
   {:else}

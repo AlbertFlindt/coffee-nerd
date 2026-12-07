@@ -9,6 +9,8 @@ import { appState, bean, gear, shot, tag, userSettings } from './schema';
 import { REFERENCE, seedReferenceSetup, type SeededIds } from './seed';
 import { loadEditShotForm, loadShotForm, type ShotFormData } from './shot-form';
 import { saveShot, type ShotInput } from './shots';
+import { addGear } from './gear';
+import { methodFeatures, methodStart } from '../../domain/method';
 
 const dir = mkdtempSync(join(tmpdir(), 'coffee-nerd-shot-form-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -30,7 +32,7 @@ function ready(data: ReturnType<typeof loadShotForm>): ShotFormData {
 }
 
 function save(overrides: Partial<ShotInput>, minutes: number) {
-  const form = ready(loadShotForm(db, ids.userId));
+  const form = ready(loadShotForm(db, ids.userId, undefined, T0, 'espresso'));
   const now = T0 + minutes * MINUTE;
   const { prefill } = form;
   return saveShot(
@@ -413,5 +415,143 @@ describe('loadEditShotForm', () => {
   it('another user’s shot is not found', () => {
     const shotId = save({}, 1).shotId;
     expect(loadEditShotForm(db, 'someone-else', shotId)).toBeNull();
+  });
+});
+
+describe('loadShotForm per brew method', () => {
+  const addBrewer = (name = 'Hario jar') =>
+    addGear(db, ids.userId, { kind: 'brewer', name, spec: { type: 'jar' } }, T0);
+
+  /** Saves a cold brew from the cold brew form as it opens. */
+  function saveColdBrew(overrides: Partial<ShotInput>, minutes: number, beanId?: string) {
+    const form = ready(loadShotForm(db, ids.userId, beanId, T0, 'cold_brew'));
+    const now = T0 + minutes * MINUTE;
+    const p = form.prefill;
+    return saveShot(
+      db,
+      ids.userId,
+      {
+        id: newId(now),
+        beanId: p.beanId,
+        machineId: p.machineId,
+        grinderId: p.grinderId,
+        basketId: p.basketId,
+        routineId: p.routineId,
+        grind: p.grind,
+        dose: p.dose,
+        setup: p.setup,
+        yield: null,
+        time: null,
+        taste: { score: null, balance: null, body: null, sweetness: null, aftertaste: null },
+        tagIds: [],
+        notes: null,
+        brewedAt: now,
+        ...overrides
+      },
+      now
+    );
+  }
+
+  it('without a brewer only espresso is offered, even when cold brew is asked for', () => {
+    const form = ready(loadShotForm(db, ids.userId, undefined, T0, 'cold_brew'));
+    expect(form.methods).toEqual(['espresso']);
+    expect(form.method).toBe('espresso');
+  });
+
+  it('a first cold brew starts from the cold brew start with My setup’s grinder, without basket or puck prep', () => {
+    const brewerId = addBrewer();
+    const form = ready(loadShotForm(db, ids.userId, undefined, T0, 'cold_brew'));
+    expect(form.methods).toEqual(['espresso', 'cold_brew']);
+    expect(form.method).toBe('cold_brew');
+    expect(form.machines.map((m) => m.id)).toEqual([brewerId]);
+    expect(form.machines[0].features.map((f) => f.key)).toEqual(
+      methodFeatures('cold_brew').map((f) => f.key)
+    );
+    expect(form.baskets).toEqual([]);
+    expect(form.routines).toEqual([]);
+    expect(form.prefill).toMatchObject({
+      source: 'my_setup',
+      machineId: brewerId,
+      grinderId: ids.grinderId,
+      basketId: null,
+      routineId: null,
+      dose: 100000,
+      yield: null,
+      time: null
+    });
+    expect(form.prefill.setup).toEqual({
+      features: methodStart('cold_brew').features,
+      routine: null
+    });
+  });
+
+  it('the next cold brew of a bean starts from its last cold brew, not from its espresso', () => {
+    addBrewer();
+    save({}, 1);
+    saveColdBrew({ grind: 3200, dose: 120000 }, 2);
+    save({}, 3);
+    const coldBrew = ready(loadShotForm(db, ids.userId, undefined, T0, 'cold_brew'));
+    expect(coldBrew.prefill).toMatchObject({ source: 'last_shot', grind: 3200, dose: 120000 });
+    expect(coldBrew.recipes).toHaveLength(1);
+    expect(coldBrew.lastShot?.recipe.grind).toBe(3200);
+    // The espresso form leaves the cold brew out.
+    const espresso = ready(loadShotForm(db, ids.userId, undefined, T0, 'espresso'));
+    expect(espresso.prefill.grind).toBe(1600);
+    expect(espresso.recipes.every((r) => r.machineId === ids.machineId)).toBe(true);
+  });
+
+  it('a bean’s first cold brew starts from your last cold brew of any bean', () => {
+    const brewerId = addBrewer();
+    addBrewer('Toddy');
+    const water = { label: 'Water', unit: 'g', on: true, value: 1000000 };
+    saveColdBrew(
+      {
+        grind: 3400,
+        setup: { features: { ...methodStart('cold_brew').features, water }, routine: null }
+      },
+      1
+    );
+    const other = addBean();
+    const form = ready(loadShotForm(db, ids.userId, other, T0, 'cold_brew'));
+    expect(form.prefill).toMatchObject({
+      source: 'my_setup',
+      beanId: other,
+      machineId: brewerId,
+      grind: 3400
+    });
+    expect(form.prefill.setup.features.water).toEqual(water);
+  });
+
+  it('without a method asked for, the form opens on the method of your latest shot', () => {
+    addBrewer();
+    saveColdBrew({}, 1);
+    expect(ready(loadShotForm(db, ids.userId)).method).toBe('cold_brew');
+    save({}, 2);
+    expect(ready(loadShotForm(db, ids.userId)).method).toBe('espresso');
+  });
+
+  it('a cold brew marked Brew next opens the cold brew form; asking for espresso leaves the mark', () => {
+    addBrewer();
+    const { recipeId } = saveColdBrew({ grind: 3300 }, 1);
+    save({}, 2);
+    db.update(appState)
+      .set({ brewNextRecipeId: recipeId })
+      .where(eq(appState.userId, ids.userId))
+      .run();
+    const form = ready(loadShotForm(db, ids.userId));
+    expect(form.method).toBe('cold_brew');
+    expect(form.prefill).toMatchObject({ source: 'brew_next', grind: 3300 });
+    const espresso = ready(loadShotForm(db, ids.userId, undefined, T0, 'espresso'));
+    expect(espresso.prefill.source).toBe('last_shot');
+  });
+
+  it('editing a cold brew offers the brewers, without baskets or puck prep', () => {
+    const brewerId = addBrewer();
+    const { shotId } = saveColdBrew({}, 1);
+    const form = loadEditShotForm(db, ids.userId, shotId)!;
+    expect(form.method).toBe('cold_brew');
+    expect(form.machines.map((m) => m.id)).toEqual([brewerId]);
+    expect(form.baskets).toEqual([]);
+    expect(form.routines).toEqual([]);
   });
 });

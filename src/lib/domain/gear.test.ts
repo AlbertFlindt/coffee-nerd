@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   basketName,
   basketSummary,
+  brewerSummary,
   builtInFeatures,
   fitsMachines,
   grinderSummary,
@@ -79,6 +80,14 @@ describe('basketSummary', () => {
     expect(basketSummary({ brand: 'VST', type: 'pressurized', shotSize: 'single' })).toBe(
       'Pressurized'
     );
+  });
+});
+
+describe('brewerSummary', () => {
+  it('names the kind of cold brew brewer, with the method', () => {
+    expect(brewerSummary({ type: 'jar' })).toBe('Cold brew · Jar');
+    expect(brewerSummary({ type: 'toddy' })).toBe('Cold brew · Toddy');
+    expect(brewerSummary({ type: 'other' })).toBe('Cold brew');
   });
 });
 

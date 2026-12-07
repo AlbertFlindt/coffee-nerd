@@ -170,7 +170,7 @@ One table for all Gear, because Gear is one concept. A future kind (scales) need
 | Column | Notes |
 |---|---|
 | `id`, `owner_id`, `shared`, `archived_at` | |
-| `kind` | `machine` · `grinder` · `basket` |
+| `kind` | `machine` · `grinder` · `basket` · `brewer` (cold brew) |
 | `name` | |
 | `spec` | JSON; its shape depends on `kind` (below) |
 
@@ -178,6 +178,7 @@ One table for all Gear, because Gear is one concept. A future kind (scales) need
 
 - **Machine:** `type` (`automatic` · `semi_auto` · `lever` · `manual`), `groupSizeMm`, `features` (a list of feature definitions).
 - **Grinder:** `type` (`electric` · `hand`), `burrs` (`flat` · `conical`), `burrSizeMm`, `dial` (`mode`: `stepped` or `stepless`, `step`, `finest`, `coarsest`).
+- **Brewer** (cold brew): `type` (`jar` · `toddy` · `other`). Its recipes' values are the same for every brewer (§4.9).
 - **Basket:** `brand`, optional `sizeG` (the row's `name` is kept as "VST · 18 g" for lists and old shots), `type` (`precision` · `standard` · `pressurized`), `shotSize` (`single` · `double` · `triple`), `diameterMm`, optional `doseRange` (`from`, `to`).
 
 **Feature definition** (built-in and custom):
@@ -309,10 +310,18 @@ A chip row picks one of four graphs for the bean on Home; the choice is kept in 
 Settings › **Export everything** writes all the account holds as JSON: every row of §3 except the account itself, sign-ins and the tag merge records, archived rows included, with the ids kept so the links hold. Quantities are decimals in their units (thousandths divided by 1000, also inside JSON values), times are UTC in ISO 8601. Importing reads such a file back, for moving to a new server: **Move my journal** when creating the account, or Settings › **Import everything**:
 - Into an **empty journal** (no gear, beans, puck prep steps, routines or shots) the file is taken whole, and the new account's built-in flavor notes give way to the file's.
 - Into a journal with content it **adds what isn't here yet**: rows whose id is already here are skipped (an id that belongs to another account stops the import), a tag with the same name (case ignored) and a recipe with the same bean, machine, fingerprint and dose are the one already here, and the file's shots link to them. My setup, the −/+ steps, the time zone and Brew next stay as they are. Importing the same file twice adds nothing.
-- The file's rows keep their ids and times. Decimals go back to thousandths, every JSON value is checked with the schema the app saves it with, and each recipe's fingerprint is worked out again (§4.1), never read from the file. A recipe whose method is not the one its brewer brews is refused.
+- The file's rows keep their ids and times. Decimals go back to thousandths, every JSON value is checked with the schema the app saves it with, and each recipe's fingerprint is worked out again (§4.1), never read from the file. A recipe whose method is not the one its brewer brews, or a cold brew recipe with a basket or puck prep, is refused.
 - Every link must point to a row of the right kind in the same file (a recipe's grinder is a grinder), recipe identities and flavor note names must be unique, and taste values in range. Otherwise nothing is imported and the file is called "not an export, or changed after the export".
 - Into an empty journal, My setup, the −/+ steps, the time zone and Brew next come from the file; the account's name and password stay. One transaction: an import that fails changes nothing, and on first run makes no account.
 - The request size: the Docker image accepts files up to 16 MB (`BODY_SIZE_LIMIT`, about 20,000 shots); `node build` alone accepts 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
+
+### 4.9 Brew methods
+Espresso, and cold brew once you have a brewer (Gear › Add gear › **Cold brew brewer**: a name and Jar · Toddy · Other). A recipe's method is its brewer's: the brewer sits where a machine does (`recipe.machine_id`) and the server takes the method from its gear kind (§1.9). Only espresso has a basket and puck prep.
+- **Values.** A method other than espresso has a fixed list of features, kept in the setup snapshot like a machine's (so they go into the fingerprint, §3), the same for every brewer of it and not editable in Gear. Cold brew: `water` (grams, −/+ 10 g), `steep_time` (hours, −/+ 1 h, 1–96), `steep_place` (a list without an off switch: In the fridge · At room temperature) and `diluted` (on/off). Grind and dose as for espresso; a cold brew has no yield or time.
+- **The shot form** shows a **Brew method** choice above the bean card (Espresso · Cold brew) when you have a brewer that is not archived; choosing one opens that method's form for the bean (`/shot/new?method=`), and its draft is kept apart. Editing a shot keeps its method and offers no choice. The title is "New cold brew"; the four cards are Grind, Dose, **Water** and **Steep**; Ratio is water ÷ dose. The Setup sheet holds Steeps and Diluted, without basket or puck prep; the bean card's line reads "In the fridge · Diluted". The gear sheet picks the brewer and the grinder.
+- **Which method "+" opens:** the one asked for, else that of a recipe marked Brew next, else that of your latest shot, else espresso. Brew next applies only to the form of its own method.
+- **Prefill** (§4.2) follows the same steps within the method: the bean's last shot, Brew next and the re-buy chain count only shots and recipes of that method, and the recipe tag only compares with them. In place of My setup, a bean's first cold brew starts from your latest cold brew of any bean (its brewer and grinder while not archived, its grind, dose and setup), else from 100 g of coffee in 800 g of water, 18 hours in the fridge, not diluted, with your first brewer by name and My setup's grinder and grind.
+- **Waiting shots** (§6) carry their method on the phone: a new form starts only from a waiting shot of its own method.
 
 ---
 

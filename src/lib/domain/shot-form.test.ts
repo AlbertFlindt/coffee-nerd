@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { recipeFingerprint, recipeTagText, type RecipeIdentity } from './fingerprint';
+import { methodStart, setupFeatures } from './method';
 import type { FeatureDefinition } from './schemas';
 import {
   coreChanges,
@@ -355,6 +356,18 @@ const features: FeatureDefinition[] = [
 ];
 
 describe('setupSummary', () => {
+  it('a cold brew reads where it steeps on its own, and Diluted when it is', () => {
+    const { features } = methodStart('cold_brew');
+    const sheet = setupFeatures('cold_brew');
+    expect(setupSummary({ features, routine: null }, sheet)).toBe('In the fridge');
+    expect(
+      setupSummary(
+        { features: { ...features, diluted: { label: 'Diluted', on: true } }, routine: null },
+        sheet
+      )
+    ).toBe('In the fridge · Diluted');
+  });
+
   it('switched-on phases and custom features, then temperature; no flat pressure', () => {
     expect(setupSummary(base.setup, features)).toBe('Preinfusion 4 s · Low bar start 5 s · 93 °C');
     const withPaddle = withFeatures({ [PADDLE]: { label: 'Paddle', on: true, choice: 'mid' } });

@@ -7,6 +7,7 @@ import { recipeFingerprint } from './fingerprint';
 import { BREW_METHODS, methodOfBrewer, type BrewMethod } from './method';
 import {
   basketSpecSchema,
+  brewerSpecSchema,
   featureValueSchema,
   grinderSpecSchema,
   machineSpecSchema,
@@ -15,6 +16,7 @@ import {
   setupSnapshotSchema,
   tasteSchema,
   type BasketSpec,
+  type BrewerSpec,
   type FeatureValue,
   type GrinderSpec,
   type MachineSpec,
@@ -67,7 +69,8 @@ const taste = tasteSchema.shape;
 const gearRow = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('machine'), spec: stored(machineSpecSchema) }),
   z.object({ kind: z.literal('grinder'), spec: stored(grinderSpecSchema) }),
-  z.object({ kind: z.literal('basket'), spec: stored(basketSpecSchema) })
+  z.object({ kind: z.literal('basket'), spec: stored(basketSpecSchema) }),
+  z.object({ kind: z.literal('brewer'), spec: stored(brewerSpecSchema) })
 ]);
 
 const fileSchema = z.object({
@@ -193,9 +196,9 @@ export type ImportData = {
   brewNextRecipeId: string | null;
   gear: ({
     id: string;
-    kind: 'machine' | 'grinder' | 'basket';
+    kind: 'machine' | 'grinder' | 'basket' | 'brewer';
     name: string;
-    spec: MachineSpec | GrinderSpec | BasketSpec;
+    spec: MachineSpec | GrinderSpec | BasketSpec | BrewerSpec;
   } & Library &
     Stamps)[];
   beans: ({
@@ -372,7 +375,8 @@ function linksHold(data: ImportData): boolean {
         methodOfBrewer(kindOf.get(r.machineId) ?? '') !== r.method ||
         !isGear(r.grinderId, 'grinder') ||
         !isGear(r.basketId, 'basket') ||
-        !isRoutine(r.routineId)
+        !isRoutine(r.routineId) ||
+        (r.method !== 'espresso' && (r.basketId !== null || r.routineId !== null))
     )
   )
     return false;

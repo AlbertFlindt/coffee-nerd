@@ -1,5 +1,6 @@
 // The Beans overview and its numbers, and adding and editing a bean. Every query is
 // scoped to the signed-in account.
+import { brewerFeatures } from '../../domain/method';
 import { and, desc, eq } from 'drizzle-orm';
 import {
   beanIdentity,
@@ -12,7 +13,7 @@ import {
 } from '../../domain/bean';
 import { aboutLines, recipeHistory, recipeRowDetail, recipeTitle } from '../../domain/bean-detail';
 import { bestRecipe, rankRecipes } from '../../domain/best-recipe';
-import type { GrinderSpec, MachineSpec } from '../../domain/schemas';
+import type { GrinderSpec } from '../../domain/schemas';
 import { setupSummary } from '../../domain/shot-form';
 import type { BeanFormValues as BeanForm } from '../../domain/bean-form';
 import type { BeanInput } from '../../domain/schemas';
@@ -342,7 +343,7 @@ export function loadBeanDetail(
       const r = recipes.find((x) => x.id === id)!;
       const its = ofRecipe(id);
       const scores = its.flatMap((s) => (s.score === null ? [] : [s.score]));
-      const machine = gearOf.get(r.machineId)?.spec as MachineSpec | undefined;
+      const brewer = gearOf.get(r.machineId);
       const grinder = gearOf.get(r.grinderId)?.spec as GrinderSpec | undefined;
       return {
         id,
@@ -355,7 +356,9 @@ export function loadBeanDetail(
           }
         ),
         detail: recipeRowDetail(
-          setupSummary(r.setup, machine?.features ?? [], { temperature }),
+          setupSummary(r.setup, brewer ? brewerFeatures(brewer.kind, brewer.spec) : [], {
+            temperature
+          }),
           its.map((s) => s.time),
           settings.timeStep
         ),

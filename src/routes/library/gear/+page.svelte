@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Gear (screen 8): the cream My setup card, then the gear grouped by kind, each with a short
+  // Gear (screen 8): the cream My setup card, then the gear grouped by kind (cold brew brewers last), each with a short
   // summary and the Default chip for what My setup uses. "Add gear" asks for the kind first.
   // Only the list scrolls. "Edit" opens Edit My setup (screen 13), the only place the default
   // is chosen.
@@ -16,7 +16,8 @@
   const KINDS = [
     ['machine', 'Machine'],
     ['grinder', 'Grinder'],
-    ['basket', 'Basket']
+    ['basket', 'Basket'],
+    ['brewer', 'Cold brew brewer']
   ] as const;
 </script>
 
@@ -120,6 +121,7 @@
     {@render group('Machines', page.machines)}
     {@render group('Grinders', page.grinders)}
     {@render group('Baskets', page.baskets)}
+    {@render group('Cold brew brewers', page.brewers)}
     <ArchivedLink area="gear" count={data.archived} />
   </div>
 </main>
@@ -153,6 +155,10 @@
               {:else if value === 'grinder'}
                 <path d="M7 3h10l-2 6H9z" /><rect x="6" y="9" width="12" height="8" rx="2" /><path
                   d="M9 17v4h6v-4"
+                />
+              {:else if value === 'brewer'}
+                <path d="M8 3h8M9 3v3l-2 2v11a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8l-2-2V3" /><path
+                  d="M7 12h10"
                 />
               {:else}
                 <path d="M3 9h18l-2.5 7a3 3 0 0 1-2.8 2H8.3a3 3 0 0 1-2.8-2z" /><path
