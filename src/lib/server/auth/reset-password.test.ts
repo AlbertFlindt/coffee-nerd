@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/client';
 import { eq } from 'drizzle-orm';
-import { serverSettings, session, user } from '../db/schema';
+import { apiToken, serverSettings, session, user } from '../db/schema';
+import { createApiToken } from '../api/api';
 import { addAccount, createAccount } from './account';
 import { verifyPassword } from './password.js';
 import { createSession } from './session';
@@ -23,7 +24,7 @@ function reset(path: string, input: string, ...args: string[]) {
 }
 
 describe('scripts/reset-password.mjs', () => {
-  it('sets a new password and signs out every device', async () => {
+  it('sets a new password, signs out every device and revokes the API token', async () => {
     const path = join(dir, 'reset.db');
     const db = openDatabase(path);
     const userId = await createAccount(
@@ -32,6 +33,7 @@ describe('scripts/reset-password.mjs', () => {
       T0
     );
     createSession(db, userId, T0);
+    createApiToken(db, userId, T0);
 
     const result = reset(path, 'new-password\nnew-password\n');
     expect(result.status, result.stderr).toBe(0);
@@ -39,6 +41,7 @@ describe('scripts/reset-password.mjs', () => {
     expect(await verifyPassword('new-password', hash)).toBe(true);
     expect(await verifyPassword('old-password', hash)).toBe(false);
     expect(db.select().from(session).all()).toHaveLength(0);
+    expect(db.select().from(apiToken).all()).toHaveLength(0);
   });
 
   it('changes nothing when the two passwords differ or are too short', async () => {

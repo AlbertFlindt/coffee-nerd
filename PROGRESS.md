@@ -39,6 +39,8 @@ request template.
   with their quirks (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine.
 - Cold brew and pour over on the phone at the brew station: tried in the tests and at 412 × 915 in
   Chromium only.
+- The read-only API with a real Home Assistant: the README's REST sensor is written from Home
+  Assistant's docs; the tests read the API with Playwright's request client.
 - Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
   Safari's engine (`tests/e2e/safari-shot.test.ts`); WebKit doesn't run on the Arch development machine.
 

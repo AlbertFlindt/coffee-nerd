@@ -32,6 +32,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (isCrossSiteWrite(event.request))
     return new Response('Cross-site form submissions are refused.', { status: 403 });
   if (pathname === '/health') return resolve(event);
+  // The read-only API signs in with its own token on each request, never with the session cookie.
+  if (pathname.startsWith('/api/')) return resolve(event);
 
   // A copy the service worker keeps for offline use changes nothing on the server or the phone.
   event.locals.offlineCopy = event.request.headers.get(OFFLINE_COPY_HEADER) === '1';
@@ -81,8 +83,8 @@ const respond: Handle = async ({ event, resolve }) => {
       redirect(303, '/');
     return resolve(event);
   }
-  // Everything except /health needs the account. First run: create it; afterwards: sign in, with the
-  // password or through single sign-on (/login/oidc and its callback).
+  // Everything except /health and the API needs the account. First run: create it; afterwards: sign
+  // in, with the password or through single sign-on (/login/oidc and its callback).
   if (!hasAccount(db)) {
     if (pathname !== '/welcome') redirect(303, '/welcome');
   } else if (pathname !== '/login' && !pathname.startsWith('/login/oidc')) redirect(303, '/login');

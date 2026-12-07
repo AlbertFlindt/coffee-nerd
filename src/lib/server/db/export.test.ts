@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApiToken } from '../api/api';
 import { createSession } from '../auth/session';
 import { openDatabase, type Db } from './client';
 import { backupDatabase, exportEverything, exportShotRows } from './export';
 import { addGear, archiveGear } from './gear';
 import { newId } from './ids';
 import { loadMySetupForm } from './my-setup';
-import { gear, session, shot, tag, user, userSettings } from './schema';
+import { apiToken, gear, session, shot, tag, user, userSettings } from './schema';
 import { loadSettings, saveStep } from './settings';
 import { REFERENCE, seedReferenceSetup, type SeededIds } from './seed';
 import { loadShotForm } from './shot-form';
@@ -127,10 +128,11 @@ describe('saveStep', () => {
 });
 
 describe('backupDatabase', () => {
-  it('the backup opens as a database with the same shots, and no sign-ins', () => {
+  it('the backup opens as a database with the same shots, and no sign-ins or API tokens', () => {
     saveShot(db, ids.userId, input(), T0 + MINUTE);
     saveShot(db, ids.userId, input({ grind: 1700 }, 2), T0 + 2 * MINUTE);
     createSession(db, ids.userId, T0);
+    createApiToken(db, ids.userId, T0);
 
     const file = join(dir, `backup-${counter}.db`);
     writeFileSync(file, backupDatabase(db));
@@ -139,6 +141,8 @@ describe('backupDatabase', () => {
     expect(restored.select().from(user).all()).toEqual(db.select().from(user).all());
     expect(restored.select().from(session).all()).toEqual([]);
     expect(db.select().from(session).all()).toHaveLength(1);
+    expect(restored.select().from(apiToken).all()).toEqual([]);
+    expect(db.select().from(apiToken).all()).toHaveLength(1);
     restored.$client.close();
   });
 

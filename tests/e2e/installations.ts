@@ -23,6 +23,7 @@ export const ALONE = [
   'tab-accounts.test.ts',
   'tab-admin-settings.test.ts',
   'tab-administration.test.ts',
+  'tab-api.test.ts',
   'tab-app.test.ts',
   'tab-cold-brew.test.ts',
   'tab-draft.test.ts',

@@ -23,6 +23,8 @@ Milestone 3.0 on the way: more ways to brew.
   method at a time, with a choice when you brew more than one.
 - **More Insights cards:** score by flavor family, sour or bitter by ratio, and score by grinder
   and by basket (or filter, for pour over).
+- **A read-only API for Home Assistant.** Settings › API token makes a token for your journal;
+  `/api/v1/summary` answers with the bean on Home, its grams left and your last shot.
 
 ## 2.1.0 (2026-12-07)
 

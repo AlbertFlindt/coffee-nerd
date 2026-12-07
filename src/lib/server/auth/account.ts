@@ -8,6 +8,7 @@ import { insertBuiltInTags } from '../db/built-in-tags';
 import type { Db, Queryable } from '../db/client';
 import { newId } from '../db/ids';
 import {
+  apiToken,
   appState,
   bean,
   gear,
@@ -394,6 +395,7 @@ export function removeAccount(db: Db, adminId: string, accountId: string): Remov
     tx.delete(prepStep).where(eq(prepStep.ownerId, accountId)).run();
     tx.delete(gear).where(eq(gear.ownerId, accountId)).run();
     tx.delete(session).where(eq(session.userId, accountId)).run();
+    tx.delete(apiToken).where(eq(apiToken.userId, accountId)).run();
     tx.delete(user).where(eq(user.id, accountId)).run();
     return { name: row.name };
   });

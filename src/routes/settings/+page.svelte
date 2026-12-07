@@ -157,6 +157,10 @@
         />
       </label>
     </form>
+    <a class="data cn-tap" href={resolve('/settings/api')}>
+      <span class="data-name">API token</span>
+      <span class="data-line">For Home Assistant: your last shot and grams left</span>
+    </a>
   </section>
 
   <section aria-labelledby="sign-in-title">
