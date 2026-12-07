@@ -1,8 +1,11 @@
 <script lang="ts">
   // A core value (grind, dose, yield, time) with −/+ that show their step. Changed since the
   // last shot: sage value and a delta pill. Empty: a muted dash with the unit. Tap the value
-  // to type it.
+  // to type it. A −/+ rolls the new number in from the side it moved to and buzzes under the finger.
   import { tick } from 'svelte';
+  import { cubicOut } from 'svelte/easing';
+  import type { TransitionConfig } from 'svelte/transition';
+  import { buzz, reducedMotion } from '../motion.ts';
   import {
     applyStep,
     decimalsForStep,
@@ -47,6 +50,27 @@
   const spokenStep = $derived(
     `${formatNumber(step, decimalsForStep(step))}${unitName ? ` ${unitName}` : ''}`
   );
+
+  // The way the last −/+ moved the value: up rolls in from below, down from above. A typed or
+  // prefilled value just appears.
+  let direction = 0;
+
+  function stepBy(sign: '-' | '+') {
+    direction = sign === '+' ? 1 : -1;
+    buzz();
+    onchange(applyStep(value, step, sign, { min, max }));
+  }
+
+  const roll: (node: Element) => TransitionConfig = () => {
+    const from = direction;
+    direction = 0;
+    if (from === 0 || reducedMotion()) return { duration: 0 };
+    return {
+      duration: 160,
+      easing: cubicOut,
+      css: (t: number, u: number) => `transform: translateY(${u * from * 40}%); opacity: ${t}`
+    };
+  };
 
   async function startTyping() {
     draft = value === null ? '' : formatNumber(value, decimals);
@@ -104,10 +128,12 @@
         : formatQuantity(value, { decimals, unit })}, tap to type"
       onclick={startTyping}
     >
-      {#if value === null}<span class="empty">—</span>{:else}{formatNumber(
-          value,
-          decimals
-        )}{/if}{#if unit}<span class="cn-value-card__unit">{` ${unit}`}</span>{/if}
+      {#key value}<span class="number" in:roll
+          >{#if value === null}<span class="empty">—</span>{:else}{formatNumber(
+              value,
+              decimals
+            )}{/if}</span
+        >{/key}{#if unit}<span class="cn-value-card__unit">{` ${unit}`}</span>{/if}
     </button>
   {/if}
   <div class="cn-steppers">
@@ -115,7 +141,7 @@
       type="button"
       class="cn-step cn-tap"
       aria-label="{label} minus {spokenStep}"
-      onclick={() => onchange(applyStep(value, step, '-', { min, max }))}
+      onclick={() => stepBy('-')}
     >
       <span class="cn-step__sym">−</span><span class="cn-step__amt">{stepText}</span>
     </button>
@@ -123,7 +149,7 @@
       type="button"
       class="cn-step cn-tap"
       aria-label="{label} plus {spokenStep}"
-      onclick={() => onchange(applyStep(value, step, '+', { min, max }))}
+      onclick={() => stepBy('+')}
     >
       <span class="cn-step__sym">+</span><span class="cn-step__amt">{stepText}</span>
     </button>
@@ -170,5 +196,10 @@
 
   .empty {
     color: var(--ink-muted);
+  }
+
+  /* Moves as one piece when it rolls in. */
+  .number {
+    display: inline-block;
   }
 </style>

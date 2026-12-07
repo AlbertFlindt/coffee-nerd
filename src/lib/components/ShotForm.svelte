@@ -11,6 +11,7 @@
   // `pending`, the edit page starts from the change waiting for the shot. Without a connection, Save keeps the shot or the edit on the
   // phone and returns as online.
   import { enhance } from '$app/forms';
+  import { buzz } from '#lib/motion.ts';
   import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -682,6 +683,7 @@
       data-waits
       use:enhance={async ({ cancel }) => {
         if (!check()) return cancel();
+        buzz(20);
         // A shot kept on the phone is brewed when Save is pressed.
         const brewedAt = Date.now();
         const ownerId = page.data.userId;

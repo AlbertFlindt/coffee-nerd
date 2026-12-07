@@ -345,6 +345,14 @@ Espresso, cold brew once you have a brewer (Gear › Cold brew › **Add brewer*
 - **The Journal** words a row of another method as "Pour over · 2.2 · 15.0 → 250 g · 185 s" or "Cold brew · 3.0 · 100.0 → 800 g · 18 h": the method first, the water where espresso's yield is; a brew's water and time show whole grams and seconds unless they have decimals (on Home and the shot detail too). Its filters stay bean, recipe and unrated. The **shot detail** shows Grind, Dose, then **Water** and **Time** for a pour over, **Water** and **Steep** for a cold brew; its ratio is water ÷ dose; a cold brew is compared with its recipe on the score alone (its steep time is the recipe's).
 - **Insights** (§5) show one method at a time: the one asked for (`/insights?method=`) when it has shots, else that of your latest shot. With shots of more than one method a **Brew method** choice (as on the shot form, only the methods with shots) sits under the header; the header counts and every card read only that method's shots.
 
+### 4.10 Motion and feel
+Small, quick and never in the way; with reduced motion asked for by the phone (`prefers-reduced-motion`) all of it is left out except the buzz (`src/lib/motion.ts`).
+- **Screens cross-fade** (180 ms) where the browser has View Transitions; the tab bar stays in place.
+- **A −/+ on a value card** rolls the new number in from the side it moved to (160 ms) and buzzes briefly (8 ms) where the phone can vibrate (Android; not Safari). Typed and prefilled values just appear. **Save** buzzes once (20 ms).
+- **Graph lines** (Home's dial-in, Insights' weekly line) draw themselves from the oldest point when they appear (500 ms).
+- **A row of chips that scrolls sideways** (Home's graphs) fades out at a side with more chips, instead of cutting a chip off.
+- **Lines of text** break where they read well: headings balanced, other text without a lone last word. A line of a bean's numbers (Library › Beans) that wraps starts without a separating dot.
+
 ---
 
 ## 5. Insights query system
