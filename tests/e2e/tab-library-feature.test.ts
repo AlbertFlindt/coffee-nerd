@@ -39,7 +39,7 @@ async function screenshot(name: string) {
 }
 
 async function openMachine() {
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   await page.getByRole('link', { name: /^Lelit Bianca/ }).click();
   await expect(page.getByRole('heading', { name: 'Machine', level: 1 })).toBeVisible();
 }
@@ -73,7 +73,7 @@ test('CustomFeature: a new feature is added from the machine page', async () => 
     'true'
   );
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: /^Lelit Bianca/ }).click();
   await expect(page.getByRole('switch', { name: 'Bloom pause' })).toBeVisible();
 });
@@ -110,7 +110,7 @@ test('CustomFeature: an unused feature is renamed or deleted from its own sheet'
   await sheet.getByRole('button', { name: 'Delete feature' }).click();
   await expect(page.getByRole('switch', { name: 'Bloom pause' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: /^Lelit Bianca/ }).click();
   await expect(page.getByRole('switch', { name: 'Bloom pause' })).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Low bar end' })).toBeVisible();

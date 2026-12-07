@@ -1,6 +1,6 @@
 // The reference setup for development, tests and screenshots; not part of a real
 // installation. Values follow the designed screens: GearDetail, GrinderDetail, BasketDetail,
-// PuckPrep, RoutineBuilder, EditSetup and BeanDetail.
+// BrewPrep, RoutineBuilder, EditSetup and BeanDetail.
 import { accountNameKey } from '../auth/account-name.js';
 import { localDate } from '../../domain/bean';
 import { builtInFeatures } from '../../domain/gear';
@@ -80,7 +80,7 @@ export type SeededIds = {
 
 /**
  * Creates the reference setup on an empty database: an account, the built-in tags, the reference gear,
- * puck prep, My setup and one open bean roasted 12 days ago. The account is the administrator. Refuses a database that already has an account.
+ * brew prep, My setup and one open bean roasted 12 days ago. The account is the administrator. Refuses a database that already has an account.
  */
 export function seedReferenceSetup(
   db: Db,

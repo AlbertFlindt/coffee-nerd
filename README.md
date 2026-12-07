@@ -30,7 +30,7 @@
 | ------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Shot form** | Starts from your best recipe, so a shot is a few taps. Shows what changed and whether you reused a recipe. |
 | **Journal**   | Every shot by day, filtered by bean, recipe or unrated. Open one to see, edit or delete it.                |
-| **Library**   | Your beans, gear (machines, grinders, baskets), puck prep routines and flavor tags.                        |
+| **Library**   | Your beans, gear and My setup for each brew method, brew prep routines and flavor tags.                    |
 | **Home**      | The last shot, bean freshness, this week, the best recipe for your bean and your dial-in progress.         |
 | **Insights**  | What you like, your progress, dial-in and fair comparisons, with σ and distributions.                      |
 | **Offline**   | Install it on your phone's home screen. It opens offline and sends shots saved offline later.              |

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Shot detail (screen 26): bean, setup and puck prep card, core values and ratio, taste, "Compared with this
+  // Shot detail (screen 26): bean, setup and brew prep card, core values and ratio, taste, "Compared with this
   // recipe", notes, and Edit.
   import { resolve } from '$app/paths';
   import { recipeTagText } from '#lib/domain/fingerprint.ts';

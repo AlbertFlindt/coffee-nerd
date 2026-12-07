@@ -15,7 +15,7 @@ export const CHAIN = [
   'tab-home.test.ts',
   'tab-library.test.ts',
   'tab-library-feature.test.ts',
-  'tab-puck-prep.test.ts'
+  'tab-brew-prep.test.ts'
 ];
 
 /** Seeded files with an installation of their own. */

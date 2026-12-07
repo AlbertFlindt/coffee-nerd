@@ -41,11 +41,8 @@ Goal: the journal works for cold brew and pour over, not only espresso.
 - [x] Pour over: bloom (water and time), pours, total time, water temperature. Dripper and
       filter as gear.
 - [x] Home, the Journal and Insights per method.
-- [ ] The Library per brew method. Today it is espresso's: My setup can't start a pour over or
-      cold brew from your own gear and values, Add gear offers a "Machine" without saying it is
-      espresso's, and only espresso has prep (puck prep). Input to design from: a My setup for
-      each method; Gear grouped by method (a page per method between Gear and the kinds); prep
-      for every method, not only puck prep. Design it before building (SPEC §4.9, §3).
+- [x] The Library per brew method: a My setup for each method, Gear as a page per method plus
+      Grinders, and Brew prep (once Puck prep) with routines for any method.
 
 ## Later
 - [ ] AeroPress and French press, on what 3.0 builds.

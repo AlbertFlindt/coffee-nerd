@@ -13,7 +13,7 @@ const URL: Record<GuideStep, string> = {
   machine: '/library/gear/new?kind=machine&guide=1',
   grinder: '/library/gear/new?kind=grinder&guide=1',
   basket: '/library/gear/new?kind=basket&guide=1',
-  setup: '/library/gear/setup?guide=1',
+  setup: '/library/gear/espresso/setup?guide=1',
   bean: '/library/beans/new?guide=1'
 };
 

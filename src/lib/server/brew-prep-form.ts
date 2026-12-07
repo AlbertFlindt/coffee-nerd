@@ -1,5 +1,5 @@
-// The puck prep pages' actions: the posted JSON, saved, or the problems
-// in plain words. Shared by the Puck prep page and the routine builder, which both offer "New step".
+// The brew prep pages' actions: the posted JSON, saved, or the problems
+// in plain words. Shared by the Brew prep page and the routine builder, which both offer "New step".
 import { fail } from '@sveltejs/kit';
 import {
   addStep,
@@ -9,7 +9,7 @@ import {
   StepRejected,
   type RoutineInput,
   type StepInput
-} from '#lib/server/db/puck-prep.ts';
+} from '#lib/server/db/brew-prep.ts';
 import type { Db } from '#lib/server/db/client.ts';
 
 const GENERAL = 'Something on this page is not right';

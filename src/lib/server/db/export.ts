@@ -11,6 +11,7 @@ import {
   appState,
   bean,
   gear,
+  methodSetup,
   prepStep,
   recipe,
   routine,
@@ -144,6 +145,23 @@ export function exportEverything(db: Queryable, ownerId: string, now: number) {
     exportedAt: iso(now),
     units: 'Weights in grams, times in seconds, temperatures in degrees Celsius, pressures in bar.',
     account: { name: account?.name ?? null },
+    // My setup of each brew method but espresso (espresso's is `mySetup`).
+    methodSetups: db
+      .select()
+      .from(methodSetup)
+      .where(eq(methodSetup.userId, ownerId))
+      .orderBy(asc(methodSetup.method))
+      .all()
+      .map((m) => ({
+        method: m.method,
+        brewerId: m.brewerId,
+        grinderId: m.grinderId,
+        holderId: m.holderId,
+        routineId: m.routineId,
+        grind: dec(m.grind),
+        dose: dec(m.dose),
+        features: decimalsDeep(m.features)
+      })),
     mySetup: settings && {
       machineId: settings.defaultMachineId,
       grinderId: settings.defaultGrinderId,
@@ -224,6 +242,7 @@ export function exportEverything(db: Queryable, ownerId: string, now: number) {
         id: r.id,
         name: r.name,
         steps: decimalsDeep(r.steps),
+        methods: r.methods,
         ...library(r),
         ...times(r)
       })),

@@ -10,6 +10,7 @@ import {
   appState,
   bean,
   gear,
+  methodSetup,
   prepStep,
   recipe,
   routine,
@@ -30,10 +31,10 @@ export class ImportError extends Error {
 }
 
 export const NOT_EMPTY =
-  'This journal already has gear, beans or puck prep. Import only goes into a new, empty journal.';
+  'This journal already has gear, beans or brew prep. Import only goes into a new, empty journal.';
 
 /**
- * True while the account has no gear, beans, puck prep steps, routines or shots: what a new account
+ * True while the account has no gear, beans, brew prep steps, routines or shots: what a new account
  * has. Its flavor notes don't count; the file's replace them.
  */
 export function isJournalEmpty(db: Queryable, ownerId: string): boolean {
@@ -86,6 +87,12 @@ export function importEverything(
     insertAll(data.shots, (rows) => tx.insert(shot).values(rows.map(owned)).run());
     insertAll(data.shotTags, (rows) => tx.insert(shotTag).values(rows).run());
 
+    insertAll(data.methodSetups, (rows) =>
+      tx
+        .insert(methodSetup)
+        .values(rows.map((m) => ({ ...m, userId: ownerId, createdAt: now, updatedAt: now })))
+        .run()
+    );
     if (data.mySetup)
       tx.update(userSettings)
         .set({

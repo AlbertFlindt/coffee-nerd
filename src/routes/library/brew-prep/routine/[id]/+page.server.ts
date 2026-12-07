@@ -3,11 +3,11 @@ import { getDb } from '#lib/server/db/connection.ts';
 import {
   archiveRoutine,
   deleteRoutine,
-  loadPuckPrep,
+  loadBrewPrep,
   loadRoutine,
   saveRoutine
-} from '#lib/server/db/puck-prep.ts';
-import { addStepAction, attempt, GENERAL, readRoutine } from '#lib/server/puck-prep-form.ts';
+} from '#lib/server/db/brew-prep.ts';
+import { addStepAction, attempt, GENERAL, readRoutine } from '#lib/server/brew-prep-form.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const IN_MY_SETUP = 'Used in My setup · choose another default first';
@@ -18,7 +18,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
   const db = getDb();
   const routine = loadRoutine(db, locals.user.id, params.id);
   if (!routine) error(404);
-  return { routine, steps: loadPuckPrep(db, locals.user.id).steps };
+  return { routine, steps: loadBrewPrep(db, locals.user.id).steps };
 };
 
 export const actions: Actions = {
@@ -29,7 +29,7 @@ export const actions: Actions = {
     if (!input) return fail(400, { problems: [GENERAL] });
     const done = attempt(() => saveRoutine(getDb(), ownerId, params.id, input, Date.now()));
     if (!('result' in done)) return done;
-    redirect(303, '/library/puck-prep');
+    redirect(303, '/library/brew-prep');
   },
   // Archived with a confirmation; not My setup's.
   archive: ({ locals, params }) => {
@@ -37,7 +37,7 @@ export const actions: Actions = {
     const result = archiveRoutine(getDb(), locals.user.id, params.id, Date.now());
     if (result === null) error(404);
     if (result === 'in_my_setup') return fail(409, { problems: [IN_MY_SETUP] });
-    redirect(303, '/library/puck-prep');
+    redirect(303, '/library/brew-prep');
   },
   // A routine no shot used can be deleted instead.
   delete: ({ locals, params }) => {
@@ -47,7 +47,7 @@ export const actions: Actions = {
     if (result === 'in_my_setup') return fail(409, { problems: [IN_MY_SETUP] });
     if (result === 'used')
       return fail(409, { problems: ['A routine that shots have used is archived instead'] });
-    redirect(303, '/library/puck-prep');
+    redirect(303, '/library/brew-prep');
   },
   addStep: ({ locals, request }) => {
     if (!locals.user) error(401);

@@ -38,7 +38,7 @@ export const SHOT_COLUMNS = [
   'Machine',
   'Grinder',
   'Basket',
-  'Puck prep',
+  'Brew prep',
   'Setup',
   'Grind',
   'Dose (g)',

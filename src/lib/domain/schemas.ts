@@ -15,7 +15,7 @@ const rangeIsOrdered = ({ min, max }: Range) =>
   min === undefined || max === undefined || min <= max;
 const RANGE_MESSAGE = 'The range must run from low to high';
 
-// --- value definitions: shared by machine features and puck prep steps ---
+// --- value definitions: shared by machine features and brew prep steps ---
 
 const numberValue = z.object({
   kind: z.literal('number'),
@@ -170,7 +170,7 @@ export const gearSchema = z.discriminatedUnion('kind', [
 ]);
 export type Gear = z.infer<typeof gearSchema>;
 
-// --- puck prep ---
+// --- brew prep ---
 
 const inRange = (value: number, { min, max }: Range) =>
   (min === undefined || value >= min) && (max === undefined || value <= max);

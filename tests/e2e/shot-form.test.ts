@@ -212,8 +212,8 @@ test('MoreSetup: the Setup sheet; a changed value turns sage', async () => {
   // Save stays visible and usable under the sheet.
   await expect(page.getByRole('button', { name: 'Save shot' })).toBeVisible();
   await expectNoPageScroll();
-  // At the reference size the whole Setup sheet fits inside the sheet, down to puck prep.
-  const prep = (await sheet.getByRole('button', { name: /Puck prep/ }).boundingBox())!;
+  // At the reference size the whole Setup sheet fits inside the sheet, down to brew prep.
+  const prep = (await sheet.getByRole('button', { name: /Brew prep/ }).boundingBox())!;
   const sheetBox = (await sheet.boundingBox())!;
   expect(prep.y + prep.height).toBeLessThanOrEqual(sheetBox.y + sheetBox.height);
   await screenshot('MoreSetup');

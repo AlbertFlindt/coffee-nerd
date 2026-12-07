@@ -226,7 +226,7 @@ export function routineParts(
 }
 
 /**
- * The puck prep on the shot detail, as "Daily routine: WDT 20 s · Distributor · Tamp 15 kg": the
+ * The brew prep on the shot detail, as "Daily routine: WDT 20 s · Distributor · Tamp 15 kg": the
  * routine's name, then every step in order, one without a setting by its name alone. `label` names a
  * list option. Null without a routine.
  */

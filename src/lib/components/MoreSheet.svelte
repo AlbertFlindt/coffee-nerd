@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Setup or the Tasting sheet, each opened by its own button on the shot form. Setup:
-  // temperature, pressure profile, basket, puck prep, changes since the last shot in
+  // temperature, pressure profile, basket, brew prep, changes since the last shot in
   // sage. Tasting: balance, body, sweetness, aftertaste and flavor notes that fold away; all start
   // empty. Tasting scrolls as a whole. Notes are on the shot form itself.
   import { untrack } from 'svelte';
@@ -32,12 +32,12 @@
     shot: ShotState;
     tab: 'setup' | 'tasting';
     features: FeatureDefinition[];
-    /** Espresso has a basket and puck prep, pour over a filter, cold brew neither. */
+    /** Espresso has a basket, pour over a filter, cold brew neither; each method its own brew prep. */
     method?: BrewMethod;
     baskets: { id: string; name: string }[];
     routines: { id: string; name: string; routine: RoutineNow }[];
     gearNames: Record<string, string>;
-    /** Each puck prep step's setting, for changing a step's value for this shot. */
+    /** Each brew prep step's setting, for changing a step's value for this shot. */
     stepSettings: Record<string, PrepStepSetting>;
     tags: { id: string; name: string }[];
     changes: SetupChanges;
@@ -47,7 +47,7 @@
   /** A view inside the Setup tab: a picker, or the routine's steps with their values. */
   let picking: 'basket' | 'routine' | 'prep' | null = $state(null);
   let adding = $state(false);
-  // Back from a picker or the puck prep view goes back to Setup, not out of the sheet.
+  // Back from a picker or the brew prep view goes back to Setup, not out of the sheet.
   const inView = $derived(picking !== null);
   $effect(() => {
     if (inView) return untrack(() => closeOnBack(() => (picking = null)));
@@ -113,7 +113,7 @@
     };
   }
 
-  /** What the basket or puck prep picker offers; each starts with leaving it out. */
+  /** What the basket or brew prep picker offers; each starts with leaving it out. */
   const choices = $derived(
     picking === 'basket'
       ? [
@@ -133,7 +133,7 @@
       : [
           {
             id: 'none',
-            name: 'No puck prep',
+            name: 'No brew prep',
             chosen: shot.routineId === null,
             pick: () => {
               shot.routineId = null;
@@ -164,7 +164,7 @@
     return change ? { delta: change.delta, pressureDelta: null, switched: null } : undefined;
   };
 
-  const routineName = $derived(shot.setup.routine?.name ?? 'No puck prep');
+  const routineName = $derived(shot.setup.routine?.name ?? 'No brew prep');
 
   function toggleTag(id: string) {
     shot.tagIds = shot.tagIds.includes(id)
@@ -219,7 +219,7 @@
   {#if tab === 'setup'}
     <div class="panel setup">
       {#if picking === 'prep' && shot.setup.routine}
-        <h3>Puck prep</h3>
+        <h3>Brew prep</h3>
         <button type="button" class="link-row cn-tap" onclick={() => (picking = 'routine')}>
           <span class="strong">Routine</span>
           <span class="end">{routineName}{@render chevron()}</span>
@@ -266,7 +266,7 @@
           >Back to Setup</button
         >
       {:else if picking}
-        <h3>{picking === 'basket' ? HOLDER[holder] : 'Puck prep'}</h3>
+        <h3>{picking === 'basket' ? HOLDER[holder] : 'Brew prep'}</h3>
         <div class="list">
           {#each choices as item (item.id)}
             <PickRow
@@ -274,7 +274,7 @@
               chosen={item.chosen}
               onclick={() => {
                 item.pick();
-                // From the puck prep view, a chosen routine shows its steps again.
+                // From the brew prep view, a chosen routine shows its steps again.
                 picking = picking === 'routine' && shot.setup.routine ? 'prep' : null;
               }}
             />
@@ -282,7 +282,7 @@
         </div>
         {#if picking === 'routine'}
           <p class="nudge">
-            Shots are easier to repeat with a puck prep routine. Add one in Library › Puck prep.
+            Shots are easier to repeat with a brew prep routine. Add one in Library › Brew prep.
           </p>
         {/if}
         <!-- Screen 28: the list ends with a way back to Setup, at the foot of the sheet (the routine
@@ -331,14 +331,15 @@
             >
           </button>
         {/if}
-        {#if method === 'espresso'}
+        <!-- Espresso always offers brew prep; another method once you have a routine for it. -->
+        {#if method === 'espresso' || routines.length > 0 || shot.setup.routine}
           <button
             type="button"
             class="link-row prep cn-tap"
             onclick={() => (picking = shot.setup.routine ? 'prep' : 'routine')}
           >
             <span class="prep-text">
-              <span class="strong">Puck prep <span class="soft">· {routineName}</span></span>
+              <span class="strong">Brew prep <span class="soft">· {routineName}</span></span>
               <span class="flow" class:changed={changes.routine}>
                 {#each shot.setup.routine?.steps ?? [] as step, i (i)}
                   {#if i > 0}{@render arrow()}{/if}{step.name}

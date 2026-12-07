@@ -46,13 +46,13 @@ import {
   addStep,
   archiveRoutine,
   deleteRoutine,
-  loadPuckPrep,
+  loadBrewPrep,
   loadRoutine,
   removeStep,
   saveRoutine,
   saveStep as savePrepStep,
   useForNewShots
-} from './puck-prep';
+} from './brew-prep';
 import { appState, bean, gear, prepStep, recipe, routine, shot, shotTag, tag } from './schema';
 import { REFERENCE, seedReferenceSetup, type SeededIds } from './seed';
 import { seedShotHistory } from './seed-history';
@@ -309,7 +309,7 @@ describe('one account never reads another account’s journal', () => {
       loadLibrary(db, bea.id, NOW),
       loadMachineSizes(db, bea.id),
       usedFeatureKeys(db, bea.id),
-      loadPuckPrep(db, bea.id),
+      loadBrewPrep(db, bea.id),
       loadTags(db, bea.id),
       loadHome(db, bea.id, NOW),
       homeBeans(db, bea.id),
@@ -324,7 +324,7 @@ describe('one account never reads another account’s journal', () => {
       offlinePages(db, bea.id, NOW),
       exportShotRows(db, bea.id),
       exportEverything(db, bea.id, NOW),
-      ...(['gear', 'puck-prep', 'tags'] as const).map((area) => loadArchived(db, bea.id, area))
+      ...(['gear', 'brew-prep', 'tags'] as const).map((area) => loadArchived(db, bea.id, area))
     ];
     for (const page of seen) expectNothingOfTheirs(page);
     // A filter naming the other account's bean or recipe is no filter of this journal: it shows its own shots.

@@ -18,12 +18,12 @@
   const back = $derived(
     {
       gear: resolve('/library/gear'),
-      'puck-prep': resolve('/library/puck-prep'),
+      'brew-prep': resolve('/library/brew-prep'),
       tags: resolve('/library/tags')
     }[area]
   );
   const backLabel = $derived(
-    { gear: 'Back to Gear', 'puck-prep': 'Back to Puck prep', tags: 'Back to Tags' }[area]
+    { gear: 'Back to Gear', 'brew-prep': 'Back to Brew prep', tags: 'Back to Tags' }[area]
   );
   let restoring: string | null = $state(null);
 </script>

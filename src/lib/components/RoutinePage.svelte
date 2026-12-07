@@ -3,7 +3,7 @@
   // sheet. A step made there is inserted where the + was tapped.
   import RoutineBuilder from '#lib/components/RoutineBuilder.svelte';
   import StepSheet from '#lib/components/StepSheet.svelte';
-  import type { RoutineItem, StepItem } from '#lib/server/db/puck-prep.ts';
+  import type { RoutineItem, StepItem } from '#lib/server/db/brew-prep.ts';
 
   let {
     routine,

@@ -38,8 +38,8 @@ async function screenshot(name: string) {
 }
 
 async function openEditSetup() {
-  await page.goto('/library/gear');
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await page.goto('/library/gear/espresso');
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: 'Edit' }).click();
   await expect(page.getByRole('heading', { name: 'My setup', level: 1 })).toBeVisible();
 }
@@ -58,7 +58,7 @@ test('EditSetup: a full-screen form that starts from My setup', async () => {
   await expect(page.getByRole('button', { name: 'Machine, Lelit Bianca' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Grinder, Timemore 064S' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Basket, VST · 18 g' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Puck prep, Daily routine' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Brew prep, Daily routine' })).toBeVisible();
   // The steps are the ones in settings, 0.1 g by default.
   await expect(page.getByRole('button', { name: 'Dose plus 0.1 gram' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Yield plus 0.1 gram' })).toBeVisible();
@@ -83,7 +83,7 @@ test('EditSetup: the machine picker ticks the chosen machine (screen 44)', async
   await page.keyboard.press('Escape');
 });
 
-test('EditSetup: the basket and puck prep pickers start with "No basket" and "No puck prep"', async () => {
+test('EditSetup: the basket and brew prep pickers start with "No basket" and "No brew prep"', async () => {
   await page.getByRole('button', { name: /^Basket,/ }).click();
   await expect(page.getByRole('button', { name: 'No basket', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'VST · 18 g', exact: true })).toHaveAttribute(
@@ -91,15 +91,15 @@ test('EditSetup: the basket and puck prep pickers start with "No basket" and "No
     'true'
   );
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Puck prep,/ }).click();
-  await expect(page.getByRole('button', { name: 'No puck prep', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Brew prep,/ }).click();
+  await expect(page.getByRole('button', { name: 'No brew prep', exact: true })).toBeVisible();
   await expect(
     page.getByText(
-      'Shots are easier to repeat with a puck prep routine. Add one in Library › Puck prep.'
+      'Shots are easier to repeat with a brew prep routine. Add one in Library › Brew prep.'
     )
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'No puck prep', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'No brew prep', exact: true })).toHaveCount(0);
 });
 
 test('EditSetup: the pressure profile opens the phase rows', async () => {
@@ -111,19 +111,19 @@ test('EditSetup: the pressure profile opens the phase rows', async () => {
 });
 
 test('EditSetup: a new dose is saved and shows on My setup', async () => {
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   const before = await doseOnCard();
   const after = (Number(before) + 0.1).toFixed(1);
   await page.getByRole('link', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Dose plus 0.1 gram' }).click();
   await page.getByRole('button', { name: 'Save setup' }).click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'My setup' })).toContainText(`Dose ${after} g`);
 
   // Back to what it was, so the reference setup stays as it was.
   await openEditSetup();
   await page.getByRole('button', { name: 'Dose minus 0.1 gram' }).click();
   await page.getByRole('button', { name: 'Save setup' }).click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'My setup' })).toContainText(`Dose ${before} g`);
 });

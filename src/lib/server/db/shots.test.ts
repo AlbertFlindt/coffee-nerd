@@ -696,18 +696,22 @@ describe('a cold brew', () => {
     );
   });
 
-  it('takes no basket and no puck prep', () => {
+  it('takes no basket', () => {
     expect(() => save(coldBrew({ basketId: ids.basketId }))).toThrow(ShotRejected);
-    const routine = input().setup.routine;
-    expect(() =>
-      save(
-        coldBrew({
-          routineId: ids.routineId,
-          setup: { features: methodStart('cold_brew').features, routine }
-        })
-      )
-    ).toThrow(ShotRejected);
     expect(recipeCount()).toBe(0);
+  });
+
+  it('keeps its brew prep routine in its recipe, as espresso keeps its puck prep', () => {
+    const routine = input().setup.routine;
+    const { recipeId } = save(
+      coldBrew({
+        routineId: ids.routineId,
+        setup: { features: methodStart('cold_brew').features, routine }
+      })
+    );
+    const stored = db.select().from(recipe).where(eq(recipe.id, recipeId)).get()!;
+    expect(stored).toMatchObject({ method: 'cold_brew', routineId: ids.routineId });
+    expect(stored.setup.routine?.steps).toHaveLength(routine!.steps.length);
   });
 
   it('refuses a machine feature, like the temperature of an espresso', () => {

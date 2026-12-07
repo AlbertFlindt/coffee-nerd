@@ -21,6 +21,15 @@ Milestone 3.0 on the way: more ways to brew.
 - **Home, the Journal and Insights per method.** Home follows the method you brewed last with the
   bean; Journal rows and the shot detail show a brew's water and steep time; Insights show one
   method at a time, with a choice when you brew more than one.
+- **A My setup for every brew method.** Gear now has a page per method (Espresso, Pour over,
+  Cold brew) and one for the grinders they share. Each method's page has its own My setup and its
+  own gear, and "Add gear" offers only that method's kinds. A bean's first pour over or cold brew
+  starts from that method's My setup.
+- **Brew prep for every method.** Puck prep is now Brew prep: a routine says which brew methods it
+  is for, and pour over and cold brew offer their routines on the Setup sheet and in My setup.
+  Your routines stay espresso's until you change them. Export and import carry both.
+  "Use it for new shots?" names only the methods whose My setup takes the routine; for a method
+  without a My setup it is only for the next shot.
 - **More Insights cards:** score by flavor family, sour or bitter by ratio, and score by grinder
   and by basket (or filter, for pour over).
 - **A read-only API for Home Assistant.** Settings › API token makes a token for your journal;

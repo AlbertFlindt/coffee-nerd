@@ -474,6 +474,12 @@ describe('prefill', () => {
     expect(result.routineId).toBe(OTHER_ROUTINE);
   });
 
+  it('a bean’s first shot from My setup starts with the routine just chosen for new shots', () => {
+    const result = prefill(context({ nextRoutineId: OTHER_ROUTINE }));
+    expect(result).toMatchObject({ source: 'my_setup', routineId: OTHER_ROUTINE });
+    expect(result.setup.routine).toEqual(otherRoutine);
+  });
+
   it('Brew next keeps its own routine, and an archived chosen routine is ignored', () => {
     const marked = prefill(
       context({

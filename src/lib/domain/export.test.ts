@@ -78,7 +78,7 @@ describe('shotsCsv', () => {
       'Machine',
       'Grinder',
       'Basket',
-      'Puck prep',
+      'Brew prep',
       'Setup',
       'Grind',
       'Dose (g)',

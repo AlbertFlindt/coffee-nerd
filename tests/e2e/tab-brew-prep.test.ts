@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openPage } from './clock';
 
-// Library › Puck prep on the reference seed: the Daily routine and its four steps. A step
+// Library › Brew prep on the reference seed: the Daily routine and its four steps. A step
 // added here is deleted again, so the reference setup stays as it was.
 test.describe.configure({ mode: 'serial' });
 
@@ -37,10 +37,10 @@ async function screenshot(name: string) {
   await page.screenshot({ path: `screenshots/${name}.png` });
 }
 
-test('PuckPrep: routines with their flow, "In use", and your steps', async () => {
+test('BrewPrep: routines with their flow, "In use", and your steps', async () => {
   await page.goto('/library');
-  await page.getByRole('link', { name: /^Puck prep/ }).click();
-  await expect(page.getByRole('heading', { name: 'Puck prep', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: /^Brew prep/ }).click();
+  await expect(page.getByRole('heading', { name: 'Brew prep', level: 1 })).toBeVisible();
   const daily = page.getByRole('link', { name: /^Daily routine/ });
   await expect(daily).toContainText('In use');
   await expect(
@@ -50,7 +50,7 @@ test('PuckPrep: routines with their flow, "In use", and your steps', async () =>
   await expect(page.getByRole('button', { name: 'WDT · seconds' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tamp · kg' })).toBeVisible();
   await expectNoPageScroll();
-  await screenshot('PuckPrep');
+  await screenshot('BrewPrep');
 });
 
 test('NewStep: a new step with a number setting', async () => {
@@ -148,7 +148,7 @@ test('RoutineBuilder: a routine opens in the builder; My setup’s stays', async
   await expectNoPageScroll();
   await screenshot('RoutineBuilder');
   await page.getByRole('link', { name: 'Close without saving' }).click();
-  await expect(page.getByRole('heading', { name: 'Puck prep', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Brew prep', level: 1 })).toBeVisible();
 });
 
 test('build a routine, set a value, reorder, and add a new step on the way', async () => {
@@ -157,6 +157,23 @@ test('build a routine, set a value, reorder, and add a new step on the way', asy
   await page.getByRole('button', { name: 'Save routine' }).click();
   await expect(page.getByRole('alert')).toHaveText(['Name is required', 'Add a step first']);
   await page.getByLabel('Name').fill('Light roast');
+  // A new routine is for espresso; the last method it is for cannot be taken off.
+  const usedFor = page.getByRole('group', { name: 'Used for' });
+  await expect(usedFor.getByRole('button', { name: 'Espresso' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await usedFor.getByRole('button', { name: 'Espresso' }).click();
+  await expect(usedFor.getByRole('button', { name: 'Espresso' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  // For more than espresso, the flow starts and ends in words every method shares.
+  await usedFor.getByRole('button', { name: 'Pour over' }).click();
+  await expect(page.getByRole('list', { name: 'Steps, top to bottom' })).toContainText(
+    'Grind and dose'
+  );
+  await usedFor.getByRole('button', { name: 'Pour over' }).click();
   await page.getByRole('button', { name: 'Insert a step after Dose in basket' }).click();
   await page
     .getByRole('region', { name: 'Insert a step' })
@@ -209,21 +226,23 @@ test('build a routine, set a value, reorder, and add a new step on the way', asy
   await expect(page.getByRole('button', { name: 'Drag to move Paper filter' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Save routine' }).click();
-  await expect(page.getByRole('heading', { name: 'Puck prep', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Brew prep', level: 1 })).toBeVisible();
   // A new routine asks to be used for new shots; "Not now" keeps My setup's routine.
   const ask = page.getByRole('region', { name: 'Use it for new shots' });
   await expect(ask.getByRole('heading', { name: 'Use it for new shots?' })).toBeVisible();
-  await expect(ask).toContainText('Light roast becomes My setup’s routine');
+  await expect(ask).toContainText('Light roast becomes the My setup routine for Espresso');
   await screenshot('RoutineAsk');
   await ask.getByRole('button', { name: 'Not now' }).click();
   await expect(ask).toBeHidden();
-  await expect(page).toHaveURL(/\/library\/puck-prep$/);
+  await expect(page).toHaveURL(/\/library\/brew-prep$/);
   await expect(
     page.getByRole('link', { name: /^Light roast/ }).getByLabel('Tamp, then WDT, then Paper filter')
   ).toBeVisible();
   // Screen 50: a routine no shot used says so.
-  await expect(page.getByRole('link', { name: /^Light roast/ })).toContainText('No shots yet');
-  await screenshot('PuckPrepNew');
+  await expect(page.getByRole('link', { name: /^Light roast/ })).toContainText(
+    'Espresso · No shots yet'
+  );
+  await screenshot('BrewPrepNew');
 });
 
 test('a routine no shot used offers Delete', async () => {
@@ -247,7 +266,7 @@ test('a step’s value changes for one shot, as a recipe change in sage', async 
   await page.goto('/shot/new');
   await page.getByRole('button', { name: 'Setup', exact: true }).click();
   const more = page.getByRole('region', { name: 'Setup', exact: true });
-  await more.getByRole('button', { name: /Puck prep/ }).click();
+  await more.getByRole('button', { name: /Brew prep/ }).click();
   await expect(more.getByRole('button', { name: /^Routine/ })).toContainText('Daily routine');
   await expect(more).toContainText('No settings');
   await more.getByRole('button', { name: 'WDT plus 1 s' }).click();
@@ -255,11 +274,11 @@ test('a step’s value changes for one shot, as a recipe change in sage', async 
   await expect(page.locator('.cn-tag')).toContainText('New recipe');
   await expect(page.locator('.cn-tag')).toContainText('routine');
   await expectNoPageScroll();
-  await screenshot('MorePuckPrep');
+  await screenshot('MoreBrewPrep');
   await more.getByRole('button', { name: 'WDT minus 1 s' }).click();
   await expect(more.locator('.cn-delta')).toHaveCount(0);
   await more.getByRole('button', { name: 'Back to Setup' }).click();
-  await expect(more.getByRole('button', { name: /Puck prep/ })).toBeVisible();
+  await expect(more.getByRole('button', { name: /Brew prep/ })).toBeVisible();
 });
 
 test('once a shot used it, the routine is archived, and so is its step', async () => {
@@ -267,14 +286,14 @@ test('once a shot used it, the routine is archived, and so is its step', async (
   await page.goto('/shot/new');
   await page.getByRole('button', { name: 'Setup', exact: true }).click();
   const more = page.getByRole('region', { name: 'Setup', exact: true });
-  await more.getByRole('button', { name: /Puck prep/ }).click();
+  await more.getByRole('button', { name: /Brew prep/ }).click();
   await more.getByRole('button', { name: /^Routine/ }).click();
   await more.getByRole('button', { name: 'Light roast' }).click();
   await page.getByRole('button', { name: 'Close Setup' }).click({ position: { x: 200, y: 20 } });
   await page.getByRole('button', { name: 'Save shot' }).click();
   await expect(page.getByRole('status')).toContainText('Shot saved');
 
-  await page.goto('/library/puck-prep');
+  await page.goto('/library/brew-prep');
   await page.getByRole('link', { name: /^Light roast/ }).click();
   await expect(page.getByRole('button', { name: 'Delete routine' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
@@ -282,10 +301,10 @@ test('once a shot used it, the routine is archived, and so is its step', async (
     .getByRole('dialog', { name: 'Archive this routine' })
     .getByRole('button', { name: 'Archive' })
     .click();
-  // Archiving is a plain form post: the Puck prep page loads anew. Its heading shows before the
+  // Archiving is a plain form post: the Brew prep page loads anew. Its heading shows before the
   // page has started, when the step chips do not open their sheet yet, so wait for the load.
-  await page.waitForURL('/library/puck-prep');
-  await expect(page.getByRole('heading', { name: 'Puck prep', level: 1 })).toBeVisible();
+  await page.waitForURL('/library/brew-prep');
+  await expect(page.getByRole('heading', { name: 'Brew prep', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Light roast/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Paper filter' }).click();
@@ -299,10 +318,10 @@ test('once a shot used it, the routine is archived, and so is its step', async (
   await page.getByRole('link', { name: 'Archived · 2' }).click();
   await expect(page.getByRole('main')).toContainText('Light roast');
   await expect(page.getByRole('main')).toContainText('Paper filter');
-  await screenshot('PuckPrepArchived');
+  await screenshot('BrewPrepArchived');
   await page.getByRole('button', { name: 'Restore Paper filter' }).click();
   await expect(page.getByRole('button', { name: 'Restore Paper filter' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Back to Puck prep' }).click();
+  await page.getByRole('link', { name: 'Back to Brew prep' }).click();
   await page.getByRole('button', { name: 'Paper filter' }).click();
   await page
     .getByRole('region', { name: 'Edit Paper filter' })

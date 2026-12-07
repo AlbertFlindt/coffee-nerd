@@ -77,7 +77,7 @@ const FIXED_DIMENSIONS = {
   bean: { label: 'Bean', group: (f) => ({ key: f.beanId, label: f.beanName }) },
   recipe: { label: 'Recipe', group: (f) => ({ key: f.recipeId, label: recipeLabel(f) }) },
   routine: {
-    label: 'Puck prep',
+    label: 'Brew prep',
     group: (f) => (f.routineId ? { key: f.routineId, label: f.routineName ?? 'Routine' } : null)
   },
   grinder: { label: 'Grinder', group: (f) => ({ key: f.grinderId, label: f.grinderName }) },
@@ -88,7 +88,7 @@ const FIXED_DIMENSIONS = {
   week: { label: 'Week', group: (f) => same(f.week) }
 } satisfies Record<string, Dimension>;
 
-/** A fixed dimension, any machine feature (`feature:temperature`) or any puck prep step (`step:<id>`). */
+/** A fixed dimension, any machine feature (`feature:temperature`) or any brew prep step (`step:<id>`). */
 export type DimensionName = keyof typeof FIXED_DIMENSIONS | `feature:${string}` | `step:${string}`;
 
 export function dimension(name: DimensionName, context?: DimensionContext): Dimension {
@@ -135,7 +135,7 @@ function featureDimension(key: string, machines: DimensionContext['machineFeatur
   };
 }
 
-/** A puck prep step's value on the shot's recipe; shots whose routine lacks it are left out. */
+/** A brew prep step's value on the shot's recipe; shots whose routine lacks it are left out. */
 function stepDimension(stepId: string, options: Record<string, string>): Dimension {
   return {
     label: stepId,

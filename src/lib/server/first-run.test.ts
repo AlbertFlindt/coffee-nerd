@@ -74,7 +74,7 @@ describe('the step-by-step start', () => {
   it('five steps in order: machine, grinder, basket, My setup, first bean', () => {
     expect(GUIDE_STEPS).toEqual(['machine', 'grinder', 'basket', 'setup', 'bean']);
     expect(stepUrl('machine')).toBe('/library/gear/new?kind=machine&guide=1');
-    expect(stepUrl('setup')).toBe('/library/gear/setup?guide=1');
+    expect(stepUrl('setup')).toBe('/library/gear/espresso/setup?guide=1');
     expect(stepUrl('bean')).toBe('/library/beans/new?guide=1');
   });
 
@@ -109,7 +109,7 @@ describe('the step-by-step start', () => {
     const m = machine();
     const g = grinder();
     skipBasketStep(db, userId, T0);
-    expect(guideNext(db, userId)).toBe('/library/gear/setup?guide=1');
+    expect(guideNext(db, userId)).toBe('/library/gear/espresso/setup?guide=1');
     mySetup(m, g);
     openBean();
     expect(guideNext(db, userId)).toBe('/shot/new');

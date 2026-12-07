@@ -95,6 +95,21 @@ const fileSchema = z.object({
       steps: z.object({ dose: decimal, yield: decimal, time: decimal })
     })
     .nullish(),
+  // Files from before My setup per brew method have none.
+  methodSetups: z
+    .array(
+      z.object({
+        method: z.enum(['cold_brew', 'pour_over']),
+        brewerId: id,
+        grinderId: id,
+        holderId: id.nullable(),
+        routineId: id.nullable(),
+        grind: decimal,
+        dose: decimal,
+        features: stored(z.record(z.string(), featureValueSchema))
+      })
+    )
+    .default([]),
   brewNextRecipeId: id.nullable(),
   gear: z.array(
     z.intersection(z.object({ id, name: text.trim().min(1), ...library, ...times }), gearRow)
@@ -135,6 +150,8 @@ const fileSchema = z.object({
       id,
       name: text.trim().min(1),
       steps: stored(routineStepsSchema),
+      // Files from before brew prep: every routine is espresso's.
+      methods: z.array(z.enum(BREW_METHODS)).min(1).default(['espresso']),
       ...library,
       ...times
     })
@@ -227,7 +244,24 @@ export type ImportData = {
     shared: boolean;
   } & Stamps)[];
   prepSteps: ({ id: string; name: string; setting: PrepStepSetting } & Library & Stamps)[];
-  routines: ({ id: string; name: string; steps: RoutineSteps } & Library & Stamps)[];
+  routines: ({
+    id: string;
+    name: string;
+    steps: RoutineSteps;
+    methods: BrewMethod[];
+  } & Library &
+    Stamps)[];
+  /** My setup of each brew method but espresso. */
+  methodSetups: {
+    method: Exclude<BrewMethod, 'espresso'>;
+    brewerId: string;
+    grinderId: string;
+    holderId: string | null;
+    routineId: string | null;
+    grind: Thousandths;
+    dose: Thousandths;
+    features: Record<string, FeatureValue>;
+  }[];
   tags: ({
     id: string;
     name: string;
@@ -299,6 +333,7 @@ export function readImport(fileText: string): ImportResult {
           timeStep: file.mySetup.steps.time
         }
       : null,
+    methodSetups: file.methodSetups,
     brewNextRecipeId: file.brewNextRecipeId,
     gear: file.gear.map((g) => ({
       id: g.id,
@@ -375,14 +410,24 @@ function linksHold(data: ImportData): boolean {
   )
     return false;
   if (
+    data.methodSetups.some(
+      (m) =>
+        methodOfBrewer(kindOf.get(m.brewerId) ?? '') !== m.method ||
+        !isGear(m.grinderId, 'grinder') ||
+        (m.holderId !== null && kindOf.get(m.holderId) !== holderKind(m.method)) ||
+        !isRoutine(m.routineId)
+    ) ||
+    new Set(data.methodSetups.map((m) => m.method)).size !== data.methodSetups.length
+  )
+    return false;
+  if (
     data.recipes.some(
       (r) =>
         !beans.has(r.beanId) ||
         methodOfBrewer(kindOf.get(r.machineId) ?? '') !== r.method ||
         !isGear(r.grinderId, 'grinder') ||
         (r.basketId !== null && kindOf.get(r.basketId) !== holderKind(r.method)) ||
-        !isRoutine(r.routineId) ||
-        (r.method !== 'espresso' && r.routineId !== null)
+        !isRoutine(r.routineId)
     )
   )
     return false;

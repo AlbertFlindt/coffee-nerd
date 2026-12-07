@@ -37,6 +37,7 @@ import {
   appState,
   bean,
   gear,
+  methodSetup as methodSetupTable,
   prepStep,
   recipe,
   routine,
@@ -76,7 +77,7 @@ export type ShotFormData = {
   /** Baskets and routines you can pick (archived ones are left out), a basket with its dose range. */
   baskets: { id: string; name: string; doseRange?: BasketSpec['doseRange'] }[];
   routines: { id: string; name: string; routine: RoutineNow }[];
-  /** Every puck prep step's setting, archived ones too: a step's value can change for one shot. */
+  /** Every brew prep step's setting, archived ones too: a step's value can change for one shot. */
   stepSettings: Record<string, PrepStepSetting>;
   /** This bean's recipes, for matching while the form changes. */
   recipes: KnownRecipe[];
@@ -208,7 +209,12 @@ export function loadShotForm(
     routines,
     stepSettings,
     archivedIds,
-    nextRoutineId: method === 'espresso' ? (state?.nextRoutineId ?? null) : null
+    // A routine just chosen for new shots applies to the methods it is for.
+    nextRoutineId: routineRows.some(
+      (r) => r.id === state?.nextRoutineId && r.methods.includes(method)
+    )
+      ? (state?.nextRoutineId ?? null)
+      : null
   };
 
   return {
@@ -223,7 +229,7 @@ export function loadShotForm(
     gearNames: Object.fromEntries(gearRows.map((g) => [g.id, g.name])),
     stepSettings,
     routines: routineRows
-      .filter((r) => method === 'espresso' && r.archivedAt === null)
+      .filter((r) => r.methods.includes(method) && r.archivedAt === null)
       .map((r) => ({ id: r.id, name: r.name, routine: routines[r.id] })),
     recipes: knownRecipes(db, ownerId, current.id, method),
     lastShot: latest ? { recipe: latest.recipe, ...latest.shot } : null,
@@ -304,7 +310,7 @@ export function loadEditShotForm(
     gearNames: Object.fromEntries(gearRows.map((g) => [g.id, g.name])),
     stepSettings: stepSettingsOf(db, ownerId),
     routines: routineRows
-      .filter((x) => method === 'espresso' && (x.archivedAt === null || x.id === r.routineId))
+      .filter((x) => (x.methods.includes(method) && x.archivedAt === null) || x.id === r.routineId)
       .map((x) => ({ id: x.id, name: x.name, routine: routines[x.id] })),
     recipes: knownRecipes(db, ownerId, current.id, method, before),
     lastShot: previous ? { recipe: previous.recipe, ...previous.shot } : null,
@@ -390,11 +396,11 @@ function brewerSpecs(rows: GearRow[], method: BrewMethod): PrefillContext['machi
 }
 
 /**
- * What a bean's first brew of another method than espresso starts from, in place of My setup: your
- * latest brew of that method with any bean (its brewer, grinder and filter while not archived, its
- * grind, dose and setup), else the method's start with your first brewer and filter of it by name and
- * My setup's grinder and grind
- * (docs/SPEC.md §4.2).
+ * What a bean's first brew of another method than espresso starts from: that method's My setup while
+ * its brewer and grinder are not archived (an archived filter or routine is left out), else your
+ * latest brew of that method with any bean (its brewer, grinder, filter and routine while not
+ * archived, its grind, dose and setup), else the method's start with your first brewer and filter of
+ * it by name and espresso's My setup grinder and grind (docs/SPEC.md §4.9).
  */
 function methodSetup(
   db: Queryable,
@@ -404,6 +410,29 @@ function methodSetup(
   rows: GearRow[]
 ): PrefillContext['mySetup'] {
   const live = (id: string) => rows.some((g) => g.id === id && g.archivedAt === null);
+  const liveRoutine = (id: string | null) =>
+    id !== null &&
+    !!db
+      .select({ id: routine.id })
+      .from(routine)
+      .where(and(eq(routine.id, id), eq(routine.ownerId, ownerId), isNull(routine.archivedAt)))
+      .get();
+  const own = db
+    .select()
+    .from(methodSetupTable)
+    .where(and(eq(methodSetupTable.userId, ownerId), eq(methodSetupTable.method, method)))
+    .get();
+  if (own && live(own.brewerId) && live(own.grinderId))
+    return {
+      machineId: own.brewerId,
+      grinderId: own.grinderId,
+      basketId: own.holderId && live(own.holderId) ? own.holderId : null,
+      routineId: liveRoutine(own.routineId) ? own.routineId : null,
+      grind: own.grind,
+      dose: own.dose,
+      yield: null,
+      features: own.features
+    };
   const brewers = rows
     .filter((g) => g.kind === brewerKind(method) && g.archivedAt === null)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -422,6 +451,7 @@ function methodSetup(
     const r = last.recipe;
     return {
       ...none,
+      routineId: liveRoutine(r.routineId) ? r.routineId : null,
       basketId: r.basketId && live(r.basketId) ? r.basketId : null,
       machineId: live(r.machineId) ? r.machineId : brewers[0].id,
       grinderId: live(r.grinderId) ? r.grinderId : mySetup.grinderId,
@@ -545,7 +575,7 @@ function rebuyChain(
   return chain;
 }
 
-/** Every puck prep step's setting, archived ones too. */
+/** Every brew prep step's setting, archived ones too. */
 function stepSettingsOf(db: Queryable, ownerId: string): Record<string, PrepStepSetting> {
   return Object.fromEntries(
     db

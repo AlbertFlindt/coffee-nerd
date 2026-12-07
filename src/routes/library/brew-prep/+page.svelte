@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Puck prep (screen 18): your routines as cards (name, "In use" for My setup's and the last shot's
-  // routine, the steps as a mini flow, shots and average score), then your steps as chips with
+  // Brew prep (screen 18): your routines as cards (name, "In use" for a My setup's and the last shot's
+  // routine, the steps as a mini flow, the brew methods it is for, shots and average score), then your steps as chips with
   // their unit and "New step". A step chip opens the step sheet; a card or "New routine"
   // opens the routine builder. Only the page area scrolls.
   import { goto } from '$app/navigation';
@@ -10,8 +10,9 @@
   import BottomSheet from '#lib/components/BottomSheet.svelte';
   import StepSheet from '#lib/components/StepSheet.svelte';
   import TabBar from '#lib/components/TabBar.svelte';
+  import { METHOD_LABEL, type BrewMethod } from '#lib/domain/method.ts';
   import { formatNumber } from '#lib/domain/units.ts';
-  import type { RoutineCard } from '#lib/server/db/puck-prep.ts';
+  import type { RoutineCard } from '#lib/server/db/brew-prep.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -25,18 +26,38 @@
     page.routines.find((r) => r.id === current.url.searchParams.get('ask') && !r.inMySetup)
   );
   let answering = $state(false);
-  const notNow = () => goto(resolve('/library/puck-prep'), { replaceState: true });
+  const notNow = () => goto(resolve('/library/brew-prep'), { replaceState: true });
+
+  const listed = (methods: BrewMethod[]) => {
+    const names = methods.map((m) => METHOD_LABEL[m]);
+    return names.length < 2
+      ? names.join('')
+      : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  };
+
+  // What "Use it for new shots" does: My setup's routine only where there is a My setup.
+  function useText(r: RoutineCard): string {
+    const without = r.methods.filter((m) => !r.setupMethods.includes(m));
+    const none = `${listed(without)} ${without.length === 1 ? 'has' : 'have'} no My setup yet`;
+    if (r.setupMethods.length === 0)
+      return `Your next shot starts with ${r.name}. ${none}, so this is only for the next shot.`;
+    const becomes = `${r.name} becomes the My setup routine for ${listed(r.setupMethods)}, and your next shot starts with it.`;
+    return without.length === 0
+      ? becomes
+      : `${becomes} ${none}, so there it is only for the next shot.`;
+  }
 
   function stats(r: RoutineCard): string {
-    if (r.shots === 0) return 'No shots yet';
+    const methods = r.methods.map((m) => METHOD_LABEL[m]).join(', ');
+    if (r.shots === 0) return `${methods} · No shots yet`;
     const shots = `${r.shots} ${r.shots === 1 ? 'shot' : 'shots'}`;
     return r.averageScore === null
-      ? `${shots} · not rated yet`
-      : `${shots} · average score ${formatNumber(Math.round(r.averageScore * 1000), 1)}`;
+      ? `${methods} · ${shots} · not rated yet`
+      : `${methods} · ${shots} · average score ${formatNumber(Math.round(r.averageScore * 1000), 1)}`;
   }
 </script>
 
-<svelte:head><title>Puck prep · Coffee Nerd</title></svelte:head>
+<svelte:head><title>Brew prep · Coffee Nerd</title></svelte:head>
 
 {#snippet plus(size: number)}
   <svg
@@ -65,8 +86,8 @@
       aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg
     >
   </a>
-  <h1>Puck prep</h1>
-  <a class="cn-btn-add cn-tap-strong add" href={resolve('/library/puck-prep/routine/new')}
+  <h1>Brew prep</h1>
+  <a class="cn-btn-add cn-tap-strong add" href={resolve('/library/brew-prep/routine/new')}
     >{@render plus(16)}New routine</a
   >
 </header>
@@ -75,7 +96,7 @@
   <!-- Screen 51: without routines the heading has no count. -->
   <h2>Routines{page.routines.length ? ` · ${page.routines.length}` : ''}</h2>
   {#each page.routines as r (r.id)}
-    <a class="card cn-tap" href={resolve('/library/puck-prep/routine/[id]', { id: r.id })}>
+    <a class="card cn-tap" href={resolve('/library/brew-prep/routine/[id]', { id: r.id })}>
       <div class="card-head">
         <span class="name">{r.name}</span>
         {#if r.inUse}<span class="chip">In use</span>{/if}
@@ -119,7 +140,7 @@
       {@render plus(14)}New step
     </button>
   </div>
-  <ArchivedLink area="puck-prep" count={data.archived} />
+  <ArchivedLink area="brew-prep" count={data.archived} />
 </main>
 
 <TabBar current="library" />
@@ -133,9 +154,7 @@
 {:else if asking}
   <BottomSheet short label="Use it for new shots" closeLabel="Not now" onclose={notNow}>
     <h2 class="sheet-title">Use it for new shots?</h2>
-    <p class="note">
-      {asking.name} becomes My setup’s routine, and your next shot starts with it.
-    </p>
+    <p class="note">{useText(asking)}</p>
     <form
       class="confirm"
       method="POST"
