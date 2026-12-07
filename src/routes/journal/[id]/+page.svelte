@@ -10,6 +10,7 @@
     dayLabel,
     roastAgeText
   } from '#lib/domain/journal.ts';
+  import { DEFAULT_METHOD, hasTime } from '#lib/domain/method.ts';
   import { tasteWords, type TasteScale } from '#lib/domain/taste.ts';
   import { decimalsFor, formatNumber, formatRatio, type Thousandths } from '#lib/domain/units.ts';
   import TabBar from '#lib/components/TabBar.svelte';
@@ -21,38 +22,63 @@
   const when = $derived(
     `${dayLabel(shot.brewedAt, data.now, shot.timeZone)} ${clockTime(shot.brewedAt, shot.timeZone)}`
   );
-  const ratio = $derived(formatRatio(shot.yield, shot.dose));
+  const espresso = $derived(shot.method === DEFAULT_METHOD);
+  // A brew's ratio is water to coffee; espresso's is yield to coffee.
+  const ratio = $derived(formatRatio(espresso ? shot.yield : shot.water, shot.dose));
 
   const shown = (value: Thousandths, step: Thousandths, atLeast: number) =>
     formatNumber(value, Math.max(atLeast, decimalsFor(value, step)));
   const tiles = $derived([
     { label: 'Grind', value: shown(shot.grind, shot.grindStep, 0), unit: '' },
     { label: 'Dose', value: shown(shot.dose, shot.steps.dose, 1), unit: 'g' },
-    {
-      label: 'Yield',
-      value: shot.yield === null ? null : shown(shot.yield, shot.steps.yield, 1),
-      unit: 'g'
-    },
-    {
-      label: 'Time',
-      value: shot.time === null ? null : shown(shot.time, shot.steps.time, 1),
-      unit: 's'
-    }
+    // A pour over and a cold brew show their water where espresso shows its yield, in whole grams
+    // unless it has decimals, and a cold brew its steep time where the others show their time.
+    espresso
+      ? {
+          label: 'Yield',
+          value: shot.yield === null ? null : shown(shot.yield, shot.steps.yield, 1),
+          unit: 'g'
+        }
+      : {
+          label: 'Water',
+          value: shot.water === null ? null : shown(shot.water, 1000, 0),
+          unit: 'g'
+        },
+    hasTime(shot.method)
+      ? {
+          label: 'Time',
+          // A brew's total time is minutes long: whole seconds unless it has decimals.
+          value: shot.time === null ? null : shown(shot.time, shot.steps.time, espresso ? 1 : 0),
+          unit: 's'
+        }
+      : {
+          label: 'Steep',
+          value: shot.steep === null ? null : shown(shot.steep, 1000, 0),
+          unit: 'h'
+        }
   ]);
 
   // Time and score against the recipe's other shots.
+  // A cold brew's steep time is part of its recipe, so only its score is compared.
   const comparisons = $derived([
-    {
-      label: 'Time',
-      measure: 'time' as const,
-      value: shot.time === null ? null : `${shown(shot.time, shot.steps.time, 1)} s`,
-      missing: 'Not set',
-      result: compareWithRecipe(
-        shot.time,
-        shot.recipe.others.map((o) => o.time)
-      ),
-      average: (mean: number) => `vs μ ${formatNumber(Math.round(mean), 1)} s`
-    },
+    ...(hasTime(shot.method)
+      ? [
+          {
+            label: 'Time',
+            measure: 'time' as const,
+            value:
+              shot.time === null
+                ? null
+                : `${shown(shot.time, shot.steps.time, espresso ? 1 : 0)} s`,
+            missing: 'Not set',
+            result: compareWithRecipe(
+              shot.time,
+              shot.recipe.others.map((o) => o.time)
+            ),
+            average: (mean: number) => `vs μ ${formatNumber(Math.round(mean), 1)} s`
+          }
+        ]
+      : []),
     {
       label: 'Score',
       measure: 'score' as const,

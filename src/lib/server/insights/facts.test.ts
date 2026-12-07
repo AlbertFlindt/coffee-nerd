@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { methodStart } from '../../domain/method';
 import { openDatabase, type Db } from '../db/client';
+import { addGear } from '../db/gear';
 import { newId } from '../db/ids';
 import { addStep } from '../db/puck-prep';
 import { bean, gear, recipe, shot, user } from '../db/schema';
@@ -222,5 +224,44 @@ describe('loadDimensionContext', () => {
     expect(context.stepOptions).toEqual({
       [screen]: { metal: 'Metal', paper: 'Paper' }
     });
+  });
+});
+
+describe('shot facts of another brew method', () => {
+  const pourOver = (brewedAt: number): ShotInput => {
+    const dripperId = addGear(
+      db,
+      ids.userId,
+      { kind: 'dripper', name: 'V60', spec: { type: 'cone' } },
+      T0
+    );
+    const start = methodStart('pour_over');
+    return shotAt(brewedAt, {
+      machineId: dripperId,
+      basketId: null,
+      routineId: null,
+      grind: 2200,
+      dose: start.dose,
+      setup: { features: start.features, routine: null },
+      yield: null,
+      time: 180000
+    });
+  };
+
+  it('carry their method and the ratio of water to coffee', () => {
+    save(shotAt(T0 - HOUR));
+    save(pourOver(T0));
+    const [espresso, brew] = loadShotFacts(db, ids.userId, ZONE);
+    expect(espresso).toMatchObject({ method: 'espresso', ratio: 2000 });
+    expect(brew).toMatchObject({ method: 'pour_over', ratio: 16667 });
+  });
+
+  it('can be loaded for one method', () => {
+    save(shotAt(T0 - HOUR));
+    const brewed = save(pourOver(T0));
+    expect(
+      loadShotFacts(db, ids.userId, ZONE, { method: 'pour_over' }).map((f) => f.shotId)
+    ).toEqual([brewed]);
+    expect(loadShotFacts(db, ids.userId, ZONE, { method: 'espresso' })).toHaveLength(1);
   });
 });

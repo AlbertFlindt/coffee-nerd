@@ -1,6 +1,6 @@
 // Shot facts (docs/SPEC.md §5): the `shot_facts` view read for one account, with what needs the user's
 // time zone or the units module added: the ratio, the local day, the week and the roast age.
-import { brewerFeatures, methodOfBrewer } from '../../domain/method';
+import { brewerFeatures, methodOfBrewer, ratioWater, type BrewMethod } from '../../domain/method';
 import { and, asc, eq, getViewSelectedFields, gte, inArray, lt, type SQL } from 'drizzle-orm';
 import { localDate, localHour, ratio, roastAgeDays } from '../../domain/bean';
 import type { SetupSnapshot } from '../../domain/schemas';
@@ -15,6 +15,8 @@ export type ShotFact = {
   beanId: string;
   beanName: string;
   machineId: string;
+  /** The recipe's brew method (docs/SPEC.md §4.9). */
+  method: BrewMethod;
   grinderId: string;
   grinderName: string;
   /** The grinder's dial step, for showing a grind with the right decimals. */
@@ -40,6 +42,7 @@ export type ShotFact = {
   dose: Thousandths;
   yield: Thousandths | null;
   time: Thousandths | null;
+  /** The yield to the dose for espresso; the water to the dose for another method. */
   ratio: Thousandths | null;
   grind: Thousandths;
   recipeDose: Thousandths;
@@ -57,6 +60,7 @@ export type FactFilters = {
   /** Any of these beans: the bags of one bean on Home. */
   beanIds?: readonly string[];
   recipeId?: string;
+  method?: BrewMethod;
   /** Brewed at or after this UTC time. */
   from?: number;
   /** Brewed before this UTC time. */
@@ -76,6 +80,7 @@ export function loadShotFacts(
   if (filters.beanId !== undefined) where.push(eq(shotFacts.beanId, filters.beanId));
   if (filters.beanIds !== undefined) where.push(inArray(shotFacts.beanId, [...filters.beanIds]));
   if (filters.recipeId !== undefined) where.push(eq(shotFacts.recipeId, filters.recipeId));
+  if (filters.method !== undefined) where.push(eq(shotFacts.method, filters.method));
   if (filters.from !== undefined) where.push(gte(shotFacts.brewedAt, filters.from));
   if (filters.to !== undefined) where.push(lt(shotFacts.brewedAt, filters.to));
   const rows = db
@@ -92,7 +97,7 @@ export function loadShotFacts(
       week: mondayOf(localDay),
       localHour: localHour(row.brewedAt, timeZone),
       roastAgeDays: roastAgeDays(roastDate, row.brewedAt, timeZone),
-      ratio: ratio(row.yield, row.dose)
+      ratio: ratio(ratioWater(row.method, row.setup.features, row.yield), row.dose)
     };
   });
 }

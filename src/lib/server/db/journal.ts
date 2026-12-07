@@ -1,5 +1,5 @@
 // The Journal and the shot detail. Every query is scoped to the signed-in account.
-import { brewerFeatures } from '../../domain/method';
+import { brewerFeatures, brewValues, type BrewValues } from '../../domain/method';
 import { and, asc, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import { describeChange, type RecipeMatch } from '../../domain/fingerprint';
 import { beanIdentity } from '../../domain/bean';
@@ -17,7 +17,7 @@ import { bean, gear, prepStep, recipe, shot, shotTag, tag, userSettings } from '
 
 export type JournalFilter = { beanId?: string; recipeId?: string; unrated?: boolean };
 
-export type JournalShot = {
+export type JournalShot = Required<BrewValues> & {
   id: string;
   brewedAt: number;
   beanName: string;
@@ -85,6 +85,7 @@ export function loadJournal(
       dose: shot.dose,
       recipeDose: recipe.dose,
       setup: recipe.setup,
+      method: recipe.method,
       machineId: recipe.machineId,
       grinderId: recipe.grinderId,
       basketId: recipe.basketId,
@@ -191,6 +192,7 @@ export function loadJournal(
         dose: r.dose,
         yield: r.yield,
         time: r.time,
+        ...brewValues(r.method, r.setup.features),
         score: r.score,
         balance: r.balance,
         recipeTag: tags.get(r.id)!.tag,
@@ -212,7 +214,7 @@ export function loadJournal(
   };
 }
 
-export type ShotDetail = {
+export type ShotDetail = Required<BrewValues> & {
   id: string;
   brewedAt: number;
   beanName: string;
@@ -302,6 +304,7 @@ export function loadShotDetail(db: Queryable, ownerId: string, shotId: string): 
     dose: s.dose,
     yield: s.yield,
     time: s.time,
+    ...brewValues(r.method, r.setup.features),
     taste: {
       score: s.score,
       balance: s.balance,
@@ -321,7 +324,7 @@ export function loadShotDetail(db: Queryable, ownerId: string, shotId: string): 
 }
 
 /**
- * For a recipe's first shot, what changed since the bean's shot before it, named as
+ * For a recipe's first shot, what changed since the bean's shot of the same method before it, named as
  * on the shot form; nothing when the bean had no shot before.
  */
 function changesSincePrevious(
@@ -338,6 +341,8 @@ function changesSincePrevious(
       and(
         eq(shot.ownerId, ownerId),
         eq(recipe.beanId, r.beanId),
+        // As on the shot form, a recipe compares only with recipes of its own method (§4.9).
+        eq(recipe.method, r.method),
         or(lt(shot.brewedAt, s.brewedAt), and(eq(shot.brewedAt, s.brewedAt), lt(shot.id, s.id)))
       )
     )

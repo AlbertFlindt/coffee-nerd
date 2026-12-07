@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { methodStart } from '../../domain/method';
 import { openDatabase, type Db } from './client';
+import { addGear } from './gear';
 import { newId } from './ids';
 import { loadJournal, loadShotDetail } from './journal';
 import { bean, recipe, tag, user, userSettings } from './schema';
@@ -393,3 +395,55 @@ function REFERENCE_ROAST(): string {
   return db.select({ roastDate: bean.roastDate }).from(bean).where(eq(bean.id, ids.beanId)).get()!
     .roastDate;
 }
+
+describe('another brew method', () => {
+  const coldBrew = (brewedAt: number): ShotInput => {
+    const brewerId = addGear(
+      db,
+      ids.userId,
+      { kind: 'brewer', name: 'Mason jar', spec: { type: 'jar' } },
+      T0
+    );
+    const start = methodStart('cold_brew');
+    return shotAt(brewedAt, {
+      machineId: brewerId,
+      basketId: null,
+      routineId: null,
+      grind: 3000,
+      dose: start.dose,
+      setup: { features: start.features, routine: null },
+      yield: null,
+      time: null
+    });
+  };
+
+  it('a Journal row carries its method, water and steep time; espresso has neither', () => {
+    save(shotAt(T0));
+    save(coldBrew(T0 + MINUTE));
+    const [cold, espresso] = loadJournal(db, ids.userId, {}, T0 + DAY).shots;
+    expect(cold).toMatchObject({ method: 'cold_brew', water: 800000, steep: 18000 });
+    expect(espresso).toMatchObject({ method: 'espresso', water: null, steep: null });
+  });
+
+  it("a first cold brew's recipe tag compares only with the bean's earlier cold brews", () => {
+    save(shotAt(T0));
+    const first = coldBrew(T0 + MINUTE);
+    save(first);
+    expect(loadShotDetail(db, ids.userId, first.id)!.recipeTag).toEqual({
+      kind: 'new',
+      changes: []
+    });
+  });
+
+  it('the shot detail carries them too', () => {
+    const input = coldBrew(T0);
+    save(input);
+    expect(loadShotDetail(db, ids.userId, input.id)).toMatchObject({
+      method: 'cold_brew',
+      water: 800000,
+      steep: 18000,
+      yield: null,
+      time: null
+    });
+  });
+});

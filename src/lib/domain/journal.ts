@@ -1,4 +1,5 @@
 // The Journal and the shot detail: days, times and the short texts on a shot's row.
+import { DEFAULT_METHOD, METHOD_LABEL, type BrewValues } from './method';
 import { localDate, roastAgeDays } from './bean';
 import { dateTimeFormat } from './intl';
 import { sameDose } from './fingerprint';
@@ -65,7 +66,7 @@ export function isThisWeek(brewedAt: number, now: number, timeZone: string): boo
   return day >= monday && day <= today;
 }
 
-export type CoreValues = {
+export type CoreValues = BrewValues & {
   grind: Thousandths;
   dose: Thousandths;
   yield: Thousandths | null;
@@ -82,13 +83,29 @@ export function coreValuesText(
 ): string {
   const shown = (value: Thousandths, step: Thousandths, unit?: string, atLeast = 1) =>
     formatQuantity(value, { decimals: Math.max(atLeast, decimalsFor(value, step)), unit });
+  const method = values.method ?? DEFAULT_METHOD;
   const grind = shown(values.grind, steps.grind, undefined, 0);
+  // A brew's water stands where espresso's yield does, in whole grams unless it has decimals.
+  const out =
+    method === DEFAULT_METHOD
+      ? values.yield === null
+        ? null
+        : shown(values.yield, steps.yield, 'g')
+      : values.water == null
+        ? null
+        : formatQuantity(values.water, { decimals: decimalsFor(values.water, 1000), unit: 'g' });
   const brew =
-    values.yield === null
+    out === null
       ? shown(values.dose, steps.dose, 'g')
-      : `${shown(values.dose, steps.dose)} → ${shown(values.yield, steps.yield, 'g')}`;
-  const parts = [grind, brew];
-  if (values.time !== null) parts.push(shown(values.time, steps.time, 's'));
+      : `${shown(values.dose, steps.dose)} → ${out}`;
+  const parts = method === DEFAULT_METHOD ? [grind, brew] : [METHOD_LABEL[method], grind, brew];
+  // A brew's total time is minutes long: whole seconds unless it has decimals.
+  if (values.time !== null)
+    parts.push(shown(values.time, steps.time, 's', method === DEFAULT_METHOD ? 1 : 0));
+  if (values.steep != null)
+    parts.push(
+      formatQuantity(values.steep, { decimals: decimalsFor(values.steep, 1000), unit: 'h' })
+    );
   return parts.join(' · ');
 }
 

@@ -3,6 +3,7 @@ import type { BestRecipe } from './best-recipe';
 import { bestScoreText } from './bean';
 import { isThisWeek } from './journal';
 import { CLEAR_POINTS, scoreAxis, timeAxis, type Axis, type DotRow } from './insights';
+import { DEFAULT_METHOD, type BrewValues } from './method';
 import { mean, standardDeviation } from './statistics';
 import { tasteWords } from './taste';
 import {
@@ -50,10 +51,11 @@ export function freshnessDetail(gramsLeft: string | null): string {
 /**
  * The last shot's values in two fixed columns: Grind, In, Ratio on the left; Time, Out, Taste on
  * the right. A missing yield, time or balance is left out, and so is the ratio without a
- * yield; the rest of its column closes up.
+ * yield; the rest of its column closes up. A pour over or cold brew shows its water as Water and
+ * the ratio of water to coffee; a cold brew's steep time stands where the time does.
  */
 export function lastShotValues(
-  shot: {
+  shot: BrewValues & {
     grind: Thousandths;
     dose: Thousandths;
     yield: Thousandths | null;
@@ -65,15 +67,23 @@ export function lastShotValues(
   const shown = (value: Thousandths, step: Thousandths, unit?: string, atLeast = 1) =>
     formatQuantity(value, { decimals: Math.max(atLeast, decimalsFor(value, step)), unit });
   const present = (values: (ShotValue | null)[]) => values.filter((v) => v !== null);
+  const espresso = (shot.method ?? DEFAULT_METHOD) === DEFAULT_METHOD;
+  // A brew's water stands where espresso's yield does, in whole grams unless it has decimals.
+  const out = espresso ? shot.yield : (shot.water ?? null);
+  const outValue =
+    out === null ? null : espresso ? shown(out, steps.yield, 'g') : shown(out, 1000, 'g', 0);
   return {
     left: present([
       { label: 'Grind', value: shown(shot.grind, steps.grind, undefined, 0) },
       { label: 'In', value: shown(shot.dose, steps.dose, 'g') },
-      shot.yield === null ? null : { label: 'Ratio', value: formatRatio(shot.yield, shot.dose)! }
+      out === null ? null : { label: 'Ratio', value: formatRatio(out, shot.dose)! }
     ]),
     right: present([
-      shot.time === null ? null : { label: 'Time', value: shown(shot.time, steps.time, 's') },
-      shot.yield === null ? null : { label: 'Out', value: shown(shot.yield, steps.yield, 'g') },
+      shot.time === null
+        ? null
+        : { label: 'Time', value: shown(shot.time, steps.time, 's', espresso ? 1 : 0) },
+      shot.steep == null ? null : { label: 'Steep', value: shown(shot.steep, 1000, 'h', 0) },
+      outValue === null ? null : { label: espresso ? 'Out' : 'Water', value: outValue },
       shot.balance === null ? null : { label: 'Taste', value: tasteWords('balance', shot.balance) }
     ])
   };

@@ -28,7 +28,8 @@ import {
 } from '../../domain/home';
 import type { Axis, DotRow } from '../../domain/insights';
 import { groupRecipes } from '../../domain/journal';
-import type { GrinderSpec, MachineSpec } from '../../domain/schemas';
+import { brewerFeatures, brewValues, DEFAULT_METHOD } from '../../domain/method';
+import type { GrinderSpec } from '../../domain/schemas';
 import { setupSummary } from '../../domain/shot-form';
 import { decimalsFor, formatQuantity, type Thousandths } from '../../domain/units';
 import { loadShotFacts, type ShotFact } from '../insights/facts';
@@ -137,6 +138,8 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
       score: shot.score,
       balance: shot.balance,
       grind: recipe.grind,
+      method: recipe.method,
+      setup: recipe.setup,
       grinderSpec: gear.spec
     })
     .from(shot)
@@ -152,6 +155,10 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
   };
 
   const last = shots[0];
+  // Home follows the method brewed last with this bean, as "+" does (docs/SPEC.md §4.9): its best
+  // recipe and graphs read only that method's shots; grams left and the week count every shot.
+  const method = last?.method ?? DEFAULT_METHOD;
+  const ofMethod = shots.filter((s) => s.method === method);
   let lastShot: HomeLastShot | null = null;
   if (last) {
     const earlier = shots.filter((s) => s.recipeId === last.recipeId).slice(1);
@@ -160,10 +167,13 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
       brewedAt: last.brewedAt,
       score: last.score,
       previousScore: earlier.find((s) => s.score !== null)?.score ?? null,
-      values: lastShotValues(last, {
-        ...steps,
-        grind: (last.grinderSpec as GrinderSpec).dial.step
-      }),
+      values: lastShotValues(
+        { ...last, ...brewValues(last.method, last.setup.features) },
+        {
+          ...steps,
+          grind: (last.grinderSpec as GrinderSpec).dial.step
+        }
+      ),
       recipeTag:
         earlier.length === 0
           ? { kind: 'new', changes: [] }
@@ -171,10 +181,10 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
     };
   }
 
-  const best = bestOf(db, ownerId, current.id, shots, steps);
+  const best = bestOf(db, ownerId, current.id, ofMethod, steps);
   // Home's graphs read the same shot facts as Insights (docs/SPEC.md §5), oldest first.
   const bags = bagsOf(db, ownerId, current);
-  const facts = loadShotFacts(db, ownerId, timeZone, { beanIds: bags });
+  const facts = loadShotFacts(db, ownerId, timeZone, { beanIds: bags, method });
   const newestFirst = facts.toReversed();
 
   return {
@@ -198,7 +208,7 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
     graphChoice: homeGraphId(graph),
     // Dial-in follows this bag: its recipes start again with each bag.
     graph: dialInProgress(newestFirst.filter((f) => f.beanId === current.id)),
-    ratedShots: shots.filter((s) => s.score !== null).length,
+    ratedShots: ofMethod.filter((s) => s.score !== null).length,
     timeYield: timeVsYield(newestFirst),
     roastAge: scoreByRoastAge(facts),
     consistency: consistencyOf(db, ownerId, newestFirst, best?.recipeId ?? null, steps.dose),
@@ -317,26 +327,35 @@ function bestOf(
     .get()!;
   const gearOf = (id: string) =>
     db
-      .select({ spec: gear.spec })
+      .select({ kind: gear.kind, spec: gear.spec })
       .from(gear)
       .where(and(eq(gear.id, id), eq(gear.ownerId, ownerId)))
-      .get()?.spec;
-  const grinder = gearOf(r.grinderId) as GrinderSpec | undefined;
-  const machine = gearOf(r.machineId) as MachineSpec | undefined;
+      .get();
+  const grinder = gearOf(r.grinderId)?.spec as GrinderSpec | undefined;
+  const brewer = gearOf(r.machineId);
   const its = shots.filter((s) => s.recipeId === r.id);
   const latest = its[0];
-  const core = recipeTitle(
-    { grind: r.grind, dose: r.dose, yield: latest?.yield ?? null },
+  // A brew's water stands where espresso's yield does, and a cold brew's steep time where its time does.
+  const brew = brewValues(r.method, r.setup.features);
+  const espresso = r.method === DEFAULT_METHOD;
+  const titled = recipeTitle(
+    { grind: r.grind, dose: r.dose, yield: espresso ? (latest?.yield ?? null) : null },
     { grind: grinder?.dial.step ?? 100, dose: steps.dose, yield: steps.yield }
   );
+  // In whole grams and seconds unless they have decimals, as on the Journal row.
+  const whole = (value: Thousandths, unit: string) =>
+    formatQuantity(value, { decimals: decimalsFor(value, 1000), unit });
+  const core = espresso || brew.water === null ? titled : `${titled} → ${whole(brew.water, 'g')}`;
   const time =
     latest?.time == null
-      ? null
+      ? brew.steep === null
+        ? null
+        : whole(brew.steep, 'h')
       : formatQuantity(latest.time, {
-          decimals: Math.max(1, decimalsFor(latest.time, steps.time)),
+          decimals: Math.max(espresso ? 1 : 0, decimalsFor(latest.time, steps.time)),
           unit: 's'
         });
-  const setup = setupSummary(r.setup, machine?.features ?? []);
+  const setup = setupSummary(r.setup, brewer ? brewerFeatures(brewer.kind, brewer.spec) : []);
   return {
     recipeId: best.recipeId,
     score: bestScoreOutOfTen(best),

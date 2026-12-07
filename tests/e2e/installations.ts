@@ -30,6 +30,7 @@ export const ALONE = [
   'tab-library-setup.test.ts',
   'tab-offline.test.ts',
   'tab-passwords.test.ts',
+  'tab-per-method.test.ts',
   'tab-plain-http.test.ts',
   'tab-pour-over.test.ts',
   'tab-queue.test.ts',
