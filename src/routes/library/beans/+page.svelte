@@ -167,12 +167,16 @@
     text-decoration: none;
   }
 
+  /* Sized by its own content, not stretched to the card: a card without an origin line is lower,
+     and the block then squeezed its days and "since roast". */
   .age {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    align-self: center;
     width: 76px;
+    padding: var(--space-2) 0;
     flex: none;
     border-radius: var(--radius-md);
     background: var(--cream);

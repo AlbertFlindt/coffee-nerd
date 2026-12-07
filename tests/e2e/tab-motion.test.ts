@@ -111,6 +111,19 @@ test('a line of bean numbers that wraps starts without a dot', async () => {
   for (const dot of lines) expect(dot.shown).toBe(!dot.startsLine);
 });
 
+test('the roast-age block is as tall on a card without an origin line', async () => {
+  await page.goto('/library/beans');
+  // A copy of the first card without its origin line stands in for a bean without one.
+  const heights = await page.evaluate(() => {
+    const card = document.querySelector('a.card')!;
+    const bare = card.cloneNode(true) as HTMLElement;
+    bare.querySelector('.origin')?.remove();
+    card.before(bare);
+    return [...document.querySelectorAll('.age')].map((a) => a.getBoundingClientRect().height);
+  });
+  expect(new Set(heights).size).toBe(1);
+});
+
 test('with reduced motion the screens change without a cross-fade', async ({ browser }) => {
   const still = await open(browser, 'reduce');
   const bar = still.getByRole('navigation', { name: 'Main' });

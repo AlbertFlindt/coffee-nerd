@@ -42,7 +42,8 @@ Milestone 3.0 on the way: more ways to brew.
 
 ### Fixed
 - Home's row of graph chips fades out at the side with more chips instead of cutting one off, and
-  a bean's numbers in Library › Beans no longer start a new line with a dot.
+  a bean's numbers in Library › Beans no longer start a new line with a dot. The roast-age block
+  on a bean's card no longer squeezes its days when the card has no origin line.
 
 ## 2.1.0 (2026-12-07)
 
