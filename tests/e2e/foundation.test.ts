@@ -139,11 +139,12 @@ test('step by step from the machine to a ready shot form; leaving halfway resume
   await expect(page.getByRole('heading', { name: 'Add grinder', level: 1 })).toBeVisible();
   await expect(page.getByText('Step 2 of 5')).toBeVisible();
   // Screen 37: the Gear page before My setup exists, without Default chips.
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   await expect(page.getByRole('region', { name: 'My setup' })).toContainText('Not set up yet');
   await expect(page.getByText('Default', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'screenshots/GearFirstRun.png' });
   // With nothing archived there is no Archived row, and its page says so.
+  await page.goto('/library/gear');
   await expect(page.getByRole('link', { name: /^Archived/ })).toHaveCount(0);
   await page.goto('/library/gear/archived');
   await expect(page.getByText('Nothing archived.')).toBeVisible();
@@ -151,7 +152,7 @@ test('step by step from the machine to a ready shot form; leaving halfway resume
   await page.goto('/library/brew-prep');
   await expect(page.getByText('No routines yet.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Routines', exact: true })).toBeVisible();
-  await page.screenshot({ path: 'screenshots/PuckPrepEmpty.png' });
+  await page.screenshot({ path: 'screenshots/BrewPrepEmpty.png' });
   await page.goto('/shot/new');
   await expect(page.getByText('Step 2 of 5')).toBeVisible();
   await page.getByLabel('Name').fill('Comandante C40');

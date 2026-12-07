@@ -199,7 +199,7 @@ test('ShotDetail: tapping a shot opens it', async () => {
     card.getByText('Lelit Bianca · Timemore 064S · VST · 18 g', { exact: true })
   ).toBeVisible();
   await expect(card).toContainText('93 °C · Flat 9.0 bar');
-  // The puck prep used: the routine, then every step.
+  // The brew prep used: the routine, then every step.
   await expect(
     card.getByText('Daily routine: WDT 20 s · Distributor · Tamp 15 kg · Puck screen', {
       exact: true

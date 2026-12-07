@@ -49,9 +49,9 @@ test('an espresso and then a pour over are logged with the bean on Home', async 
   await page.getByRole('button', { name: 'Save shot' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee Nerd' })).toBeVisible();
 
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/pour-over');
   await page.getByRole('button', { name: 'Add gear' }).click();
-  await page.getByRole('button', { name: 'Pour over dripper' }).click();
+  await page.getByRole('button', { name: 'Dripper' }).click();
   await page.getByLabel('Name').fill('Hario V60');
   await page.getByRole('radio', { name: 'Cone' }).click();
   await page.getByRole('button', { name: 'Add dripper' }).click();

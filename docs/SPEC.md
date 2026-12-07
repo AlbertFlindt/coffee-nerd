@@ -14,7 +14,7 @@ query system, the offline queue and the read-only API. Release history is in `CH
 4. **Decimal numbers are stored as whole numbers in thousandths.** 18.0 g is stored as `18000`, grind 1.6 as `1600`. Floating-point values drift (0.1 + 0.2 is not exactly 0.3), and drift would break recipe matching. The code converts at the edges; nobody sees thousandths in the UI.
 5. **IDs are UUID version 7** strings. They can be made on the phone (needed for the offline queue), never collide, and sort by creation time.
 6. **Everything a person creates belongs to their account** (`owner_id`). Library items also carry `shared` (off by default, no UI yet).
-7. **Things that shots point to are archived, not deleted** (`archived_at`). Archived beans, gear, steps and routines disappear from pickers, but past shots keep their links. Gear and routines that My setup uses cannot be archived. A bean that no shot points to can be deleted.
+7. **Things that shots point to are archived, not deleted** (`archived_at`). Archived beans, gear, steps and routines disappear from pickers, but past shots keep their links. Gear and routines that a My setup uses (any brew method's) cannot be archived. A bean that no shot points to can be deleted.
 8. **Times are stored in UTC** (milliseconds). The user's time zone decides what "Today" and "this week" mean; weeks start on Monday (ISO weeks).
 9. **Every recipe has a brew method** (`espresso`, `cold_brew`, `pour_over`): the kind of gear in its brewer slot decides it (a machine brews espresso). It is part of the recipe's identity, but only when it is not espresso, so every recipe from before brew methods kept its fingerprint and nothing was migrated (§3, `recipe`).
 
@@ -25,12 +25,13 @@ query system, the offline queue and the read-only API. Release history is in `CH
 | Entity | What it is | Main links |
 |---|---|---|
 | `user` | An account | owns everything below |
-| `user_settings` | My setup defaults and preferences | one per user; points to gear and a routine |
+| `user_settings` | Espresso's My setup and preferences | one per user; points to gear and a routine |
+| `method_setup` | My setup of another brew method | one per user and method; points to gear and a routine |
 | `app_state` | Fast-changing state: Home's bean, Brew next, last graph | one per user; points to a bean and a recipe |
 | `bean` | One bag of coffee | may point to an earlier bag ("Same as before") |
 | `gear` | A machine, grinder or basket | used by recipes |
-| `prep_step` | One puck prep step and its setting | used inside routines |
-| `routine` | An ordered list of steps with values | used by recipes |
+| `prep_step` | One brew prep step and its setting | used inside routines |
+| `routine` | An ordered list of steps with values, for one or more brew methods | used by recipes |
 | `recipe` | What you set: bean, gear, routine, grind, dose, setup | has many shots |
 | `shot` | What you got: yield, time, taste | belongs to one recipe |
 | `tag` | A flavor note in a fixed family | linked to shots |
@@ -48,7 +49,7 @@ erDiagram
   BEAN |o--o{ BEAN : "re-buy of"
   BEAN ||--o{ RECIPE : "dialed in as"
   GEAR ||--o{ RECIPE : "machine, grinder, basket"
-  ROUTINE |o--o{ RECIPE : "puck prep"
+  ROUTINE |o--o{ RECIPE : "brew prep"
   ROUTINE }o--o{ PREP_STEP : "ordered steps (JSON)"
   RECIPE ||--o{ SHOT : "attempts"
   SHOT ||--o{ SHOT_TAG : "tagged"
@@ -124,7 +125,7 @@ Settings for the whole server (Administration › Sign-in, above): one row, `id`
 ### `api_token`
 `token_hash` (the SHA-256 of the token; the token itself is never stored), `user_id` (unique: at most one per account), `created_at`, `last_used_at` (null until used). Deleted with its account, by Revoke and by the password reset script; left out of backups and deleted on restore, like sessions (§8).
 
-### `user_settings` — My setup
+### `user_settings` — espresso's My setup
 | Column | Notes |
 |---|---|
 | `user_id` | primary key |
@@ -146,6 +147,17 @@ Settings for the whole server (Administration › Sign-in, above): one row, `id`
 | `next_routine_id` | Set by "Use it for new shots"; the next shot starts with this routine. Cleared by the next saved shot, and by saving My setup with another routine. No foreign key; ignored when archived or gone |
 
 Kept apart from settings because it changes with almost every visit.
+
+### `method_setup` — My setup of another brew method
+Where a bean's first pour over or cold brew starts (§4.9). Primary key `user_id` + `method` (`cold_brew` or `pour_over`; espresso's is `user_settings`).
+
+| Column | Notes |
+|---|---|
+| `brewer_id`, `grinder_id` | → `gear`: the method's brewer or dripper, and a grinder |
+| `holder_id` | → `gear`: a pour over's filter, or empty; always empty for cold brew |
+| `routine_id` | → `routine`, one for this method, or empty |
+| `grind`, `dose` | |
+| `features` | JSON, the method's own features (§4.9) with their values: the water, a cold brew's steep time |
 
 ### `bean`
 | Column | Notes |
@@ -196,7 +208,7 @@ One table for all Gear, because Gear is one concept. A future kind (scales) need
 | `switchable` | whether it has an on/off switch per shot: true for phases and custom features, false for temperature and flat pressure |
 | `value` | a value definition (below) |
 
-**Value definition** (shared by machine features and puck prep steps, so both behave alike):
+**Value definition** (shared by machine features and brew prep steps, so both behave alike):
 
 | `kind` | Extra fields |
 |---|---|
@@ -210,7 +222,7 @@ One table for all Gear, because Gear is one concept. A future kind (scales) need
 `id`, `owner_id`, `shared`, `archived_at`, `name`, `setting` (JSON: a value definition, or `{ kind: "none" }`, plus `startsAt`).
 
 ### `routine`
-`id`, `owner_id`, `shared`, `archived_at`, `name`, `steps` (JSON: an ordered list of `{ stepId, value }`).
+`id`, `owner_id`, `shared`, `archived_at`, `name`, `steps` (JSON: an ordered list of `{ stepId, value }`), `methods` (JSON: the brew methods it is offered for, at least one, in the order espresso, cold brew, pour over; routines from before brew prep are `["espresso"]`).
 A routine is a straight line, so an ordered list matches it exactly. Editing a routine only affects future recipes.
 
 ### `recipe`
@@ -312,19 +324,22 @@ A chip row picks one of four graphs for the bean on Home; the choice is kept in 
 
 ### 4.8 Export and import
 Settings › **Export everything** writes all the account holds as JSON: every row of §3 except the account itself, sign-ins and the tag merge records, archived rows included, with the ids kept so the links hold. Quantities are decimals in their units (thousandths divided by 1000, also inside JSON values), times are UTC in ISO 8601. Importing reads such a file back, for moving to a new server: **Move my journal** when creating the account, or Settings › **Import everything**:
-- Into an **empty journal** (no gear, beans, puck prep steps, routines or shots) the file is taken whole, and the new account's built-in flavor notes give way to the file's.
+- Into an **empty journal** (no gear, beans, brew prep steps, routines or shots) the file is taken whole, and the new account's built-in flavor notes give way to the file's.
 - Into a journal with content it **adds what isn't here yet**: rows whose id is already here are skipped (an id that belongs to another account stops the import), a tag with the same name (case ignored) and a recipe with the same bean, machine, fingerprint and dose are the one already here, and the file's shots link to them. My setup, the −/+ steps, the time zone and Brew next stay as they are. Importing the same file twice adds nothing.
-- The file's rows keep their ids and times. Decimals go back to thousandths, every JSON value is checked with the schema the app saves it with, and each recipe's fingerprint is worked out again (§4.1), never read from the file. A recipe whose method is not the one its brewer brews, a basket slot that is not a basket for espresso or a filter for pour over (cold brew has none), or puck prep on another method than espresso, is refused.
+- The file's rows keep their ids and times. Decimals go back to thousandths, every JSON value is checked with the schema the app saves it with, and each recipe's fingerprint is worked out again (§4.1), never read from the file. A recipe whose method is not the one its brewer brews, or a basket slot that is not a basket for espresso or a filter for pour over (cold brew has none), is refused. The My setup of each other method (`methodSetups`) is checked the same way: its brewer brews its method, its filter is a filter, at most one per method. Files from before brew prep and My setup per method read as routines for espresso and no other My setup.
 - Every link must point to a row of the right kind in the same file (a recipe's grinder is a grinder), recipe identities and flavor note names must be unique, and taste values in range. Otherwise nothing is imported and the file is called "not an export, or changed after the export".
 - Into an empty journal, My setup, the −/+ steps, the time zone and Brew next come from the file; the account's name and password stay. One transaction: an import that fails changes nothing, and on first run makes no account.
 - The request size: the Docker image accepts files up to 16 MB (`BODY_SIZE_LIMIT`, about 20,000 shots); `node build` alone accepts 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 
 ### 4.9 Brew methods
-Espresso, cold brew once you have a brewer (Gear › Add gear › **Cold brew brewer**: a name and Jar · Toddy · Other), and pour over once you have a dripper (**Pour over dripper**: Cone · Flat bottom · Other; **Pour over filter**: Paper · Cloth · Metal). A recipe's method is its brewer's: the brewer or dripper sits where a machine does (`recipe.machine_id`) and the server takes the method from its gear kind (§1.9). Only espresso has puck prep; a pour over's filter sits where espresso's basket does; cold brew has neither.
+Espresso, cold brew once you have a brewer (Gear › Cold brew › **Add brewer**: a name and Jar · Toddy · Other), and pour over once you have a dripper (Gear › Pour over › Add gear › **Dripper**: Cone · Flat bottom · Other; **Filter**: Paper · Cloth · Metal). A recipe's method is its brewer's: the brewer or dripper sits where a machine does (`recipe.machine_id`) and the server takes the method from its gear kind (§1.9). A pour over's filter sits where espresso's basket does; cold brew has neither. Every method can have brew prep (below).
+- **Gear** is a page per method. Library › Gear lists **Espresso**, **Pour over**, **Cold brew** and **Grinders**, each with its gear counted ("1 dripper · 1 filter", or "No dripper yet") and, for a method with its brewer, "My setup ready" or "My setup not set up yet"; the Archived row ends the list. A method's page (`/library/gear/pour-over`) has its cream My setup card (Dripper, Grinder, Filter, Brew prep; then "Dose 16.0 g · Water 260 g · Grind 2.2" and its setup) with **Edit**, then its gear by kind (Machines and Baskets; Drippers and Filters; Brewers), the Default chip on what its My setup uses. **Add gear** asks for one of the method's kinds; a page with one kind says "Add brewer" or "Add grinder" and opens it. **Grinders** lists the grinders every method shares, the Default chip on any a My setup uses. A gear page goes back to its method's page. `/library/gear/setup` and `/library/puck-prep` lead to espresso's My setup and Brew prep.
+- **My setup per method.** Each method has its own, edited on the same form as espresso's (screen 13, `/library/gear/pour-over/setup`): its brewer or dripper where the machine is, a filter for pour over, the routines for the method, Dose, its card values (Water; a cold brew's Steep) and Grind, the ratio as water ÷ dose, and its other features as rows. Never saved, it starts as a first brew of the method does (below) with espresso's grinder and grind. Saved for cold brew or pour over in `method_setup`; the card values must have a value, and a routine must be for the method.
+- **Brew prep.** Library › Brew prep (once Puck prep) holds the routines and their steps for every method. A routine is **Used for** one or more methods (chips Espresso · Cold brew · Pour over in the routine builder; a new routine is espresso's; the last method can't be taken off, nor a method whose My setup uses the routine); for espresso alone its flow runs from "Dose in basket" to "Lock in and brew", otherwise from "Grind and dose" to "Brew". Its card names its methods ("Pour over · No shots yet"). The shot form and My setup offer only the routines for their method; a pour over's or cold brew's Setup sheet shows **Brew prep** once there is a routine for it (or the shot has one). The routine goes into the recipe and its fingerprint as espresso's does (§3); a recipe without one keeps its fingerprint. "Use it for new shots" makes it the My setup routine of each method it is for that has a My setup, and the next shot of those methods starts with it.
 - **Values.** A method other than espresso has a fixed list of features, kept in the setup snapshot like a machine's (so they go into the fingerprint, §3), the same for every brewer of it and not editable in Gear. Cold brew: `water` (grams, −/+ 10 g), `steep_time` (hours, −/+ 1 h, 1–96), `steep_place` (a list without an off switch: In the fridge · At room temperature) and `diluted` (on/off). Grind and dose as for espresso; a cold brew has no yield or time. Pour over: `water` (grams, −/+ 5 g), `temperature` ("Water temperature", °C, 70–100), `bloom_water` ("Bloom", grams, switchable), `bloom_time` (seconds, switchable) and `pours` (a list without an off switch, 1 pour … 6 pours); its total time is the shot's `time`, and it has no yield.
-- **The shot form** shows a **Brew method** choice above the bean card (Espresso · Cold brew · Pour over, each once you have its brewer or dripper, not archived); choosing one opens that method's form for the bean (`/shot/new?method=`), and its draft is kept apart. Editing a shot keeps its method and offers no choice. The title is "New cold brew" or "New pour over". A cold brew's four cards are Grind, Dose, **Water** and **Steep**; a pour over's Grind, Dose, **Water** and **Time** (total time); Ratio is water ÷ dose. A cold brew's Setup sheet holds Steeps and Diluted, without basket or puck prep, and the bean card's line reads "In the fridge · Diluted"; a pour over's holds Water temperature, Bloom, Bloom time, Pours and **Filter** ("No filter" or one of yours). The gear sheet picks the brewer or dripper and the grinder. The recipe tag names a changed brewer, dripper or filter by that word.
+- **The shot form** shows a **Brew method** choice above the bean card (Espresso · Cold brew · Pour over, each once you have its brewer or dripper, not archived); choosing one opens that method's form for the bean (`/shot/new?method=`), and its draft is kept apart. Editing a shot keeps its method and offers no choice. The title is "New cold brew" or "New pour over". A cold brew's four cards are Grind, Dose, **Water** and **Steep**; a pour over's Grind, Dose, **Water** and **Time** (total time); Ratio is water ÷ dose. A cold brew's Setup sheet holds Steeps and Diluted, without basket, and the bean card's line reads "In the fridge · Diluted"; a pour over's holds Water temperature, Bloom, Bloom time, Pours and **Filter** ("No filter" or one of yours). The gear sheet picks the brewer or dripper and the grinder. The recipe tag names a changed brewer, dripper or filter by that word.
 - **Which method "+" opens:** the one asked for, else that of a recipe marked Brew next, else that of your latest shot, else espresso. Brew next applies only to the form of its own method.
-- **Prefill** (§4.2) follows the same steps within the method: the bean's last shot, Brew next and the re-buy chain count only shots and recipes of that method, and the recipe tag only compares with them. In place of My setup, a bean's first cold brew starts from your latest cold brew of any bean (its brewer and grinder while not archived, its grind, dose and setup), else from the method's start with your first brewer or dripper and filter by name and My setup's grinder and grind: for cold brew 100 g of coffee in 800 g of water, 18 hours in the fridge, not diluted; for pour over 15 g in 250 g at 94 °C, a 45 g bloom for 40 s, 3 pours.
+- **Prefill** (§4.2) follows the same steps within the method: the bean's last shot, Brew next and the re-buy chain count only shots and recipes of that method, and the recipe tag only compares with them. In place of espresso's My setup, a bean's first cold brew starts from the method's own My setup while its brewer and grinder are not archived (an archived filter or routine is left out), else from your latest cold brew of any bean (its brewer, grinder, filter and routine while not archived, its grind, dose and setup), else from the method's start with your first brewer or dripper and filter by name and My setup's grinder and grind: for cold brew 100 g of coffee in 800 g of water, 18 hours in the fridge, not diluted; for pour over 15 g in 250 g at 94 °C, a 45 g bloom for 40 s, 3 pours.
 - **Waiting shots** (§6) carry their method on the phone: a new form starts only from a waiting shot of its own method.
 - **Home** follows the method of the bean's last shot, as "+" does: the Last shot card shows a brew's water as **Water** (and a cold brew's steep time as **Steep** where espresso's time is), with Ratio as water ÷ dose; the best recipe, rated-shot count and graphs read only that method's shots (the best recipe's title shows the water where espresso's yield is, and a cold brew's steep time); grams left and This week count every shot.
 - **The Journal** words a row of another method as "Pour over · 2.2 · 15.0 → 250 g · 185 s" or "Cold brew · 3.0 · 100.0 → 800 g · 18 h": the method first, the water where espresso's yield is; a brew's water and time show whole grams and seconds unless they have decimals (on Home and the shot detail too). Its filters stay bean, recipe and unrated. The **shot detail** shows Grind, Dose, then **Water** and **Time** for a pour over, **Water** and **Steep** for a cold brew; its ratio is water ÷ dose; a cold brew is compared with its recipe on the score alone (its steep time is the recipe's).

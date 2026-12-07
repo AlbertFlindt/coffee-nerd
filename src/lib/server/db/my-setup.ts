@@ -9,6 +9,7 @@ import {
   cardFeatures,
   holderKind,
   methodFeatures,
+  methodStart,
   type BrewMethod
 } from '../../domain/method';
 import { reconcileFeatures } from '../../domain/prefill';
@@ -67,16 +68,30 @@ function currentOf(db: Queryable, ownerId: string, method: BrewMethod) {
     .from(methodSetup)
     .where(and(eq(methodSetup.userId, ownerId), eq(methodSetup.method, method)))
     .get();
+  if (row)
+    return {
+      settings,
+      machineId: row.brewerId,
+      grinderId: row.grinderId,
+      basketId: row.holderId,
+      routineId: row.routineId,
+      grind: row.grind,
+      dose: row.dose,
+      yield: null,
+      features: row.features
+    };
+  // Never saved: the method's start with espresso's grinder and grind, as a first brew has (§4.9).
+  const start = methodStart(method);
   return {
     settings,
-    machineId: row?.brewerId,
-    grinderId: row?.grinderId,
-    basketId: row?.holderId,
-    routineId: row?.routineId,
-    grind: row?.grind ?? null,
-    dose: row?.dose ?? null,
+    machineId: null,
+    grinderId: settings?.defaultGrinderId,
+    basketId: null,
+    routineId: null,
+    grind: settings?.defaultGrind ?? null,
+    dose: start.dose,
     yield: null,
-    features: row?.features ?? {}
+    features: start.features
   };
 }
 

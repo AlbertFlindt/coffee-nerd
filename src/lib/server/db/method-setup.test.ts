@@ -88,7 +88,14 @@ describe('My setup per brew method', () => {
     expect(form.machines.map((m) => m.id)).toEqual([dripperId]);
     expect(form.baskets.map((b) => b.id)).toEqual([filterId]);
     expect(form.routines.map((r) => r.id)).toEqual([forPourOver]);
-    expect(form.current.machineId).toBeNull();
+    // Never saved, it starts as a first pour over does: the method's start, espresso's grinder and grind.
+    expect(form.current).toMatchObject({
+      machineId: null,
+      grinderId: ids.grinderId,
+      grind: 1600,
+      dose: pourOverStart.dose,
+      features: pourOverStart.features
+    });
   });
 
   it('a saved pour over My setup is its own, apart from espresso’s', () => {

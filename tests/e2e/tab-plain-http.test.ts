@@ -38,7 +38,7 @@ test('NewStep: opens and takes list options on plain HTTP', async () => {
 
 test('CustomFeature: opens and adds the feature on plain HTTP', async () => {
   errors.length = 0;
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   await page.getByRole('link', { name: /^Lelit Bianca/ }).click();
   await page.getByRole('button', { name: 'Add your own feature' }).click();
   const sheet = page.getByRole('region', { name: 'Add your own feature' });

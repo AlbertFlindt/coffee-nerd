@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openPage } from './clock';
 
 // The shot form's gear on the reference seed: switching the grinder for one shot,
-// the dose hint, and leaving out the basket or puck prep. Nothing is saved, so the shots
+// the dose hint, and leaving out the basket or brew prep. Nothing is saved, so the shots
 // the next files count stay as they are; the grinder added here is archived at the end.
 test.describe.configure({ mode: 'serial' });
 
@@ -39,9 +39,8 @@ async function screenshot(name: string) {
 }
 
 test('the gear line switches the grinder for this shot; the grind control follows', async () => {
-  await page.goto('/library/gear');
-  await page.getByRole('button', { name: 'Add gear' }).click();
-  await page.getByRole('button', { name: 'Grinder' }).click();
+  await page.goto('/library/gear/grinders');
+  await page.getByRole('link', { name: 'Add grinder' }).click();
   // Screen 38: adding is a task with × to close.
   await expect(page.getByRole('link', { name: 'Close without saving' })).toBeVisible();
   await screenshot('GrinderNew');
@@ -77,7 +76,7 @@ test('the gear line switches the grinder for this shot; the grind control follow
 });
 
 test('switching the machine brings its own features; values both have stay', async () => {
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   await page.getByRole('button', { name: 'Add gear' }).click();
   await page.getByRole('button', { name: 'Machine' }).click();
   // A new machine has temperature and flat pressure, no phases. No low bar phases at all.
@@ -115,7 +114,7 @@ test('a dose outside the basket’s range shows a gentle hint, never a block', a
   await screenshot('ShotDoseHint');
 });
 
-test('the basket and puck prep pickers start with leaving them out', async () => {
+test('the basket and brew prep pickers start with leaving them out', async () => {
   await page.goto('/shot/new');
   await page.getByRole('button', { name: 'Setup', exact: true }).click();
   const sheet = page.getByRole('region', { name: 'Setup', exact: true });
@@ -128,22 +127,22 @@ test('the basket and puck prep pickers start with leaving them out', async () =>
   await expect(sheet.getByRole('button', { name: /^Basket/ })).toContainText('No basket');
   await expect(page.locator('.cn-tag')).toContainText('New recipe');
 
-  await sheet.getByRole('button', { name: /Puck prep/ }).click();
+  await sheet.getByRole('button', { name: /Brew prep/ }).click();
   // The row opens the routine's steps; "Routine" there opens the picker.
   await sheet.getByRole('button', { name: /^Routine/ }).click();
-  await expect(sheet.locator('.pick').first()).toHaveText('No puck prep');
+  await expect(sheet.locator('.pick').first()).toHaveText('No brew prep');
   await expect(
     sheet.getByText(
-      'Shots are easier to repeat with a puck prep routine. Add one in Library › Puck prep.'
+      'Shots are easier to repeat with a brew prep routine. Add one in Library › Brew prep.'
     )
   ).toBeVisible();
-  await screenshot('ShotNoPuckPrep');
-  await sheet.getByRole('button', { name: 'No puck prep' }).click();
-  await expect(sheet.getByRole('button', { name: /Puck prep/ })).toContainText('No puck prep');
+  await screenshot('ShotNoBrewPrep');
+  await sheet.getByRole('button', { name: 'No brew prep' }).click();
+  await expect(sheet.getByRole('button', { name: /Brew prep/ })).toContainText('No brew prep');
 });
 
 test('the machine and grinder added for this file are archived again', async () => {
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   await page.getByRole('link', { name: /^Gaggia Classic/ }).click();
   await page.getByRole('button', { name: 'Archive' }).click();
   await page
@@ -152,7 +151,7 @@ test('the machine and grinder added for this file are archived again', async () 
     .click();
   await expect(page.getByRole('link', { name: /^Gaggia Classic/ })).toHaveCount(0);
 
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/grinders');
   await page.getByRole('link', { name: /^Comandante C40/ }).click();
   await page.getByRole('button', { name: 'Archive' }).click();
   await page

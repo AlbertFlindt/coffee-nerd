@@ -52,15 +52,14 @@ test('without a brewer the shot form offers no method choice', async () => {
 });
 
 test('AddBrewer: a cold brew brewer is added in Gear', async () => {
-  await page.goto('/library/gear');
-  await page.getByRole('button', { name: 'Add gear' }).click();
-  await page.getByRole('button', { name: 'Cold brew brewer' }).click();
+  await page.goto('/library/gear/cold-brew');
+  await page.getByRole('link', { name: 'Add brewer' }).click();
   await expect(page.getByRole('heading', { name: 'Add brewer' })).toBeVisible();
   await page.getByLabel('Name').fill('Hario jar');
   await page.getByRole('radio', { name: 'Toddy' }).click();
   await screenshot('AddBrewer');
   await page.getByRole('button', { name: 'Add brewer' }).click();
-  await expect(page.getByRole('heading', { name: 'Cold brew brewers' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cold brew', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /Hario jar\s*Cold brew · Toddy/ })).toBeVisible();
 });
 
@@ -83,7 +82,7 @@ test('ColdBrew: the cold brew form has water, steep time and its ratio', async (
   await screenshot('ColdBrew');
 });
 
-test('ColdBrewSetup: where it steeps and diluted, without basket or puck prep', async () => {
+test('ColdBrewSetup: where it steeps and diluted, without basket or brew prep', async () => {
   await page.getByRole('button', { name: 'Setup', exact: true }).click();
   const sheet = page.getByRole('region', { name: 'Setup', exact: true });
   const steeps = sheet.getByRole('button', { name: 'Steeps, tap for the next option' });
@@ -94,7 +93,7 @@ test('ColdBrewSetup: where it steeps and diluted, without basket or puck prep', 
     'false'
   );
   await expect(sheet.getByText('Basket')).toHaveCount(0);
-  await expect(sheet.getByText(/Puck prep/)).toHaveCount(0);
+  await expect(sheet.getByText(/Brew prep/)).toHaveCount(0);
   await steeps.click();
   await expect(steeps).toHaveText('At room temperature');
   await screenshot('ColdBrewSetup');

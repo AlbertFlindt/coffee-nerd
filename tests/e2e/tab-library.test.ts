@@ -321,23 +321,37 @@ test('Library: four doors', async () => {
   await expect(page.getByText('The nerdy basement')).toBeVisible();
   await expect(page.getByRole('link', { name: /^Beans .*open/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Gear .*items/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Puck prep .*routine/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Brew prep .*routine/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Tags .*flavor notes/ })).toBeVisible();
   await expectNoPageScroll();
   await screenshot('Library');
 });
 
-test('Equipment: My setup on top, gear by kind with the Default chip', async () => {
+test('GearMethods: a row per brew method, then the grinders', async () => {
   await page.getByRole('link', { name: /^Gear/ }).click();
   await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Espresso\s*1 machine · 1 basket/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Espresso/ })).toContainText('My setup ready');
+  await expect(page.getByRole('link', { name: /^Pour over\s*No dripper yet/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Cold brew\s*No brewer yet/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Grinders\s*1 grinder/ })).toBeVisible();
+  await expectNoPageScroll();
+  await screenshot('GearMethods');
+});
+
+test('Equipment: My setup on top, the method’s gear by kind with the Default chip', async () => {
+  await page.getByRole('link', { name: /^Espresso/ }).click();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   const setup = page.getByRole('region', { name: 'My setup' });
   await expect(setup).toContainText('Lelit Bianca');
   await expect(setup).toContainText('Timemore 064S');
   await expect(setup).toContainText('VST · 18 g');
   await expect(setup).toContainText('Daily routine');
   await expect(setup).toContainText(/Dose \d+\.\d g/);
-  for (const group of ['Machines', 'Grinders', 'Baskets'])
+  for (const group of ['Machines', 'Baskets'])
     await expect(page.getByRole('heading', { name: group })).toBeVisible();
+  // Grinders are every method's: they have a section of their own.
+  await expect(page.getByRole('heading', { name: 'Grinders' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Lelit Bianca Semi-auto.*Default/ })).toBeVisible();
   await expectNoPageScroll();
   await screenshot('Equipment');
@@ -353,7 +367,7 @@ test('GearDetail: switching a feature off changes what the machine can do', asyn
   // A low bar phase switched off would leave the machine for good, so this uses Preinfusion.
   await page.getByRole('switch', { name: 'Preinfusion' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Lelit Bianca/ })).toContainText(
     'Semi-auto · Low bar start, low bar end'
   );
@@ -362,10 +376,12 @@ test('GearDetail: switching a feature off changes what the machine can do', asyn
   await page.getByRole('link', { name: /^Lelit Bianca/ }).click();
   await page.getByRole('switch', { name: 'Preinfusion' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
 });
 
 test('GrinderDetail: the dial and its preview', async () => {
+  await page.goto('/library/gear/grinders');
+  await expect(page.getByRole('link', { name: /^Timemore 064S.*Default/ })).toBeVisible();
   await page.getByRole('link', { name: /^Timemore 064S/ }).click();
   await expect(page.getByRole('heading', { name: 'Grinder', level: 1 })).toBeVisible();
   await expect(page.getByText('Shot form › Grind')).toBeVisible();
@@ -380,21 +396,24 @@ test('GrinderDetail: the dial and its preview', async () => {
   await page.getByLabel('Step interval').fill('0');
   await page.getByLabel('Step interval').blur();
   await expect(page.getByLabel('Step interval')).toHaveValue('0.25');
-  await page.getByRole('link', { name: 'Back to Gear' }).click();
+  await page.getByRole('link', { name: 'Back to Grinders' }).click();
+  await expect(page.getByRole('heading', { name: 'Grinders', level: 1 })).toBeVisible();
 });
 
 test('BasketDetail: add a basket by brand and size, then archive it', async () => {
+  await page.goto('/library/gear/espresso');
   await page.getByRole('link', { name: /^VST · 18 g/ }).click();
   await expect(page.getByRole('heading', { name: 'Basket', level: 1 })).toBeVisible();
   await expect(page.getByLabel('Brand')).toHaveValue('VST');
   await expect(page.getByText('Fits Lelit Bianca')).toBeVisible();
   await expectNoPageScroll();
   await screenshot('BasketDetail');
-  await page.getByRole('link', { name: 'Back to Gear' }).click();
+  await page.getByRole('link', { name: 'Back to Espresso' }).click();
 
   await page.getByRole('button', { name: 'Add gear' }).click();
-  // Screen 36: one row per kind.
-  await expect(page.getByRole('heading', { name: 'Add gear' })).toBeVisible();
+  // Screen 36: one row per kind of the method.
+  await expect(page.getByRole('heading', { name: 'Add espresso gear' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Grinder' })).toHaveCount(0);
   await screenshot('GearAdd');
   await page.getByRole('button', { name: 'Basket' }).click();
   await expect(page.getByRole('heading', { name: 'Add basket', level: 1 })).toBeVisible();
@@ -413,7 +432,7 @@ test('BasketDetail: add a basket by brand and size, then archive it', async () =
   await page.getByLabel('Size', { exact: true }).fill('20');
   await page.getByLabel('Size', { exact: true }).blur();
   await page.getByRole('button', { name: 'Add basket' }).click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   const ims = page.getByRole('link', { name: /^IMS · 20 g/ });
   await expect(ims).toContainText('Precision · 58 mm');
 
@@ -429,10 +448,11 @@ test('BasketDetail: add a basket by brand and size, then archive it', async () =
     .getByRole('dialog', { name: 'Archive this basket' })
     .getByRole('button', { name: 'Archive' })
     .click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /^IMS/ })).toHaveCount(0);
 
-  // The Archived row lists it, and Restore brings it back.
+  // The Archived row at the end of Gear lists it, and Restore brings it back.
+  await page.getByRole('link', { name: 'Back to Gear' }).click();
   await page.getByRole('link', { name: /^Archived · \d+/ }).click();
   await expect(page.getByRole('heading', { name: 'Archived', level: 1 })).toBeVisible();
   await expect(page.getByRole('main')).toContainText('IMS · 20 g');
@@ -441,6 +461,7 @@ test('BasketDetail: add a basket by brand and size, then archive it', async () =
   await page.getByRole('button', { name: 'Restore IMS · 20 g' }).click();
   await expect(page.getByRole('button', { name: 'Restore IMS · 20 g' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to Gear' }).click();
+  await page.getByRole('link', { name: /^Espresso/ }).click();
   await expect(page.getByRole('link', { name: /^IMS · 20 g/ })).toBeVisible();
   // Archived again, so the reference setup stays as it was.
   await page.getByRole('link', { name: /^IMS · 20 g/ }).click();
@@ -453,7 +474,7 @@ test('BasketDetail: add a basket by brand and size, then archive it', async () =
 });
 
 test('your own feature appears on More › Setup', async () => {
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   await page.getByRole('link', { name: /^Lelit Bianca/ }).click();
   await page.getByRole('button', { name: 'Add your own feature' }).click();
   const sheet = page.getByRole('region', { name: 'Add your own feature' });
@@ -467,7 +488,7 @@ test('your own feature appears on More › Setup', async () => {
   await sheet.getByLabel('Option 2').fill('Tap');
   await sheet.getByRole('button', { name: 'Add feature' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('heading', { name: 'Gear', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
 
   await page.goto('/shot/new');
   await page.getByRole('button', { name: 'Setup', exact: true }).click();
@@ -480,7 +501,7 @@ test('your own feature appears on More › Setup', async () => {
   await screenshot('MoreOwnFeatures');
 
   // Edit My setup shows it too, so a new bean can start with it.
-  await page.goto('/library/gear/setup');
+  await page.goto('/library/gear/espresso/setup');
   await expect(page.getByRole('switch', { name: 'Bloom pause' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bloom pause plus 1 s' })).toHaveCount(0);
   await page.getByRole('switch', { name: 'Bloom pause' }).click();
@@ -493,7 +514,7 @@ test('your own feature appears on More › Setup', async () => {
   await screenshot('SetupFeatures');
 
   // No shot used it, so it can be deleted again, leaving the reference setup as it was.
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   await page.getByRole('link', { name: /^Lelit Bianca/ }).click();
   await page.getByRole('button', { name: 'Edit Bloom pause' }).click();
   await page.getByRole('button', { name: 'Delete feature' }).click();
@@ -505,7 +526,7 @@ test('your own feature appears on More › Setup', async () => {
 });
 
 test('a new bean’s first shot starts from the edited My setup', async () => {
-  await page.goto('/library/gear/setup');
+  await page.goto('/library/gear/espresso/setup');
   await page.getByRole('button', { name: 'Dose minus 0.1 gram' }).click();
   await page.getByRole('button', { name: 'Save setup' }).click();
   await expect(page.getByRole('region', { name: 'My setup' })).toContainText('Dose 17.9 g');
@@ -530,7 +551,7 @@ test('a new bean’s first shot starts from the edited My setup', async () => {
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /^Dose, 17\.9 g,/ })).toBeVisible();
 
-  await page.goto('/library/gear/setup');
+  await page.goto('/library/gear/espresso/setup');
   await page.getByRole('button', { name: 'Dose plus 0.1 gram' }).click();
   await page.getByRole('button', { name: 'Save setup' }).click();
   await expect(page.getByRole('region', { name: 'My setup' })).toContainText('Dose 18.0 g');

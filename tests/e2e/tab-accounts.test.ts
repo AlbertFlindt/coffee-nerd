@@ -168,7 +168,7 @@ test('the new account sees none of the other journal, and the one-time password 
   await expect(page.getByText(demoBean.name)).toHaveCount(0);
   await page.goto('/library/beans');
   await expect(page.getByText(demoBean.name)).toHaveCount(0);
-  await page.goto('/library/gear');
+  await page.goto('/library/gear/espresso');
   await expect(page.getByText('Lelit Bianca')).toHaveCount(0);
   // The other journal's ids open nothing.
   expect((await page.goto(`/library/beans/${demoBean.id}`))?.status()).toBe(404);

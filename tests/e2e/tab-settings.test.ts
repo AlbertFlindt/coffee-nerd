@@ -103,7 +103,7 @@ test('a step tapped in Settings is saved at once and used by the shot form', asy
   await page.goto('/shot/new');
   await expect(page.getByRole('button', { name: /^Dose plus 0\.5 gram/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Time plus 0\.1 second/ })).toBeVisible();
-  await page.goto('/library/gear/setup');
+  await page.goto('/library/gear/espresso/setup');
   await expect(page.getByRole('button', { name: /^Dose plus 0\.5 gram/ })).toBeVisible();
 
   await page.goto('/settings');

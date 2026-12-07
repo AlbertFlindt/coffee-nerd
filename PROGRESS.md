@@ -3,8 +3,8 @@
 How things work: `docs/SPEC.md`.
 
 ## Current state
-The whole app is built: the shot form, the Journal and shot detail, the Library (Beans, Gear,
-Puck prep, Tags), My setup, Home, Insights, the step-by-step start, offline use as an installed
+The whole app is built: the shot form, the Journal and shot detail, the Library (Beans, Gear per
+brew method, Brew prep, Tags), My setup for each brew method, Home, Insights, the step-by-step start, offline use as an installed
 app, Settings with steps, exports and import, and single sign-on (OpenID Connect and a
 sign-in proxy header) beside the password. The first account is the administrator; only it sees
 Administration (the server's accounts, adding one, giving one a new one-time password or removing it
@@ -37,8 +37,8 @@ request template.
 - Single sign-on against a running Pocket ID, Authelia, Authentik or Tinyauth: the README setups are
   written from each one's docs and checked against the code, and CI signs in through a test provider
   with their quirks (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine.
-- Cold brew and pour over on the phone at the brew station: tried in the tests and at 412 × 915 in
-  Chromium only.
+- Cold brew and pour over on the phone at the brew station, and the Library per brew method: tried
+  in the tests and at 412 × 915 in Chromium only.
 - The read-only API with a real Home Assistant: the README's REST sensor is written from Home
   Assistant's docs; the tests read the API with Playwright's request client.
 - Safari on iPhone and iPad on a device. CI runs the daily path (log, edit and delete a shot) in WebKit,
@@ -47,10 +47,11 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified").
-2. Milestone 3.0: the Library per brew method (`ROADMAP.md`), its last open item; design it first.
+2. Try the Library per brew method on the phone (Gear per method, a pour over My setup, a brew prep
+   routine for pour over), then release milestone 3.0.
 3. The release of the CHANGELOG's "2.2.0 (unreleased)" is **3.0.0**, not 2.2.0: it carries milestone
    3.0, and a done milestone is a major (release skill). Bump it with `version.mjs bump 3.0.0` in the
-   release pull request, once every 3.0 item is checked.
+   release pull request.
 
 ## Known issues / limitations
 - **Offline, another brew method's form** opens only if the phone has kept it: it keeps the form "+" opens.
