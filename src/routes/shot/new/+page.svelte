@@ -65,7 +65,7 @@
 
 {#if show}
   <!-- A new key per bean or Brew next change starts the form from its own prefill. -->
-  {#key `${start.bean.id}:${start.prefill.source}:${opened?.shotId ?? ''}`}
+  {#key `${start.bean.id}:${start.method}:${start.prefill.source}:${opened?.shotId ?? ''}`}
     <ShotForm data={start} problems={form?.problems} origin={data.origin} waiting={opened} />
   {/key}
 {/if}

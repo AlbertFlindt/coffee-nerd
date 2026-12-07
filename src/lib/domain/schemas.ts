@@ -148,10 +148,15 @@ export const basketSpecSchema = z.object({
 });
 export type BasketSpec = z.infer<typeof basketSpecSchema>;
 
+/** A cold brew brewer: a jar, or a toddy with its filter and tap. */
+export const brewerSpecSchema = z.object({ type: z.enum(['jar', 'toddy', 'other']) });
+export type BrewerSpec = z.infer<typeof brewerSpecSchema>;
+
 export const gearSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('machine'), name, spec: machineSpecSchema }),
   z.object({ kind: z.literal('grinder'), name, spec: grinderSpecSchema }),
-  z.object({ kind: z.literal('basket'), name, spec: basketSpecSchema })
+  z.object({ kind: z.literal('basket'), name, spec: basketSpecSchema }),
+  z.object({ kind: z.literal('brewer'), name, spec: brewerSpecSchema })
 ]);
 export type Gear = z.infer<typeof gearSchema>;
 

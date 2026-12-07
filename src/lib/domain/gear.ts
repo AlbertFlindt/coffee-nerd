@@ -1,5 +1,11 @@
 // Short texts about gear for the Gear page and the gear pages. Pure.
-import type { BasketSpec, FeatureDefinition, GrinderSpec, MachineSpec } from './schemas';
+import type {
+  BasketSpec,
+  BrewerSpec,
+  FeatureDefinition,
+  GrinderSpec,
+  MachineSpec
+} from './schemas';
 import {
   decimalsForStep,
   formatQuantity,
@@ -53,6 +59,13 @@ export function basketSummary(
   return spec.diameterMm === undefined
     ? BASKET_TYPE[spec.type]
     : `${BASKET_TYPE[spec.type]} · ${trimmed(spec.diameterMm, 'mm')}`;
+}
+
+export const BREWER_TYPE = { jar: 'Jar', toddy: 'Toddy', other: 'Other' };
+
+/** "Cold brew · Jar"; a brewer of another type is just "Cold brew". */
+export function brewerSummary(spec: BrewerSpec): string {
+  return spec.type === 'other' ? 'Cold brew' : `Cold brew · ${BREWER_TYPE[spec.type]}`;
 }
 
 /** "Fits Lelit Bianca" for the machines whose group size matches; null without a diameter. */
@@ -130,7 +143,8 @@ export const NEW_GEAR = {
     type: 'precision',
     shotSize: 'double',
     diameterMm: 58000
-  })
+  }),
+  brewer: (): BrewerSpec => ({ type: 'jar' })
 };
 
 const NUMBER = String.raw`\d+(?:[.,]\d+)?`;

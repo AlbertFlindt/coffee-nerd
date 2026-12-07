@@ -5,6 +5,9 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type Db } from './client';
 import { newId } from './ids';
+import { addGear } from './gear';
+import { methodStart } from '../../domain/method';
+import { recipeFingerprint } from '../../domain/fingerprint';
 import { insertBuiltInTags } from './built-in-tags';
 import { appState, bean, gear, prepStep, recipe, shot, shotTag, tag, user } from './schema';
 import { REFERENCE, seedReferenceSetup, type SeededIds } from './seed';
@@ -647,5 +650,72 @@ describe('deleteShot', () => {
     expect(deleteShot(db, 'someone-else', shotId)).toBe(false);
     expect(deleteShot(db, ids.userId, 'nope')).toBe(false);
     expect(db.select().from(shot).where(eq(shot.id, shotId)).get()).toBeDefined();
+  });
+});
+
+describe('a cold brew', () => {
+  const coldBrew = (overrides: Partial<ShotInput> = {}, minutes = 1): ShotInput => {
+    const brewerId = addGear(
+      db,
+      ids.userId,
+      { kind: 'brewer', name: 'Jar', spec: { type: 'jar' } },
+      T0
+    );
+    const start = methodStart('cold_brew');
+    return input(
+      {
+        machineId: brewerId,
+        basketId: null,
+        routineId: null,
+        grind: 3000,
+        dose: start.dose,
+        setup: { features: start.features, routine: null },
+        yield: null,
+        time: null,
+        ...overrides
+      },
+      minutes
+    );
+  };
+
+  it('is saved on a cold brew recipe, the brewer in the brewer slot', () => {
+    const shotInput = coldBrew();
+    const { recipeId } = save(shotInput);
+    const stored = db.select().from(recipe).where(eq(recipe.id, recipeId)).get()!;
+    expect(stored).toMatchObject({ method: 'cold_brew', machineId: shotInput.machineId });
+    expect(stored.fingerprint).toBe(
+      recipeFingerprint({ ...shotInput, method: 'cold_brew', setup: stored.setup })
+    );
+  });
+
+  it('needs its water and steep time', () => {
+    const { features } = methodStart('cold_brew');
+    const withoutWater = { ...features, water: { label: 'Water', unit: 'g', on: true } };
+    expect(() => save(coldBrew({ setup: { features: withoutWater, routine: null } }))).toThrow(
+      ShotRejected
+    );
+  });
+
+  it('takes no basket and no puck prep', () => {
+    expect(() => save(coldBrew({ basketId: ids.basketId }))).toThrow(ShotRejected);
+    const routine = input().setup.routine;
+    expect(() =>
+      save(
+        coldBrew({
+          routineId: ids.routineId,
+          setup: { features: methodStart('cold_brew').features, routine }
+        })
+      )
+    ).toThrow(ShotRejected);
+    expect(recipeCount()).toBe(0);
+  });
+
+  it('refuses a machine feature, like the temperature of an espresso', () => {
+    const { features } = methodStart('cold_brew');
+    expect(() =>
+      save(
+        coldBrew({ setup: { features: { ...features, ...REFERENCE.myFeatures }, routine: null } })
+      )
+    ).toThrow(ShotRejected);
   });
 });

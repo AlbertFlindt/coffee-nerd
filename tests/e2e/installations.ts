@@ -24,6 +24,7 @@ export const ALONE = [
   'tab-admin-settings.test.ts',
   'tab-administration.test.ts',
   'tab-app.test.ts',
+  'tab-cold-brew.test.ts',
   'tab-draft.test.ts',
   'tab-library-plus.test.ts',
   'tab-library-setup.test.ts',

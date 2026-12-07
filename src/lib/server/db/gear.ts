@@ -5,6 +5,7 @@ import { roastAgeDays } from '../../domain/bean';
 import {
   basketName,
   basketSummary,
+  brewerSummary,
   grinderSummary,
   machineSummary,
   withoutRetiredPhases
@@ -12,6 +13,7 @@ import {
 import {
   gearSchema,
   type BasketSpec,
+  type BrewerSpec,
   type GrinderSpec,
   type MachineSpec
 } from '../../domain/schemas';
@@ -21,19 +23,20 @@ import type { Db, Queryable } from './client';
 import { newId } from './ids';
 import { bean, gear, prepStep, recipe, routine, shotTag, tag, userSettings } from './schema';
 
-type Kind = 'machine' | 'grinder' | 'basket';
+type Kind = 'machine' | 'grinder' | 'basket' | 'brewer';
 
 /** What a gear page saves: a basket is named by its brand and size, so it has no name. */
 export type GearInput =
   | { kind: 'machine'; name: string; spec: MachineSpec }
   | { kind: 'grinder'; name: string; spec: GrinderSpec }
-  | { kind: 'basket'; spec: BasketSpec };
+  | { kind: 'basket'; spec: BasketSpec }
+  | { kind: 'brewer'; name: string; spec: BrewerSpec };
 
 export type GearItem = {
   id: string;
   kind: Kind;
   name: string;
-  spec: MachineSpec | GrinderSpec | BasketSpec;
+  spec: MachineSpec | GrinderSpec | BasketSpec | BrewerSpec;
   /** My setup uses it: the Default chip, and no Archive. */
   isDefault: boolean;
   archived: boolean;
@@ -56,6 +59,8 @@ export type GearPage = {
   machines: GearRow[];
   grinders: GearRow[];
   baskets: GearRow[];
+  /** Cold brew brewers. */
+  brewers: GearRow[];
 };
 
 export class GearRejected extends Error {
@@ -80,10 +85,11 @@ function defaultsOf(settings: ReturnType<typeof settingsOf>): Set<string> {
 export function summaryOf(kind: Kind, spec: unknown): string {
   if (kind === 'machine') return machineSummary(spec as MachineSpec);
   if (kind === 'grinder') return grinderSummary(spec as GrinderSpec);
+  if (kind === 'brewer') return brewerSummary(spec as BrewerSpec);
   return basketSummary(spec as BasketSpec);
 }
 
-/** The Gear page: My setup, then machines, grinders and baskets; archived gear is left out. */
+/** The Gear page: My setup, then machines, grinders, baskets and brewers; archived gear is left out. */
 export function loadGearPage(db: Queryable, ownerId: string): GearPage {
   const settings = settingsOf(db, ownerId);
   const defaults = defaultsOf(settings);
@@ -106,7 +112,8 @@ export function loadGearPage(db: Queryable, ownerId: string): GearPage {
     mySetup: mySetupCard(db, ownerId, settings),
     machines: of('machine'),
     grinders: of('grinder'),
-    baskets: of('basket')
+    baskets: of('basket'),
+    brewers: of('brewer')
   };
 }
 
@@ -191,7 +198,7 @@ function checked(input: GearInput): { kind: Kind; name: string; spec: GearItem['
     : parsed.data;
 }
 
-/** Adds a machine, grinder or basket. */
+/** Adds a machine, grinder, basket or brewer. */
 export function addGear(db: Db, ownerId: string, input: GearInput, now: number): string {
   const item = checked(input);
   const id = newId(now);

@@ -19,7 +19,7 @@
     problems = [],
     children
   }: {
-    kind: 'machine' | 'grinder' | 'basket';
+    kind: 'machine' | 'grinder' | 'basket' | 'brewer';
     adding: boolean;
     isDefault?: boolean;
     /** The page's fields as JSON, posted to `?/save` (a GearInput). */
@@ -29,7 +29,7 @@
     children: Snippet;
   } = $props();
 
-  const NOUN = { machine: 'Machine', grinder: 'Grinder', basket: 'Basket' };
+  const NOUN = { machine: 'Machine', grinder: 'Grinder', basket: 'Basket', brewer: 'Brewer' };
   let confirm = $state(false);
   // Adding keeps ?kind= (and the guide) in the URL, so the page can show what to fix.
   const query = $derived(adding ? `?kind=${kind}${guide ? '&guide=1' : ''}&` : '?');

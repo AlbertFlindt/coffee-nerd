@@ -11,11 +11,13 @@ import {
 import { setFlash } from '#lib/server/flash.ts';
 import { journalFilters, originPath } from '#lib/server/journal-filters.ts';
 import { originOf } from '#lib/domain/origin.ts';
+import { BREW_METHODS } from '#lib/domain/method.ts';
 import { bean } from '#lib/server/db/schema.ts';
 import { and, eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 
-// New shot (screens 1–5 and 11): "+" opens it prefilled; ?bean= picks another open bean.
+// New shot (screens 1–5 and 11): "+" opens it prefilled; ?bean= picks another open bean, ?method= another
+// brew method (docs/SPEC.md §4.9).
 // With nothing to brew with yet, "+" resumes the step-by-step start at the first missing step.
 // ?from=journal when "+" was pressed on the Journal: Back and Save return there.
 const NOT_SAVED = 'The shot could not be saved. Nothing was changed.';
@@ -23,7 +25,14 @@ const NOT_SAVED = 'The shot could not be saved. Nothing was changed.';
 export const load: PageServerLoad = ({ locals, url, cookies }) => {
   if (!locals.user) error(401);
   const db = getDb();
-  const form = loadShotForm(db, locals.user.id, url.searchParams.get('bean') ?? undefined);
+  const method = BREW_METHODS.find((m) => m === url.searchParams.get('method'));
+  const form = loadShotForm(
+    db,
+    locals.user.id,
+    url.searchParams.get('bean') ?? undefined,
+    Date.now(),
+    method
+  );
   if (form.state === 'empty') redirect(303, guideNext(db, locals.user.id));
   return {
     // Whose shots wait on the phone.

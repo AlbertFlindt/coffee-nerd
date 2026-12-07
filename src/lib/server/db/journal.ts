@@ -1,4 +1,5 @@
 // The Journal and the shot detail. Every query is scoped to the signed-in account.
+import { brewerFeatures } from '../../domain/method';
 import { and, asc, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import { describeChange, type RecipeMatch } from '../../domain/fingerprint';
 import { beanIdentity } from '../../domain/bean';
@@ -8,7 +9,7 @@ import {
   setupDifferences,
   shotsThisWeek
 } from '../../domain/journal';
-import type { GrinderSpec, MachineSpec, PrepStepSetting } from '../../domain/schemas';
+import type { GrinderSpec, PrepStepSetting } from '../../domain/schemas';
 import { prepDetail, routineParts, setupDetail, setupParts } from '../../domain/shot-form';
 import type { Thousandths } from '../../domain/units';
 import type { Queryable } from './client';
@@ -149,12 +150,12 @@ export function loadJournal(
         ].flatMap(({ key, id }) =>
           id && gearOf.has(id) ? [{ key, text: gearOf.get(id)!.name }] : []
         );
-        const machineSpec = gearOf.get(row.machineId)?.spec as MachineSpec | undefined;
+        const brewer = gearOf.get(row.machineId);
         return {
           values: JSON.stringify([row.grind, row.recipeDose, row.setup.routine?.name ?? null]),
           setup: [
             ...named,
-            ...setupParts(row.setup, machineSpec?.features ?? []),
+            ...setupParts(row.setup, brewer ? brewerFeatures(brewer.kind, brewer.spec) : []),
             ...routineParts(row.setup.routine, optionLabel)
           ]
         };
@@ -256,7 +257,7 @@ export function loadShotDetail(db: Queryable, ownerId: string, shotId: string): 
 
   const gearIds = [r.machineId, r.grinderId, ...(r.basketId ? [r.basketId] : [])];
   const gearRows = db
-    .select({ id: gear.id, name: gear.name, spec: gear.spec })
+    .select({ id: gear.id, kind: gear.kind, name: gear.name, spec: gear.spec })
     .from(gear)
     .where(and(eq(gear.ownerId, ownerId), inArray(gear.id, gearIds)))
     .all();
@@ -290,7 +291,7 @@ export function loadShotDetail(db: Queryable, ownerId: string, shotId: string): 
     beanName: row.beanName,
     roastDate: row.roastDate,
     gear: [machine.name, grinder.name, basket?.name].filter((part) => part).join(' · '),
-    setup: setupDetail(r.setup, (machine.spec as MachineSpec).features),
+    setup: setupDetail(r.setup, brewerFeatures(machine.kind, machine.spec)),
     prep: prepDetail(r.setup.routine, optionLabels(db, ownerId)),
     recipeTag:
       earlier === 0

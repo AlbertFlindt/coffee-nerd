@@ -11,6 +11,10 @@ Milestone 3.0 on the way: more ways to brew.
 - **Brew methods underneath.** Every recipe now knows how it was brewed. All your recipes are
   espresso and stay exactly as they were; cold brew and pour over build on this. An export with a
   recipe whose method doesn't match its brewer is refused on import.
+- **Cold brew.** Add a cold brew brewer in Gear (a jar, a toddy) and the shot form offers
+  Espresso · Cold brew. A cold brew keeps its grind, coffee, water, steep time in hours, whether it
+  steeps in the fridge or at room temperature, and whether it is diluted; the ratio is water to
+  coffee. The next cold brew starts from your last one, and "+" opens the method you brewed last.
 
 ## 2.1.0 (2026-12-07)
 

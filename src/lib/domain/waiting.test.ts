@@ -344,6 +344,19 @@ describe('the next shot starts from a waiting shot', () => {
     ).toBe(editing);
   });
 
+  it('a waiting shot of another brew method changes nothing', () => {
+    const coldBrew = queue({
+      kind: 'new',
+      shot: shot('w1', { method: 'cold_brew', grind: 3000 }),
+      brewedAt: 3000,
+      show
+    });
+    const start = form();
+    expect(startFromWaiting(start, coldBrew, ME)).toBe(start);
+    const coldBrewForm = { ...form(), method: 'cold_brew' as const };
+    expect(startFromWaiting(coldBrewForm, coldBrew, ME).prefill.grind).toBe(3000);
+  });
+
   it('"+" opens the bean of the newest waiting shot, unless a bean was chosen', () => {
     const entries = queue({
       kind: 'new',

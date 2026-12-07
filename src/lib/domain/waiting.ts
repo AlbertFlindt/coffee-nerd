@@ -2,6 +2,7 @@
 // the queue in the browser stores these entries, and the pages show them with what the server sent.
 import type { ShotState } from '../components/shot-state';
 import { recipeFingerprint, type RecipeIdentity, type RecipeMatch } from './fingerprint';
+import { DEFAULT_METHOD, type BrewMethod } from './method';
 import { lastShotValues, type ShotValue } from './home';
 import type { Prefill } from './prefill';
 import { closestDose, type KnownRecipe } from './shot-form';
@@ -353,6 +354,7 @@ export function lastShotWithWaiting<T extends LastShotLike>(
 }
 
 const identity = (shot: ShotState): RecipeIdentity => ({
+  method: shot.method,
   machineId: shot.machineId,
   grinderId: shot.grinderId,
   basketId: shot.basketId,
@@ -388,6 +390,8 @@ export function beanToOpen(
 
 /** The parts of the shot form's data a waiting shot changes. */
 export type FormStart = {
+  /** Absent means espresso. */
+  method?: BrewMethod;
   prefill: Prefill;
   bean: { id: string };
   recipes: KnownRecipe[];
@@ -412,7 +416,10 @@ export function startFromWaiting<T extends FormStart>(
   ownerId: string
 ): T {
   if (form.edit) return form;
-  const own = waitingNew(entries, ownerId).filter((e) => e.shot!.beanId === form.bean.id);
+  const method = form.method ?? DEFAULT_METHOD;
+  const own = waitingNew(entries, ownerId).filter(
+    (e) => e.shot!.beanId === form.bean.id && (e.shot!.method ?? DEFAULT_METHOD) === method
+  );
   const newest = own[0];
   if (!newest) return form;
 

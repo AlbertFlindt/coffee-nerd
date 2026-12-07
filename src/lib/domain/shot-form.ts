@@ -285,7 +285,9 @@ function featureText(
       return definition.label;
     case 'choice': {
       const option = kind.options.find((o) => o.id === value.choice);
-      return option ? `${definition.label} ${option.label}` : null;
+      if (!option) return null;
+      // A list without an off switch is a brew method's own ("In the fridge"): its option says it all.
+      return definition.switchable ? `${definition.label} ${option.label}` : option.label;
     }
     case 'number': {
       const text = quantity(kind.unit, kind.step);

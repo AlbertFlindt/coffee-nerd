@@ -30,6 +30,7 @@
   import { reconcileFeatures } from '../domain/prefill';
   import { validateSetupAgainstMachine } from '../domain/schemas';
   import { coreChanges, matchRecipe, setupChanges, setupSummary } from '../domain/shot-form';
+  import { METHOD_LABEL, ratioWater, setupFeatures, type BrewMethod } from '../domain/method';
   import { decimalsFor, formatNumber, formatRatio } from '../domain/units';
   import { isLibraryPage, type Origin } from '../domain/origin';
   import {
@@ -85,7 +86,10 @@
     return {
       ownerId: page.data.userId as string | undefined,
       form: draftForm(data.edit?.shotId ?? waiting?.shotId ?? null),
-      basis: data.edit || waiting ? data.bean.id : `${data.bean.id}:${data.prefill.source}`
+      basis:
+        data.edit || waiting
+          ? data.bean.id
+          : `${data.bean.id}:${data.prefill.source}:${data.method}`
     };
   }
   function restored(start: ShotState): ShotState | null {
@@ -120,6 +124,7 @@
     return {
       // The id is made here, so sending the same shot twice saves it once.
       id: edit?.shotId ?? v7(),
+      method: data.method,
       beanId: p.beanId,
       machineId: p.machineId,
       grinderId: p.grinderId,
@@ -195,6 +200,7 @@
   let localProblems: string[] = $state([]);
 
   const identity: RecipeIdentity = $derived({
+    method: data.method,
     machineId: shot.machineId,
     grinderId: shot.grinderId,
     basketId: shot.basketId,
@@ -236,12 +242,59 @@
       previousScore: match.kind === 'reused' ? match.lastScore : null
     };
   }
-  const ratio = $derived(formatRatio(shot.yield, shot.dose));
-  const lastRatio = $derived(last ? formatRatio(last.yield, last.dose ?? last.recipe.dose) : null);
+  // Espresso divides its yield by the dose; a brew of another method its water (docs/SPEC.md §4.9).
+  const espresso = $derived(data.method === 'espresso');
+  const ratio = $derived(
+    formatRatio(ratioWater(data.method, shot.setup.features, shot.yield), shot.dose)
+  );
+  const lastRatio = $derived(
+    last
+      ? formatRatio(
+          ratioWater(data.method, last.recipe.setup.features, last.yield),
+          last.dose ?? last.recipe.dose
+        )
+      : null
+  );
+  /** A feature of the method shown as a value card: water, steep time. */
+  function featureCard(key: string) {
+    const definition = machine.features.find((f) => f.key === key);
+    const kind = definition?.value;
+    const change = setup.features[key];
+    return {
+      label: definition?.label ?? key,
+      value: shot.setup.features[key]?.value ?? null,
+      unit: kind?.kind === 'number' ? kind.unit : '',
+      step: kind && 'step' in kind ? kind.step : 1000,
+      min: kind && 'min' in kind ? (kind.min ?? 0) : 0,
+      max: kind && 'max' in kind ? kind.max : undefined,
+      change: change ? { delta: change.delta } : null,
+      onchange: (v: number | null) => {
+        if (v !== null) shot.setup.features[key] = { ...shot.setup.features[key], value: v };
+      }
+    };
+  }
+  const UNIT_NAME: Record<string, string> = { g: 'gram', h: 'hour' };
+  const NEW_TITLE: Record<BrewMethod, string> = {
+    espresso: 'New shot',
+    cold_brew: 'New cold brew',
+    pour_over: 'New pour over'
+  };
+  const EDIT_TITLE: Record<BrewMethod, string> = {
+    espresso: 'Edit shot',
+    cold_brew: 'Edit cold brew',
+    pour_over: 'Edit pour over'
+  };
+  const BREWER_NOUN: Record<BrewMethod, string> = {
+    espresso: 'Machine',
+    cold_brew: 'Brewer',
+    pour_over: 'Dripper'
+  };
   // The machine and grinder can be switched for this shot; features and grind control follow.
   const machine = $derived(data.machines.find((m) => m.id === shot.machineId) ?? data.machines[0]);
   const grinder = $derived(data.grinders.find((g) => g.id === shot.grinderId) ?? data.grinders[0]);
   const dial = $derived(grinder.dial);
+  /** What the Setup sheet and the bean card show: a machine's features, or the method's own. */
+  const sheetFeatures = $derived(espresso ? machine.features : setupFeatures(data.method));
 
   function chooseMachine(id: string) {
     sheet = null;
@@ -328,17 +381,38 @@
           aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg
         >
       </a>
-      <h1 class="cn-type-title">{data.edit || waiting ? 'Edit shot' : 'New shot'}</h1>
+      <h1 class="cn-type-title">
+        {data.edit || waiting ? EDIT_TITLE[data.method] : NEW_TITLE[data.method]}
+      </h1>
       <span></span>
     </header>
 
     <main class:compact={data.prefill.source === 'brew_next'}>
+      {#if data.methods.length > 1 && !data.edit && !waiting}
+        <!-- Another brew method opens its own form for this bean (docs/SPEC.md §4.9). -->
+        <form class="methods" method="GET" action={resolve('/shot/new')}>
+          <input type="hidden" name="bean" value={data.bean.id} />
+          {#if origin.from !== 'home'}<input type="hidden" name="from" value={origin.from} />{/if}
+          <div class="cn-seg" role="radiogroup" aria-label="Brew method">
+            {#each data.methods as m (m)}
+              <button
+                type="submit"
+                name="method"
+                value={m}
+                role="radio"
+                aria-checked={m === data.method}
+                onclick={endDraft}>{METHOD_LABEL[m]}</button
+              >
+            {/each}
+          </div>
+        </form>
+      {/if}
       <BeanCard
         title={data.bean.process
           ? `${data.bean.name} · ${PROCESS_LABEL[data.bean.process]}`
           : data.bean.name}
         gear="{machine.name} · {grinder.name}"
-        summary={setupSummary(shot.setup, machine.features)}
+        summary={setupSummary(shot.setup, sheetFeatures)}
         tag={{
           reused: match.kind === 'reused',
           text: tagMain,
@@ -371,28 +445,46 @@
           change={changes.dose}
           onchange={(v) => v !== null && (shot.dose = v)}
         />
-        <ValueCard
-          label="Yield"
-          value={shot.yield}
-          unit="g"
-          unitName="gram"
-          step={data.steps.yield}
-          decimals={shown(shot.yield, data.steps.yield, 1)}
-          min={0}
-          change={changes.yield}
-          onchange={(v) => (shot.yield = v)}
-        />
-        <ValueCard
-          label="Time"
-          value={shot.time}
-          unit="s"
-          unitName="second"
-          step={data.steps.time}
-          decimals={shown(shot.time, data.steps.time, 1)}
-          min={0}
-          change={changes.time}
-          onchange={(v) => (shot.time = v)}
-        />
+        {#if espresso}
+          <ValueCard
+            label="Yield"
+            value={shot.yield}
+            unit="g"
+            unitName="gram"
+            step={data.steps.yield}
+            decimals={shown(shot.yield, data.steps.yield, 1)}
+            min={0}
+            change={changes.yield}
+            onchange={(v) => (shot.yield = v)}
+          />
+          <ValueCard
+            label="Time"
+            value={shot.time}
+            unit="s"
+            unitName="second"
+            step={data.steps.time}
+            decimals={shown(shot.time, data.steps.time, 1)}
+            min={0}
+            change={changes.time}
+            onchange={(v) => (shot.time = v)}
+          />
+        {:else}
+          {#each ['water', 'steep_time'] as key (key)}
+            {@const card = featureCard(key)}
+            <ValueCard
+              label={card.label}
+              value={card.value}
+              unit={card.unit}
+              unitName={UNIT_NAME[card.unit] ?? card.unit}
+              step={card.step}
+              decimals={shown(card.value, card.step)}
+              min={card.min}
+              max={card.max}
+              change={card.change}
+              onchange={card.onchange}
+            />
+          {/each}
+        {/if}
       </section>
 
       <div class="ratio">
@@ -451,7 +543,8 @@
       <MoreSheet
         bind:shot
         tab={sheet}
-        features={machine.features}
+        features={sheetFeatures}
+        {espresso}
         baskets={data.baskets}
         routines={data.routines}
         gearNames={data.gearNames}
@@ -504,11 +597,11 @@
       <!-- Another machine or grinder for this shot (screen 27). -->
       <BottomSheet
         short
-        label="Choose machine and grinder"
+        label="Choose {BREWER_NOUN[data.method].toLowerCase()} and grinder"
         closeLabel="Close gear list"
         onclose={() => (sheet = null)}
       >
-        <h2 class="sheet-title">Machine</h2>
+        <h2 class="sheet-title">{BREWER_NOUN[data.method]}</h2>
         <div class="pick-list">
           {#each data.machines as m (m.id)}
             <PickRow

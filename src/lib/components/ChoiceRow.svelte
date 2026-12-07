@@ -1,7 +1,8 @@
 <script lang="ts">
   // A feature of your own that is on/off or "Pick from a list", as a setup row: its switch, its
   // name, and "On"/"Off" or the chosen option, which moves to the next option on tap. Used on the Setup sheet
-  // and in Edit My setup. Numbers and seconds use SetupRow.
+  // and in Edit My setup. Numbers and seconds use SetupRow. A list without an off switch (a brew
+  // method's own, like where a cold brew steeps) has no switch.
   import type { FeatureDefinition, FeatureValue } from '../domain/schemas';
 
   let {
@@ -23,14 +24,16 @@
 </script>
 
 <div class="cn-row row">
-  <button
-    type="button"
-    class="cn-switch"
-    role="switch"
-    aria-checked={value.on}
-    aria-label={feature.label}
-    onclick={() => onupdate({ on: !value.on })}
-  ></button>
+  {#if feature.switchable}
+    <button
+      type="button"
+      class="cn-switch"
+      role="switch"
+      aria-checked={value.on}
+      aria-label={feature.label}
+      onclick={() => onupdate({ on: !value.on })}
+    ></button>
+  {/if}
   <span class="cn-row__label" class:muted={!value.on}>{feature.label}</span>
   {#if feature.value.kind === 'choice' && value.on}
     <button

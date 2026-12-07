@@ -1,8 +1,9 @@
 // Shot facts (docs/SPEC.md §5): the `shot_facts` view read for one account, with what needs the user's
 // time zone or the units module added: the ratio, the local day, the week and the roast age.
+import { brewerFeatures, methodOfBrewer } from '../../domain/method';
 import { and, asc, eq, getViewSelectedFields, gte, inArray, lt, type SQL } from 'drizzle-orm';
 import { localDate, localHour, ratio, roastAgeDays } from '../../domain/bean';
-import type { MachineSpec, SetupSnapshot } from '../../domain/schemas';
+import type { SetupSnapshot } from '../../domain/schemas';
 import type { Thousandths } from '../../domain/units';
 import type { Queryable } from '../db/client';
 import { gear, prepStep, shotFacts } from '../db/schema';
@@ -117,12 +118,15 @@ export function loadDimensionContext(db: Queryable, ownerId: string): DimensionC
     if (setting.kind === 'choice')
       stepOptions[id] = Object.fromEntries(setting.options.map((o) => [o.id, o.label]));
   const machines = db
-    .select({ id: gear.id, spec: gear.spec })
+    .select({ id: gear.id, kind: gear.kind, spec: gear.spec })
     .from(gear)
-    .where(and(eq(gear.ownerId, ownerId), eq(gear.kind, 'machine')))
+    .where(eq(gear.ownerId, ownerId))
     .all();
+  // Every brewer's features, by id: a machine's own, or its method's.
   const machineFeatures = Object.fromEntries(
-    machines.map(({ id, spec }) => [id, (spec as MachineSpec).features])
+    machines
+      .filter(({ kind }) => methodOfBrewer(kind) !== null)
+      .map(({ id, kind, spec }) => [id, brewerFeatures(kind, spec)])
   );
   return { stepOptions, machineFeatures };
 }

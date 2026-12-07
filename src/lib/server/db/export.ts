@@ -1,9 +1,9 @@
 // Backup and export. The backup is the whole database without sign-ins; the exports
 // hold only the signed-in account's rows and never the password or sign-ins.
+import { brewerFeatures } from '../../domain/method';
 import Database from 'better-sqlite3';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { decimalsDeep, type ShotExportRow } from '../../domain/export';
-import type { MachineSpec } from '../../domain/schemas';
 import { setupDetail } from '../../domain/shot-form';
 import { fromThousandths, type Thousandths } from '../../domain/units';
 import type { Db, Queryable } from './client';
@@ -56,7 +56,7 @@ export function exportShotRows(db: Queryable, ownerId: string): ShotExportRow[] 
     .all();
   const gearById = new Map(
     db
-      .select({ id: gear.id, name: gear.name, spec: gear.spec })
+      .select({ id: gear.id, kind: gear.kind, name: gear.name, spec: gear.spec })
       .from(gear)
       .where(eq(gear.ownerId, ownerId))
       .all()
@@ -86,7 +86,7 @@ export function exportShotRows(db: Queryable, ownerId: string): ShotExportRow[] 
       grinder: gearById.get(r.grinderId)!.name,
       basket: r.basketId ? (gearById.get(r.basketId)?.name ?? null) : null,
       routine: r.setup.routine?.name ?? null,
-      setup: setupDetail(r.setup, (machine.spec as MachineSpec).features),
+      setup: setupDetail(r.setup, brewerFeatures(machine.kind, machine.spec)),
       grind: r.grind,
       dose: s.dose,
       yield: s.yield,
