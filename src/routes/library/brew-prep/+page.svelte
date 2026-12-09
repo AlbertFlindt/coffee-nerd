@@ -1,6 +1,7 @@
 <script lang="ts">
   // Brew prep (screen 18): your routines as cards (name, "In use" for a My setup's and the last shot's
-  // routine, the steps as a mini flow, the brew methods it is for, shots and average score), then your steps as chips with
+  // routine, the steps as a mini flow with their values, the brew methods it is for, shots and average
+  // score); the first routine in use is the screen's HeroCard, its numbers as Metrics. Then your steps as chips with
   // their unit and "New step". A step chip opens the step sheet; a card or "New routine"
   // opens the routine builder. Only the page area scrolls.
   import { goto } from '$app/navigation';
@@ -8,6 +9,7 @@
   import { page as current } from '$app/state';
   import ArchivedLink from '#lib/components/ArchivedLink.svelte';
   import BottomSheet from '#lib/components/BottomSheet.svelte';
+  import Metric from '#lib/components/Metric.svelte';
   import StepSheet from '#lib/components/StepSheet.svelte';
   import TabBar from '#lib/components/TabBar.svelte';
   import { METHOD_LABEL, type BrewMethod } from '#lib/domain/method.ts';
@@ -46,6 +48,10 @@
       ? becomes
       : `${becomes} ${none}, so there it is only for the next shot.`;
   }
+
+  /** The routine the screen leads with: the first one in use. */
+  const hero = $derived(page.routines.find((r) => r.inUse)?.id ?? null);
+  const score = (n: number | null) => (n === null ? '–' : formatNumber(Math.round(n * 1000), 1));
 
   function stats(r: RoutineCard): string {
     const methods = r.methods.map((m) => METHOD_LABEL[m]).join(', ');
@@ -96,12 +102,22 @@
   <!-- Screen 51: without routines the heading has no count. -->
   <h2>Routines{page.routines.length ? ` · ${page.routines.length}` : ''}</h2>
   {#each page.routines as r (r.id)}
-    <a class="card cn-tap" href={resolve('/library/brew-prep/routine/[id]', { id: r.id })}>
+    <a
+      class="card cn-tap"
+      class:cn-hero={r.id === hero}
+      href={resolve('/library/brew-prep/routine/[id]', { id: r.id })}
+    >
       <div class="card-head">
         <span class="name">{r.name}</span>
         {#if r.inUse}<span class="chip">In use</span>{/if}
       </div>
-      <div class="flow" role="img" aria-label={r.steps.join(', then ')}>
+      <div
+        class="flow"
+        role="img"
+        aria-label={r.steps
+          .map((step, i) => (r.stepValues[i] ? `${step} ${r.stepValues[i]}` : step))
+          .join(', then ')}
+      >
         {#each r.steps as step, i (i)}
           {#if i > 0}
             <svg
@@ -116,10 +132,25 @@
               aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg
             >
           {/if}
-          <span class="step" aria-hidden="true">{step}</span>
+          <span class="step" aria-hidden="true"
+            >{step}{#if r.stepValues[i]}&nbsp;<em>{r.stepValues[i]}</em>{/if}</span
+          >
         {/each}
       </div>
-      <span class="stats">{stats(r)}</span>
+      {#if r.id === hero}
+        <div class="cn-metrics cn-metrics--4">
+          <Metric
+            small
+            label={r.methods.length === 1 ? 'method' : 'methods'}
+            value={r.methods.map((m) => METHOD_LABEL[m]).join(', ')}
+          />
+          <Metric small label="shots" value={String(r.shots)} />
+          <Metric small label="average" value={score(r.averageScore)} />
+          <Metric small label="± spread" value={score(r.spread)} />
+        </div>
+      {:else}
+        <span class="stats">{stats(r)}</span>
+      {/if}
     </a>
   {:else}
     <!-- Screen 51: an empty dashed frame where the routines go. -->
@@ -278,9 +309,19 @@
 
   .step {
     padding: 6px 10px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     background: var(--bg);
     color: var(--ink);
+  }
+
+  .step em {
+    font-style: normal;
+    color: var(--amber);
+  }
+
+  .card.cn-hero {
+    padding: var(--space-5);
+    border-radius: var(--radius-sheet);
   }
 
   /* Screens 18, 50: the link reads as a button, without the browser's underline. */
