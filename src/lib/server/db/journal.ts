@@ -3,6 +3,7 @@ import { brewerFeatures, brewValues, type BrewValues } from '../../domain/method
 import { and, asc, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import { describeChange, type RecipeMatch } from '../../domain/fingerprint';
 import { beanIdentity } from '../../domain/bean';
+import { bestRecipe } from '../../domain/best-recipe';
 import {
   groupRecipes,
   recipeFilterLabel,
@@ -46,9 +47,10 @@ export type Journal = {
   beanId: string | null;
   /**
    * The chosen bean's recipes, most recently brewed first, for the recipe filter; empty without a bean.
-   * The same recipe brewed from several bags is one entry.
+   * The same recipe brewed from several bags is one entry. `best`: the bean's best recipe for its
+   * brew method (docs/SPEC.md §4.3), over the shots of every bag.
    */
-  recipes: { id: string; label: string }[];
+  recipes: { id: string; label: string; best: boolean }[];
   /** The recipe filter in effect, as its entry in `recipes`: only with a bean, and only one of its recipes. */
   recipeId: string | null;
   unrated: boolean;
@@ -162,18 +164,30 @@ export function loadJournal(
         };
       })
     );
+    // The best recipe of each brew method the bean was brewed with.
+    const shotsOf = (id: string) => ofBean.filter((r) => recipeOf.get(r.recipeId) === id);
+    const best = new Set(
+      [...new Set(ofRecipe.map((row) => row.method))].flatMap((method) => {
+        const found = bestRecipe(
+          ofRecipe
+            .filter((row) => row.method === method)
+            .map((row) => ({ recipeId: row.recipeId, shots: shotsOf(row.recipeId) }))
+        );
+        return found ? [found.recipeId] : [];
+      })
+    );
     ofRecipe.forEach((row, i) => {
       const label = recipeFilterLabel(
         {
           grind: row.grind,
           dose: row.recipeDose,
           routine: row.setup.routine?.name ?? null,
-          shotCount: ofBean.filter((r) => recipeOf.get(r.recipeId) === row.recipeId).length,
+          shotCount: shotsOf(row.recipeId).length,
           differences: differences[i]
         },
         { grind: (row.grinderSpec as GrinderSpec).dial.step, dose: steps.dose }
       );
-      recipes.push({ id: row.recipeId, label });
+      recipes.push({ id: row.recipeId, label, best: best.has(row.recipeId) });
     });
   }
   const recipeId = (filter.recipeId && recipeOf.get(filter.recipeId)) || null;

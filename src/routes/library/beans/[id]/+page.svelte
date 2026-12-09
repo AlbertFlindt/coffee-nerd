@@ -101,10 +101,15 @@
                   ></span>{/if}{r.history.text}
               </span>
               {#if r.marked}<span class="next">Next shot starts here</span>{/if}
+              {#if r.promising}<span class="promising"
+                  >Looks promising, brew it again to be sure</span
+                >{/if}
             </span>
-            {#if r.best !== null}
+            {#if r.score !== null}
               <span class="best"
-                ><span class="best-value">{r.best}</span><span class="soft">best</span></span
+                ><span class="best-value">{r.score.average}</span><span class="soft"
+                  >{r.score.note}</span
+                ></span
               >
             {/if}
           </button>
@@ -386,6 +391,11 @@
     font-size: 13px;
     font-weight: 700;
     color: var(--amber);
+  }
+
+  .promising {
+    font-size: 13px;
+    font-weight: 700;
   }
 
   .best {

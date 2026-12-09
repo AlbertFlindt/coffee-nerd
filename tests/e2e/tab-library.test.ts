@@ -264,6 +264,8 @@ test('BeanDetail: about, numbers and recipes best first', async () => {
   const recipes = page.locator('.recipe');
   expect(await recipes.count()).toBeGreaterThan(1);
   await expect(recipes.first().locator('.title')).toHaveText(/^Grind \S+ · /);
+  // A recipe's score is its average over its spread, never its one best shot.
+  await expect(recipes.first().locator('.best .soft')).toHaveText(/^(± \d+\.\d|1 rated)$/);
   await expect(page.getByRole('button', { name: 'Mark as finished' })).toBeVisible();
   await expectNoPageScroll();
 });
