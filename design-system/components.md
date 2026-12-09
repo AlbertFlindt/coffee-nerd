@@ -101,10 +101,10 @@ One finding per card.
 
 ## HeroCard
 
-The one raised card on a screen (`cn-hero`): a surface lit a little from the top, `radius-sheet`, `space-5` padding and a soft `shadow-raised`. It holds what the screen is about and draws the eye to it: Home's last shot, the shot detail's values, the shot form's four values, My setup's default values, a bean's best recipe.
+The one raised card on a screen (`cn-hero`): a surface lit a little from the top, `radius-sheet`, `space-5` padding and a soft `shadow-raised`. It holds what the screen is about and draws the eye to it: Home's last shot, the shot detail's values, the shot form's four values, a bean's best recipe.
 
-- At most one per screen, and only where the screen is about one thing. A screen without one is fine: a list, a sheet, a form to correct something (Edit shot) or settings have none. Every other card is flat.
-- It may hold inputs. On the shot form and My setup the ValueCards sit inside it on `bg`, so the four values read as one thing with the ratio under them.
+- At most one per screen, and only where the screen is about one thing. A screen without one is fine: a list, a sheet, a form to correct something (Edit shot), a setup form (My setup) or settings have none. Every other card is flat.
+- It may hold inputs. On the shot form the ValueCards sit inside it on `bg`, so the four values read as one thing with the ratio under them.
 - Nothing else casts a shadow, except the amber + in the tab bar.
 
 ## Metric
