@@ -15,7 +15,7 @@
   import type { FeatureDefinition, FeatureValue, PrepStepSetting } from '../domain/schemas';
   import type { RoutineNow } from '../domain/prefill';
   import type { SetupChanges } from '../domain/shot-form';
-  import { decimalsFor, formatQuantity } from '../domain/units';
+  import { trimmed } from '../domain/gear';
 
   let {
     shot = $bindable(),
@@ -174,10 +174,8 @@
       (setting?.kind === 'number' || setting?.kind === 'seconds') &&
       typeof step.value === 'number'
     )
-      return formatQuantity(step.value, {
-        decimals: decimalsFor(step.value, setting.step),
-        unit: setting.kind === 'number' ? setting.unit : 's'
-      });
+      // As the shot detail shows it: "20 s", "15 kg".
+      return trimmed(step.value, setting.kind === 'number' ? setting.unit : 's');
     return null;
   }
 
