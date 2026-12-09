@@ -53,9 +53,9 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified").
 2. Try the Library per brew method on the phone (Gear per method, a pour over My setup, a brew prep
    routine for pour over), then release milestone 3.0.
-3. Move every screen to the design system's new components and layout rules (412 × 844, three
-   cards at most, `design-system/README.md`), from HTML mockups reviewed first, in one pull
-   request. The design source does not have these components yet: carry them over at its next sync.
+3. Try the new look on the phone (`docs/SPEC.md` §4.11): the screens are checked at 412 × 844 and
+   412 × 915 in Chromium only. The design source does not have the new components yet: carry them
+   over at its next sync.
 4. The release of the CHANGELOG's "2.2.0 (unreleased)" is **3.0.0**, not 2.2.0: it carries milestone
    3.0, and a done milestone is a major (release skill). Bump it with `version.mjs bump 3.0.0` in the
    release pull request.
