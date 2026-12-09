@@ -26,6 +26,7 @@
   import PickRow from './PickRow.svelte';
   import ScoreRow from './ScoreRow.svelte';
   import ValueCard from './ValueCard.svelte';
+  import BeanTile from './BeanTile.svelte';
   import type { ShotState } from './shot-state';
   import { recipeTagText, type RecipeIdentity } from '../domain/fingerprint';
   import { reconcileFeatures } from '../domain/prefill';
@@ -75,13 +76,6 @@
 
   const NOT_SAVED_WAITING =
     'Not saved: the server did not take this shot. Change it and save again, or delete it.';
-
-  /** "Nordlys Roasters · Natural · 12 days" after a bean's name in the bean list: the roaster tells
-   *  apart bags with the same name. */
-  function beanDetail(b: ShotFormData['openBeans'][number]): string {
-    const age = `${b.roastAgeDays} ${b.roastAgeDays === 1 ? 'day' : 'days'}`;
-    return [b.roaster, b.process && PROCESS_LABEL[b.process], age].filter(Boolean).join(' · ');
-  }
 
   function initial(): ShotState {
     if (waiting?.shot) return structuredClone(waiting.shot);
@@ -419,6 +413,7 @@
         title={data.bean.process
           ? `${data.bean.name} · ${PROCESS_LABEL[data.bean.process]}`
           : data.bean.name}
+        days={data.bean.roastAgeDays}
         gear="{machine.name} · {grinder.name}"
         summary={setupSummary(shot.setup, sheetFeatures)}
         tag={{
@@ -431,75 +426,78 @@
         ongear={() => (sheet = 'gear')}
       />
 
-      <section class="core" aria-label="Core values">
-        <ValueCard
-          label="Grind"
-          value={shot.grind}
-          step={dial.step}
-          decimals={shown(shot.grind, dial.step)}
-          min={Math.min(dial.finest, dial.coarsest)}
-          max={Math.max(dial.finest, dial.coarsest)}
-          change={changes.grind}
-          onchange={(v) => v !== null && (shot.grind = v)}
-        />
-        <ValueCard
-          label="Dose"
-          value={shot.dose}
-          unit="g"
-          unitName="gram"
-          step={data.steps.dose}
-          decimals={shown(shot.dose, data.steps.dose, 1)}
-          min={data.steps.dose}
-          change={changes.dose}
-          onchange={(v) => v !== null && (shot.dose = v)}
-        />
-        {#each cardFeatures(data.method) as key (key)}
-          {@const card = featureCard(key)}
+      <!-- A new shot's four values are what the form is about: its HeroCard, the ratio on its own
+           line under them. Editing a shot is a correction and has no hero. -->
+      <div class="values" class:cn-hero={!data.edit && !waiting}>
+        <section class="core" aria-label="Core values">
           <ValueCard
-            label={card.label}
-            value={card.value}
-            unit={card.unit}
-            unitName={UNIT_NAME[card.unit] ?? card.unit}
-            step={card.step}
-            decimals={shown(card.value, card.step)}
-            min={card.min}
-            max={card.max}
-            change={card.change}
-            onchange={card.onchange}
+            label="Grind"
+            value={shot.grind}
+            step={dial.step}
+            decimals={shown(shot.grind, dial.step)}
+            min={Math.min(dial.finest, dial.coarsest)}
+            max={Math.max(dial.finest, dial.coarsest)}
+            change={changes.grind}
+            onchange={(v) => v !== null && (shot.grind = v)}
           />
-        {/each}
-        {#if espresso}
           <ValueCard
-            label="Yield"
-            value={shot.yield}
+            label="Dose"
+            value={shot.dose}
             unit="g"
             unitName="gram"
-            step={data.steps.yield}
-            decimals={shown(shot.yield, data.steps.yield, 1)}
-            min={0}
-            change={changes.yield}
-            onchange={(v) => (shot.yield = v)}
+            step={data.steps.dose}
+            decimals={shown(shot.dose, data.steps.dose, 1)}
+            min={data.steps.dose}
+            change={changes.dose}
+            onchange={(v) => v !== null && (shot.dose = v)}
           />
-        {/if}
-        {#if hasTime(data.method)}
-          <ValueCard
-            label="Time"
-            value={shot.time}
-            unit="s"
-            unitName="second"
-            step={data.steps.time}
-            decimals={shown(shot.time, data.steps.time, 1)}
-            min={0}
-            change={changes.time}
-            onchange={(v) => (shot.time = v)}
-          />
-        {/if}
-      </section>
-
-      <div class="ratio">
-        Ratio <span class="ratio-value" class:changed={last !== null && ratio !== lastRatio}
-          >{ratio ?? '—'}</span
-        >
+          {#each cardFeatures(data.method) as key (key)}
+            {@const card = featureCard(key)}
+            <ValueCard
+              label={card.label}
+              value={card.value}
+              unit={card.unit}
+              unitName={UNIT_NAME[card.unit] ?? card.unit}
+              step={card.step}
+              decimals={shown(card.value, card.step)}
+              min={card.min}
+              max={card.max}
+              change={card.change}
+              onchange={card.onchange}
+            />
+          {/each}
+          {#if espresso}
+            <ValueCard
+              label="Yield"
+              value={shot.yield}
+              unit="g"
+              unitName="gram"
+              step={data.steps.yield}
+              decimals={shown(shot.yield, data.steps.yield, 1)}
+              min={0}
+              change={changes.yield}
+              onchange={(v) => (shot.yield = v)}
+            />
+          {/if}
+          {#if hasTime(data.method)}
+            <ValueCard
+              label="Time"
+              value={shot.time}
+              unit="s"
+              unitName="second"
+              step={data.steps.time}
+              decimals={shown(shot.time, data.steps.time, 1)}
+              min={0}
+              change={changes.time}
+              onchange={(v) => (shot.time = v)}
+            />
+          {/if}
+        </section>
+        <div class="ratio" class:cn-inset={!data.edit && !waiting}>
+          Ratio <span class="ratio-value" class:changed={last !== null && ratio !== lastRatio}
+            >{ratio ?? '—'}</span
+          >
+        </div>
       </div>
       {#if doseHint}<p class="dose-hint">{doseHint}</p>{/if}
 
@@ -564,39 +562,55 @@
       />
     {:else if sheet === 'bean'}
       <BottomSheet
+        short
         label="Choose a bean"
         closeLabel="Close bean list"
         onclose={() => (sheet = null)}
       >
-        <h2 class="sheet-title">Open beans</h2>
+        <div class="sheet-head">
+          <h2 class="sheet-title">Open beans</h2>
+          <span class="soft"
+            >{data.openBeans.length} {data.openBeans.length === 1 ? 'bag' : 'bags'}</span
+          >
+        </div>
         {#if data.edit || waiting}
           <!-- Editing, another bean keeps the values entered. -->
-          <div class="beans">
+          <div class="cn-rail beans">
             {#each data.openBeans as b (b.id)}
               <button
                 type="button"
-                class="bean cn-tap"
+                class="cn-bean-tile cn-tap"
                 aria-pressed={b.id === data.bean.id}
                 onclick={() => chooseBeanForEdit(b.id)}
               >
-                {b.name}<span class="soft">&nbsp;· {beanDetail(b)}</span>
+                <BeanTile
+                  name={b.name}
+                  roaster={b.roaster}
+                  days={b.roastAgeDays}
+                  state={b.process ? PROCESS_LABEL[b.process] : null}
+                />
               </button>
             {/each}
           </div>
         {:else}
           <!-- Picking a bean opens the form for it, from its own starting values. -->
-          <form class="beans" method="GET" action={resolve('/shot/new')}>
+          <form class="cn-rail beans" method="GET" action={resolve('/shot/new')}>
             {#if origin.from !== 'home'}<input type="hidden" name="from" value={origin.from} />{/if}
             {#each data.openBeans as b (b.id)}
               <button
                 type="submit"
                 name="bean"
                 value={b.id}
-                class="bean cn-tap"
+                class="cn-bean-tile cn-tap"
                 aria-pressed={b.id === data.bean.id}
                 onclick={() => (sheet = null)}
               >
-                {b.name}<span class="soft">&nbsp;· {beanDetail(b)}</span>
+                <BeanTile
+                  name={b.name}
+                  roaster={b.roaster}
+                  days={b.roastAgeDays}
+                  state={b.process ? PROCESS_LABEL[b.process] : null}
+                />
               </button>
             {/each}
           </form>
@@ -844,16 +858,37 @@
     gap: var(--space-3);
   }
 
+  .values {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .values.cn-hero {
+    gap: 10px;
+    padding: var(--space-3);
+  }
+
+  .values.cn-hero .core {
+    gap: 10px;
+  }
+
   .ratio {
-    margin-top: -4px;
-    text-align: center;
-    font-size: 14px;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 15px;
     color: var(--ink-muted);
+  }
+
+  .ratio.cn-inset {
+    padding: 8px 12px;
   }
 
   .ratio-value {
     color: var(--ink);
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .ratio-value.changed {
@@ -959,27 +994,16 @@
     flex: none;
   }
 
-  .beans {
+  .sheet-head {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    border-radius: var(--radius-md);
-    overflow-y: auto;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 13px;
   }
 
-  .bean {
-    min-height: 56px;
-    padding: 0 14px;
-    border: none;
-    background: var(--surface-sheet-field);
-    color: var(--ink);
-    font-size: 15px;
-    font-weight: 600;
-    text-align: left;
-  }
-
-  .bean[aria-pressed='true'] {
-    color: var(--amber);
+  /* The rail runs to the sheet's edges so the next bag peeks in. */
+  .beans {
+    margin: 0 calc(-1 * var(--space-5));
   }
 
   .soft {
