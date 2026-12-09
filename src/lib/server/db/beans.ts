@@ -13,6 +13,7 @@ import {
 } from '../../domain/bean';
 import { aboutLines, recipeHistory, recipeRowDetail, recipeTitle } from '../../domain/bean-detail';
 import { bestRecipe, promisingRecipes, rankRecipes, recipeScore } from '../../domain/best-recipe';
+import { shortDate } from '../../domain/insights';
 import type { GrinderSpec } from '../../domain/schemas';
 import { setupSummary } from '../../domain/shot-form';
 import type { BeanFormValues as BeanForm } from '../../domain/bean-form';
@@ -30,10 +31,14 @@ export type BeanSummary = {
   roastAgeDays: number;
   /** The best score as shown; null when no shot is rated ("Not rated yet"). */
   best: string | null;
+  /** Under the best score: "± 0.6", or "1 rated" with one rated shot. */
+  spread: string | null;
   recipes: number;
   shots: number;
   /** "120 g left"; null without a bag weight. */
   gramsLeft: string | null;
+  /** "finished 26 November" for a finished bean; null while it is open. */
+  finishedOn: string | null;
 };
 
 export type Beans = { open: BeanSummary[]; finished: BeanSummary[] };
@@ -80,12 +85,18 @@ export function loadBeans(db: Queryable, ownerId: string, now: number): Beans {
         shots: ofBean.filter((s) => s.recipeId === recipeId)
       }))
     );
+    const bestShots = best ? ofBean.filter((s) => s.recipeId === best.recipeId) : [];
     return {
       id: b.id,
       name: b.name,
       origin: originLine(b),
       roastAgeDays: roastAgeDays(b.roastDate, now, timeZone),
       best: bestScoreText(best),
+      spread: recipeScore(bestShots)?.note ?? null,
+      finishedOn:
+        b.status === 'finished' && b.finishedAt !== null
+          ? `finished ${shortDate(localDate(b.finishedAt, timeZone))}`
+          : null,
       recipes: recipeIds.length,
       shots: ofBean.length,
       gramsLeft: gramsLeftText(

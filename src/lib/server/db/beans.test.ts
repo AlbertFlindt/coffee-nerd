@@ -113,6 +113,20 @@ describe('loadBeans', () => {
     expect(loadBeans(db, ids.userId, T0).open[0].best).toBe('7.7');
   });
 
+  it('the best score comes with its spread, or how many shots are rated', () => {
+    for (const [i, score] of [8, 8, 7].entries()) shot(T0 - (5 - i) * DAY, { taste: taste(score) });
+    expect(loadBeans(db, ids.userId, T0).open[0].spread).toBe('± 0.6');
+    shot(T0 - DAY, { taste: taste(9), grind: 1500 });
+    expect(loadBeans(db, ids.userId, T0).open[0]).toMatchObject({ best: '9', spread: '1 rated' });
+  });
+
+  it('a finished bean says when it was finished; an open one does not', () => {
+    addBean({ name: 'Huila', status: 'finished', finishedAt: T0 - 9 * DAY });
+    const { open, finished } = loadBeans(db, ids.userId, T0);
+    expect(open[0].finishedOn).toBeNull();
+    expect(finished[0].finishedOn).toMatch(/^finished \d{1,2} [A-Z][a-z]+$/);
+  });
+
   it('a bean without a rated shot has no best score', () => {
     shot(T0 - DAY, { taste: taste(null) });
     expect(loadBeans(db, ids.userId, T0).open[0].best).toBeNull();
