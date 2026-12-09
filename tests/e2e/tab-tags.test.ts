@@ -19,7 +19,9 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const settled = () =>
-  page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
 
 async function expectNoPageScroll() {
   await settled();

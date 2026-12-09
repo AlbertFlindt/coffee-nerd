@@ -23,7 +23,10 @@ async function signIn(page: Page, name: string, password: string) {
 
 const settled = (page: Page) =>
   page.evaluate(() =>
-    Promise.all([document.fonts.ready, ...document.getAnimations().map((a) => a.finished)])
+    Promise.all([
+      document.fonts.ready,
+      ...document.getAnimations().map((a) => a.finished.catch(() => null))
+    ])
   );
 
 const fitsScreen = (page: Page) =>

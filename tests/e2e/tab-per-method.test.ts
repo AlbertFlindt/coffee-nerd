@@ -10,7 +10,9 @@ let context: BrowserContext;
 let page: Page;
 
 const settled = () =>
-  page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
 
 async function screenshot(name: string) {
   await page.evaluate(() => document.fonts.ready);

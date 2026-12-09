@@ -30,7 +30,9 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => context.close());
 
 const settled = () =>
-  page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
 
 function count(table: string): number {
   const db = new Database(DATABASE, { readonly: true });

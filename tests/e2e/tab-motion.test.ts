@@ -37,7 +37,7 @@ async function open(browser: Browser, reducedMotion: 'reduce' | 'no-preference')
 }
 
 const settled = (p: Page) =>
-  p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))));
 const count = (p: Page, what: 'fades' | 'buzzes') =>
   p.evaluate((w) => {
     const v = (window as unknown as Record<string, number | number[]>)[w];

@@ -25,7 +25,9 @@ async function signIn(browser: Browser, name: string, password: string): Promise
 }
 
 const settled = (page: Page) =>
-  page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
 
 /** Bea, written straight into the database with a password of her own (adding one: tab-accounts.test.ts). */
 async function addSecondAccount() {
