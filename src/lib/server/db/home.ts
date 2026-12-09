@@ -8,11 +8,9 @@ import {
   PROCESS_LABEL,
   roastAgeDays
 } from '../../domain/bean';
-import { recipeHistory, recipeTitle } from '../../domain/bean-detail';
-import { bestRecipe } from '../../domain/best-recipe';
+import { bestRecipe, recipeScore } from '../../domain/best-recipe';
 import type { RecipeMatch } from '../../domain/fingerprint';
 import {
-  bestScoreOutOfTen,
   dialInProgress,
   homeGraphId,
   lastShotValues,
@@ -24,13 +22,14 @@ import {
   type HomeGraphId,
   type ShotValue,
   type TimeYieldGraph,
-  type Week
+  type Week,
+  type WeekDay,
+  weekDays
 } from '../../domain/home';
 import type { Axis, DotRow } from '../../domain/insights';
 import { groupRecipes } from '../../domain/journal';
-import { brewerFeatures, brewValues, DEFAULT_METHOD } from '../../domain/method';
+import { brewValues, DEFAULT_METHOD } from '../../domain/method';
 import type { GrinderSpec } from '../../domain/schemas';
-import { setupSummary } from '../../domain/shot-form';
 import { decimalsFor, formatQuantity, type Thousandths } from '../../domain/units';
 import { loadShotFacts, type ShotFact } from '../insights/facts';
 import type { Db, Queryable } from './client';
@@ -39,8 +38,10 @@ import { appState, bean, gear, recipe, shot, userSettings } from './schema';
 export type HomeBean = {
   id: string;
   name: string;
-  /** "Natural · 12 days" after the name in the bean list, as on the shot form. */
-  detail: string;
+  roaster: string | null;
+  roastAgeDays: number;
+  /** "18 g left" or "about 2 shots left" (docs/SPEC.md §4.6); null without a bag weight. */
+  left: string | null;
 };
 
 export type HomeLastShot = {
@@ -50,7 +51,7 @@ export type HomeLastShot = {
   /** The score of the recipe's latest rated shot before this one, the faint marker of the Rate sheet. */
   previousScore: number | null;
   /** "Grind 1.6", "Time 25.5 s" … in two fixed columns. */
-  values: { left: ShotValue[]; right: ShotValue[] };
+  values: ShotValue[];
   /** The recipe tag as it was when the shot was brewed. */
   recipeTag: RecipeMatch;
 };
@@ -60,14 +61,14 @@ export type Home =
   | {
       state: 'ready';
       /** `label`: the bean pill, "Guji Hambela · Natural" as on the shot form's bean card. */
-      bean: HomeBean & { label: string; roastAgeDays: number; gramsLeft: string | null };
-      /** Open beans for the bean pill, newest first. */
+      bean: HomeBean & { label: string };
+      /** Open beans for the bean sheet's BeanTiles, newest first. */
       openBeans: HomeBean[];
       lastShot: HomeLastShot | null;
-      /** This bean's shots since Monday. */
-      week: Week;
-      /** The best recipe, its score as on the Beans pages; null without a rated shot. */
-      best: { score: string; title: string; detail: string } | null;
+      /** This bean's shots since Monday, and per day for the WeekBars. */
+      week: Week & { days: WeekDay[] };
+      /** The best recipe as a BestScore: "7.6" over "± 0.5", or "8" over "1 rated"; null without a rated shot. */
+      best: { average: string; note: string } | null;
       /** The graph chip chosen last; Dial-in at first. */
       graphChoice: HomeGraphId;
       /** Dial-in progress; null with fewer than 2 rated shots. */
@@ -116,13 +117,30 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
   const { open, current, graph } = homeBeans(db, ownerId);
   if (!current) return { state: 'no-bean' };
 
+  // Every open bag's doses, newest first, for what is left in it.
+  const doses = db
+    .select({ beanId: recipe.beanId, dose: shot.dose })
+    .from(shot)
+    .innerJoin(recipe, eq(recipe.id, shot.recipeId))
+    .where(
+      and(
+        eq(shot.ownerId, ownerId),
+        inArray(
+          recipe.beanId,
+          open.map((b) => b.id)
+        )
+      )
+    )
+    .orderBy(desc(shot.brewedAt), desc(shot.id))
+    .all();
   const choice = (b: (typeof open)[number]): HomeBean => {
-    const days = roastAgeDays(b.roastDate, now, timeZone);
-    const age = `${days} ${days === 1 ? 'day' : 'days'}`;
+    const its = doses.filter((d) => d.beanId === b.id).map((d) => d.dose);
     return {
       id: b.id,
       name: b.name,
-      detail: b.process ? `${PROCESS_LABEL[b.process]} · ${age}` : age
+      roaster: b.roaster,
+      roastAgeDays: roastAgeDays(b.roastDate, now, timeZone),
+      left: bagLeftText(gramsLeft(b.bagWeight, its), its[0] ?? null)
     };
   };
 
@@ -136,7 +154,6 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
       yield: shot.yield,
       time: shot.time,
       score: shot.score,
-      balance: shot.balance,
       grind: recipe.grind,
       method: recipe.method,
       setup: recipe.setup,
@@ -181,7 +198,7 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
     };
   }
 
-  const best = bestOf(db, ownerId, current.id, ofMethod, steps);
+  const best = bestOf(ofMethod);
   // Home's graphs read the same shot facts as Insights (docs/SPEC.md §5), oldest first.
   const bags = bagsOf(db, ownerId, current);
   const facts = loadShotFacts(db, ownerId, timeZone, { beanIds: bags, method });
@@ -191,20 +208,12 @@ export function loadHome(db: Queryable, ownerId: string, now: number): Home {
     state: 'ready',
     bean: {
       ...choice(current),
-      label: current.process ? `${current.name} · ${PROCESS_LABEL[current.process]}` : current.name,
-      roastAgeDays: roastAgeDays(current.roastDate, now, timeZone),
-      gramsLeft: bagLeftText(
-        gramsLeft(
-          current.bagWeight,
-          shots.map((s) => s.dose)
-        ),
-        shots[0]?.dose ?? null
-      )
+      label: current.process ? `${current.name} · ${PROCESS_LABEL[current.process]}` : current.name
     },
     openBeans: open.map(choice),
     lastShot,
-    week: thisWeek(shots, now, timeZone),
-    best: best && { score: best.score, title: best.title, detail: best.detail },
+    week: { ...thisWeek(shots, now, timeZone), days: weekDays(shots, now, timeZone) },
+    best: best && { average: best.average, note: best.note },
     graphChoice: homeGraphId(graph),
     // Dial-in follows this bag: its recipes start again with each bag.
     graph: dialInProgress(newestFirst.filter((f) => f.beanId === current.id)),
@@ -291,25 +300,12 @@ export function chooseHomeGraph(db: Db, ownerId: string, graph: string, now: num
   return true;
 }
 
-/**
- * "Grind 1.6 · 18.0 g → 36.0 g · 28.0 s" with yield and time from the recipe's latest shot, then
- * the setup line as on the bean card and "Reused 4x".
- */
-type BeanShot = {
-  recipeId: string;
-  brewedAt: number;
-  score: number | null;
-  yield: Thousandths | null;
-  time: Thousandths | null;
-};
+type BeanShot = { recipeId: string; brewedAt: number; score: number | null };
 
+/** The bean's best recipe (docs/SPEC.md §4.3) as a BestScore: its average and spread. */
 function bestOf(
-  db: Queryable,
-  ownerId: string,
-  beanId: string,
-  shots: readonly BeanShot[],
-  steps: { dose: Thousandths; yield: Thousandths; time: Thousandths }
-): { score: string; title: string; detail: string; recipeId: string } | null {
+  shots: readonly BeanShot[]
+): { recipeId: string; average: string; note: string } | null {
   const recipeIds = [...new Set(shots.map((s) => s.recipeId))];
   const best = bestRecipe(
     recipeIds.map((recipeId) => ({
@@ -318,50 +314,8 @@ function bestOf(
     }))
   );
   if (!best) return null;
-  const r = db
-    .select()
-    .from(recipe)
-    .where(
-      and(eq(recipe.id, best.recipeId), eq(recipe.ownerId, ownerId), eq(recipe.beanId, beanId))
-    )
-    .get()!;
-  const gearOf = (id: string) =>
-    db
-      .select({ kind: gear.kind, spec: gear.spec })
-      .from(gear)
-      .where(and(eq(gear.id, id), eq(gear.ownerId, ownerId)))
-      .get();
-  const grinder = gearOf(r.grinderId)?.spec as GrinderSpec | undefined;
-  const brewer = gearOf(r.machineId);
-  const its = shots.filter((s) => s.recipeId === r.id);
-  const latest = its[0];
-  // A brew's water stands where espresso's yield does, and a cold brew's steep time where its time does.
-  const brew = brewValues(r.method, r.setup.features);
-  const espresso = r.method === DEFAULT_METHOD;
-  const titled = recipeTitle(
-    { grind: r.grind, dose: r.dose, yield: espresso ? (latest?.yield ?? null) : null },
-    { grind: grinder?.dial.step ?? 100, dose: steps.dose, yield: steps.yield }
-  );
-  // In whole grams and seconds unless they have decimals, as on the Journal row.
-  const whole = (value: Thousandths, unit: string) =>
-    formatQuantity(value, { decimals: decimalsFor(value, 1000), unit });
-  const core = espresso || brew.water === null ? titled : `${titled} → ${whole(brew.water, 'g')}`;
-  const time =
-    latest?.time == null
-      ? brew.steep === null
-        ? null
-        : whole(brew.steep, 'h')
-      : formatQuantity(latest.time, {
-          decimals: Math.max(espresso ? 1 : 0, decimalsFor(latest.time, steps.time)),
-          unit: 's'
-        });
-  const setup = setupSummary(r.setup, brewer ? brewerFeatures(brewer.kind, brewer.spec) : []);
-  return {
-    recipeId: best.recipeId,
-    score: bestScoreOutOfTen(best),
-    title: time === null ? core : `${core} · ${time}`,
-    detail: [setup, recipeHistory(its.length).text].filter((p) => p).join(' · ')
-  };
+  const score = recipeScore(shots.filter((s) => s.recipeId === best.recipeId))!;
+  return { recipeId: best.recipeId, ...score };
 }
 
 /**

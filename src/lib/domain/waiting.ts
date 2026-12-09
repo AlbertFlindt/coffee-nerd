@@ -298,7 +298,7 @@ export type LastShotLike = {
   brewedAt: number;
   score: number | null;
   previousScore: number | null;
-  values: { left: ShotValue[]; right: ShotValue[] };
+  values: ShotValue[];
   recipeTag: RecipeMatch;
 };
 
@@ -330,8 +330,7 @@ export function lastShotWithWaiting<T extends LastShotLike>(
       values: lastShotValues(
         {
           ...shot,
-          ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features),
-          balance: shot.taste.balance
+          ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features)
         },
         { ...show.steps, grind: show.grindStep }
       ),
@@ -352,8 +351,7 @@ export function lastShotWithWaiting<T extends LastShotLike>(
     values: lastShotValues(
       {
         ...shot,
-        ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features),
-        balance: shot.taste.balance
+        ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features)
       },
       { ...show.steps, grind: show.grindStep }
     ),

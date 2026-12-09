@@ -37,7 +37,7 @@
   <link rel="icon" href={logo} type="image/svg+xml" />
 </svelte:head>
 
-<div class="cn-root app">
+<div class="cn-root cn-page app">
   <OfflineLine />
   {@render children()}
 </div>

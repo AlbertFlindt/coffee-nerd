@@ -258,7 +258,7 @@ describe('lastShotWithWaiting', () => {
     brewedAt: 2000,
     score: null,
     previousScore: null,
-    values: { left: [], right: [] },
+    values: [],
     recipeTag: { kind: 'reused' as const, shotCount: 1 }
   };
 
@@ -266,7 +266,7 @@ describe('lastShotWithWaiting', () => {
     const entries = queue({ kind: 'new', shot: shot('w1'), brewedAt: 3000, show });
     const card = lastShotWithWaiting(last, BEAN, entries, ME)!;
     expect(card).toMatchObject({ id: 'w1', brewedAt: 3000, waiting: { status: 'waiting' } });
-    expect(card.values.left[0]).toEqual({ label: 'Grind', value: '1.6' });
+    expect(card.values[0]).toEqual({ label: 'Grind', value: '1.6', unit: null });
   });
 
   it("a waiting shot of another bean leaves Home's Last shot as it is", () => {

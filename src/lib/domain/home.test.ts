@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bestScoreOutOfTen,
   dialInProgress,
-  freshnessDetail,
   HOME_GRAPHS,
   homeGraphId,
   lastShotValues,
@@ -11,7 +9,7 @@ import {
   scoreByRoastAge,
   timeVsYield,
   thisWeek,
-  thisWeekText
+  weekDays
 } from './home';
 
 const copenhagen = 'Europe/Copenhagen';
@@ -39,110 +37,44 @@ describe('thisWeek', () => {
   });
 });
 
-describe('thisWeekText', () => {
-  it('"9 shots" with "avg 7.2 · 8 of 9 rated"', () => {
-    expect(thisWeekText({ shots: 9, rated: 8, average: 7.24 })).toEqual({
-      value: '9 shots',
-      detail: 'avg 7.2 · 8 of 9 rated'
-    });
-  });
-
-  it('without a rated shot there is no average', () => {
-    expect(thisWeekText({ shots: 1, rated: 0, average: null })).toEqual({
-      value: '1 shot',
-      detail: '0 of 1 rated'
-    });
-  });
-
-  it('a week without shots says only "0 shots"', () => {
-    expect(thisWeekText({ shots: 0, rated: 0, average: null })).toEqual({
-      value: '0 shots',
-      detail: null
-    });
-  });
-});
-
-describe('bestScoreOutOfTen', () => {
-  it('the average with one decimal', () => {
-    expect(bestScoreOutOfTen({ recipeId: 'r', score: 23 / 3, ratedShots: 3 })).toBe('7.7 / 10');
-  });
-
-  it('with one rated shot, its score', () => {
-    expect(bestScoreOutOfTen({ recipeId: 'r', score: 8, ratedShots: 1 })).toBe('8 / 10');
-  });
-});
-
-describe('freshnessDetail', () => {
-  it('"since roast"', () => {
-    expect(freshnessDetail(null)).toBe('since roast');
-  });
-
-  it('grams left only when a bag weight was entered', () => {
-    expect(freshnessDetail('120 g left')).toBe('since roast · 120 g left');
-  });
-});
-
 describe('lastShotValues', () => {
   const steps = { grind: 100, dose: 100, yield: 100, time: 1000 };
-  const shot = { grind: 1600, dose: 18000, yield: 38500, time: 25500, balance: -2 };
-  const labels = (v: ReturnType<typeof lastShotValues>) => ({
-    left: v.left.map((x) => x.label),
-    right: v.right.map((x) => x.label)
+  const shot = { grind: 1600, dose: 18000, yield: 38500, time: 25500 };
+  const labels = (v: ReturnType<typeof lastShotValues>) => v.map((x) => x.label);
+
+  it('grind and time over in and out, the ratio in the output’s label, units apart', () => {
+    expect(lastShotValues(shot, steps)).toEqual([
+      { label: 'Grind', value: '1.6', unit: null },
+      { label: 'Time', value: '25.5', unit: 's' },
+      { label: 'In', value: '18.0', unit: 'g' },
+      { label: 'Out · ratio 1 : 2.1', value: '38.5', unit: 'g' }
+    ]);
   });
 
-  it('grind, in and ratio on the left; time, out and taste on the right', () => {
-    expect(lastShotValues(shot, steps)).toEqual({
-      left: [
-        { label: 'Grind', value: '1.6' },
-        { label: 'In', value: '18.0 g' },
-        { label: 'Ratio', value: '1 : 2.1' }
-      ],
-      right: [
-        { label: 'Time', value: '25.5 s' },
-        { label: 'Out', value: '38.5 g' },
-        { label: 'Taste', value: 'Slightly sour' }
-      ]
-    });
+  it('a missing yield or time is left out, and without a yield there is no ratio', () => {
+    expect(labels(lastShotValues({ ...shot, time: null }, steps))).toEqual([
+      'Grind',
+      'In',
+      'Out · ratio 1 : 2.1'
+    ]);
+    expect(labels(lastShotValues({ ...shot, yield: null, time: null }, steps))).toEqual([
+      'Grind',
+      'In'
+    ]);
   });
 
-  it('without a time, the right column closes up and the left one stays', () => {
-    expect(labels(lastShotValues({ ...shot, time: null }, steps))).toEqual({
-      left: ['Grind', 'In', 'Ratio'],
-      right: ['Out', 'Taste']
-    });
-  });
-
-  it('a missing yield, time or balance is left out', () => {
-    expect(
-      labels(lastShotValues({ ...shot, yield: null, time: null, balance: null }, steps))
-    ).toEqual({ left: ['Grind', 'In'], right: [] });
-  });
-
-  it('a pour over shows its water as out and the ratio of water to coffee', () => {
+  it('a pour over shows its water and the ratio of water to coffee', () => {
     expect(
       lastShotValues(
-        {
-          ...shot,
-          dose: 15000,
-          yield: null,
-          time: 185000,
-          method: 'pour_over',
-          water: 250000
-        },
+        { ...shot, dose: 15000, yield: null, time: 185000, method: 'pour_over', water: 250000 },
         steps
       )
-    ).toEqual({
-      left: [
-        { label: 'Grind', value: '1.6' },
-        { label: 'In', value: '15.0 g' },
-        { label: 'Ratio', value: '1 : 16.7' }
-      ],
-      right: [
-        { label: 'Time', value: '185 s' },
-        { label: 'Water', value: '250 g' },
-        { label: 'Taste', value: 'Slightly sour' }
-      ]
-    });
+    ).toEqual([
+      { label: 'Grind', value: '1.6', unit: null },
+      { label: 'Time', value: '185', unit: 's' },
+      { label: 'In', value: '15.0', unit: 'g' },
+      { label: 'Water · ratio 1 : 16.7', value: '250', unit: 'g' }
+    ]);
   });
 
   it('a cold brew shows its steep where espresso shows the time', () => {
@@ -161,7 +93,29 @@ describe('lastShotValues', () => {
           steps
         )
       )
-    ).toEqual({ left: ['Grind', 'In', 'Ratio'], right: ['Steep', 'Water', 'Taste'] });
+    ).toEqual(['Grind', 'Steep', 'In', 'Water · ratio 1 : 8.0']);
+  });
+});
+
+describe('weekDays', () => {
+  // Saturday 17 Oct 2026 in Copenhagen: Monday 12 to Friday 16 are past, Sunday 18 ahead.
+  it('one day per weekday from Monday, with its shots, today marked and the days ahead', () => {
+    const shots = [
+      { brewedAt: at(17, 5) },
+      { brewedAt: at(17, 6) },
+      { brewedAt: at(14, 8) },
+      { brewedAt: at(11, 22, 30) }, // Monday 00:30 local
+      { brewedAt: at(11, 21, 30) } // Sunday 23:30 local, last week
+    ];
+    expect(weekDays(shots, now, copenhagen)).toEqual([
+      { name: 'M', shots: 1, when: 'past' },
+      { name: 'T', shots: 0, when: 'past' },
+      { name: 'W', shots: 1, when: 'past' },
+      { name: 'T', shots: 0, when: 'past' },
+      { name: 'F', shots: 0, when: 'past' },
+      { name: 'S', shots: 2, when: 'today' },
+      { name: 'S', shots: 0, when: 'ahead' }
+    ]);
   });
 });
 

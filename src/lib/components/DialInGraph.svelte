@@ -101,10 +101,12 @@
     </svg>
   {/if}
 </div>
-<div class="legend">
-  <span class="key"><span class="swatch"></span>Score</span>
-  <span class="key"><span class="dash"></span>New recipe</span>
-</div>
+<!-- The caption above names the score; only a recipe change needs a key. -->
+{#if graph.points.some((p) => p.newRecipe)}
+  <div class="legend">
+    <span class="key"><span class="dash"></span>New recipe</span>
+  </div>
+{/if}
 
 <style>
   .plot {
@@ -189,13 +191,6 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-  }
-
-  .swatch {
-    width: 10px;
-    height: 10px;
-    border-radius: 5px;
-    background: var(--amber);
   }
 
   .dash {

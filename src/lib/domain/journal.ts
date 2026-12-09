@@ -201,7 +201,7 @@ export function setupDifferences(
   });
 }
 
-function dayNumber(isoDate: string): number {
+export function dayNumber(isoDate: string): number {
   const [year, month, day] = isoDate.split('-').map(Number);
   return Date.UTC(year, month - 1, day) / 86_400_000;
 }
