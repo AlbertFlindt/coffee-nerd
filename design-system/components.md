@@ -1,6 +1,6 @@
 # Components
 
-Guidelines for the 12 components. CSS lives in `components.css` (prefix `cn-`); tokens in `tokens.css`.
+Guidelines for the 28 components. CSS lives in `components.css` (prefix `cn-`); tokens in `tokens.css`.
 
 ## ValueCard
 
@@ -56,7 +56,7 @@ Choose one of 2–4 options (roast level, machine type, dial). Selected value = 
 
 ## RecipeTag
 
-- **Recipe tag** (cherry): "Recipe reused Nx" with a filled dot, or "New recipe · <what> changed" with a hollow dot. Matches against all past shots for the same bean and machine.
+- **Recipe tag** (cherry): "Recipe reused Nx" with a filled dot, or "New recipe · <what> changed" with a hollow dot. Matches against all past shots for the same bean and machine. In a list of shots, RecipeThread says the same thing without words.
 - **Delta pill** (sage): the change since the last shot ("+2.5", "−0.1"). Sage means changed, nothing else.
 
 ## BottomSheet
@@ -94,3 +94,67 @@ One finding per card.
 - Every chart gets a tap tooltip with exact numbers in the app.
 - A card only appears with enough data; otherwise it says what's missing.
 
+
+## Page
+
+`cn-page` is a screen's background: `bg` with warm light (`glow`) at the top. Depth only; it never marks anything.
+
+## HeroCard
+
+The one raised card on a screen (`cn-hero`): a surface lit a little from the top, `radius-sheet`, `space-5` padding and a soft `shadow-raised`. It holds what the screen is about: Home's last shot, the shot detail's values, a bean's best recipe.
+
+- At most one per screen. Every other card is flat.
+- Nothing else casts a shadow, except the amber + in the tab bar.
+
+## Metric
+
+A value to read, not to change (`cn-metric`): label above in `label` size, value large, unit in ink-muted beside it. ValueCard's read-only sibling, so a number looks the same where it is set and where it is read.
+
+- `cn-metrics` lays them out two across; `cn-metrics--4` four across (grind, dose, yield, time on one line).
+- `cn-metric--s` is the small size for list rows; there the label sits below the value ("18.0 / in g").
+- Changed since the last shot: the value turns sage (`cn-metric--changed`), as on ValueCard.
+- A ratio is not a value of its own: it sits in the label of the output ("Out · ratio 1 : 2.0").
+
+## ScoreRing
+
+A shot's score with an amber arc that fills its share of 10 (`cn-score-ring`, `score-ring` across, 7px stroke on a `control` track). "of 10" under the number. Used where one shot is the subject: Home's last shot, the shot detail. Not rated: the ring is empty and the middle says "Rate" in amber.
+
+## ScoreTile
+
+A score in a list (`cn-score-tile`, `score-tile` square, the number on `bg`). Not rated: a dashed amber outline with "Rate" (`cn-score-tile--rate`) that opens the score sheet.
+
+## BestScore
+
+How a best recipe is presented everywhere (docs/SPEC.md §4.3): the average with one decimal, then its spread in ink-muted: "7.6 ± 0.5". One rated shot: the score and "1 rated". A recipe with one or two rated shots above the best reads "Looks promising, brew it again to be sure". The standing that ranks recipes is never shown.
+
+## Inset
+
+A quiet strip one step darker inside a card (`cn-inset`, `bg`, `radius-block`): a footnote that belongs to the card, such as the recipe tag and the best score under Home's last shot.
+
+## WeekBars
+
+This week's shots, one bar per day from Monday to Sunday (`cn-week`); the bar's height is the shots that day, scaled to the busiest day. Today is ink with its day name in bold; days with shots ink-muted; days without a flat stub in `control`; days still to come a dashed outline. The count sits above ("4 shots"). Every mark means something: no bar is decoration.
+
+## RangeBand
+
+One value against an average ± σ on a line (`cn-band`): the σ range as a `chart-secondary` bar, the average as an ink-muted tick, this value as a dot: cream for a measure, amber for a score (`cn-band__value--score`). The numbers stand beside it ("25.5 s · μ 26.8"). Used on the shot detail's "Compared with this recipe" and on recipe rows.
+
+## RecipeThread
+
+A cherry line (`thread`) down the left of a list of shots joins the shots of one recipe; a filled dot is a shot of a recipe brewed before, a hollow dot the first shot of a new recipe (`cn-thread`). Recipe history is cherry's job, so this replaces "Recipe reused Nx" on every row. The tag stays where one shot is shown alone.
+
+## GroupCard
+
+Rows that belong together share one card (`cn-group`) under a head with a summary (`cn-group-head`): a day in the Journal ("Today · 5 shots · avg 7.0"). What all rows share is said once at the top of the card (`cn-group__sub`, the bean), not on every row. Rows keep 44px touch targets.
+
+## Fields
+
+Labelled facts in a two-column grid (`cn-fields`, `cn-field`): gear, basket, water, pressure, puck prep. Each fact has its label and never breaks across another. `cn-field--wide` takes the whole row. Replaces dot-separated lines that wrap.
+
+## Rail
+
+A row that scrolls sideways (`cn-rail`): it snaps to items, shows no scrollbar and lets the next item peek in at the edge, so it reads as more to swipe. Fit three items and a peek at 412px.
+
+## BeanTile
+
+An open bag in a rail (`cn-bean-tile`): its roast age in a cream block on top (the days large, "days since roast"), then the bean's name, the roaster and what is left ("18 g left"). The chosen bean has an amber outline and says "On Home". Used in Home's bean sheet and the shot form's bean choice; cream is allowed once per tile there, as in Library › Beans.
