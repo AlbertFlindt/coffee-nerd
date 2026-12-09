@@ -101,9 +101,10 @@ One finding per card.
 
 ## HeroCard
 
-The one raised card on a screen (`cn-hero`): a surface lit a little from the top, `radius-sheet`, `space-5` padding and a soft `shadow-raised`. It holds what the screen is about: Home's last shot, the shot detail's values, a bean's best recipe.
+The one raised card on a screen (`cn-hero`): a surface lit a little from the top, `radius-sheet`, `space-5` padding and a soft `shadow-raised`. It holds what the screen is about and draws the eye to it: Home's last shot, the shot detail's values, the shot form's four values, My setup's default values, a bean's best recipe.
 
-- At most one per screen. Every other card is flat.
+- At most one per screen, and only where the screen is about one thing. A screen without one is fine: a list, a sheet, a form to correct something (Edit shot) or settings have none. Every other card is flat.
+- It may hold inputs. On the shot form and My setup the ValueCards sit inside it on `bg`, so the four values read as one thing with the ratio under them.
 - Nothing else casts a shadow, except the amber + in the tab bar.
 
 ## Metric
@@ -113,7 +114,7 @@ A value to read, not to change (`cn-metric`): label above in `label` size, value
 - `cn-metrics` lays them out two across; `cn-metrics--4` four across (grind, dose, yield, time on one line).
 - `cn-metric--s` is the small size for list rows; there the label sits below the value ("18.0 / in g").
 - Changed since the last shot: the value turns sage (`cn-metric--changed`), as on ValueCard.
-- A ratio is not a value of its own: it sits in the label of the output ("Out · ratio 1 : 2.0").
+- A ratio is not a value of its own and never sits in a label. Where values are set (the shot form, Edit shot, My setup) it has its own line under them, in an Inset when they are in a HeroCard: "Ratio" in ink-muted, "1 : 2.0" in ink. Where they are only read it may follow the output's label ("Out · ratio 1 : 2.0").
 
 ## ScoreRing
 
@@ -157,4 +158,6 @@ A row that scrolls sideways (`cn-rail`): it snaps to items, shows no scrollbar a
 
 ## BeanTile
 
-An open bag in a rail (`cn-bean-tile`): its roast age in a cream block on top (the days large, "days since roast"), then the bean's name, the roaster and what is left ("18 g left"). The chosen bean has an amber outline and says "On Home". Used in Home's bean sheet and the shot form's bean choice; cream is allowed once per tile there, as in Library › Beans.
+An open bag in a rail (`cn-bean-tile`): its roast age in a cream block on top (the days large, "days since roast"), then the bean's name, the roaster and what is left ("18 g left"). The chosen bean has an amber outline and says "On Home". Used in Home's bean sheet, the shot form's bean choice and Library; cream is allowed once per tile there, as in Library › Beans.
+
+- A finished bag is greyed out (`cn-bean-tile--finished`): its age block turns `control` with ink-muted text, its name and details ink-muted, and it says "Finished". In a rail the open bags come first, then the finished ones; Home's bean sheet shows only open bags.

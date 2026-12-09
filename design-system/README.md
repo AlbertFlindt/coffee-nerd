@@ -28,7 +28,7 @@ This design system is the single source for how Coffee Nerd looks and behaves.
 
 ## Visual foundations
 
-**Dark-first, coffee-toned, surface-based**. The page is dark roast (`bg`); cards, rows and fields are one step lighter (`surface`). Separation comes from surfaces and spacing, **never borders or dividers**. Corners are soft (`radius-md` to `radius-xl`), spacing generous, and each task screen has **one** full-width primary action at the bottom. Depth comes from light, not lines: warm light at the top of the page (`cn-page`) and **one** raised card per screen (HeroCard), the thing the screen is about; every other card is flat.
+**Dark-first, coffee-toned, surface-based**. The page is dark roast (`bg`); cards, rows and fields are one step lighter (`surface`). Separation comes from surfaces and spacing, **never borders or dividers**. Corners are soft (`radius-md` to `radius-xl`), spacing generous, and each task screen has **one** full-width primary action at the bottom. Depth comes from light, not lines: warm light at the top of the page (`cn-page`) and at most **one** raised card per screen (HeroCard), the thing the screen is about, only where it has one; every other card is flat.
 
 **Cream is rare.** `cream` marks the single thing that should stand out on a page — the roast-age block, the My setup card, the selected tab, the duplicate-finder card. More than one cream element per screen dilutes it. The one exception is a list of beans (Library › Beans, the BeanTiles in a bean sheet), where each bean has its roast-age block.
 

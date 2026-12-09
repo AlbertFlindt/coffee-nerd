@@ -170,3 +170,12 @@
 .cn-bean-tile__state{font-size:12px;color:var(--ink-soft);padding:0 4px 4px}
 .cn-bean-tile[aria-pressed="true"] .cn-bean-tile__state{color:var(--amber);font-weight:700}
 @media (prefers-reduced-motion:reduce){.cn-rail{scroll-behavior:auto}}
+/* hero holding inputs: ValueCards inside a HeroCard sit on bg */
+.cn-hero .cn-value-card{background:var(--bg)}
+/* ratio line under values that are set */
+.cn-ratio{display:flex;justify-content:center;align-items:baseline;gap:8px;font-size:15px;color:var(--ink-muted)}
+.cn-ratio b{color:var(--ink);font-weight:700}
+/* a finished bag is greyed out */
+.cn-bean-tile--finished{color:var(--ink-muted)}
+.cn-bean-tile--finished .cn-bean-tile__age{background:var(--control);color:var(--ink-muted)}
+.cn-bean-tile--finished .cn-bean-tile__since,.cn-bean-tile--finished .cn-bean-tile__name{color:var(--ink-muted)}
