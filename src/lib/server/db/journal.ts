@@ -21,7 +21,10 @@ export type JournalFilter = { beanId?: string; recipeId?: string; unrated?: bool
 export type JournalShot = Required<BrewValues> & {
   id: string;
   brewedAt: number;
+  /** For the RecipeThread: neighbouring shots of one recipe are joined. */
+  recipeId: string;
   beanName: string;
+  roaster: string | null;
   grind: Thousandths;
   /** The grinder dial's step, for the grind's decimals. */
   grindStep: Thousandths;
@@ -200,7 +203,9 @@ export function loadJournal(
       .map((r) => ({
         id: r.id,
         brewedAt: r.brewedAt,
+        recipeId: r.recipeId,
         beanName: r.beanName,
+        roaster: r.roaster,
         grind: r.grind,
         grindStep: (r.grinderSpec as GrinderSpec).dial.step,
         dose: r.dose,

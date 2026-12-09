@@ -227,3 +227,66 @@ export function groupRecipes(
   }
   return groups.map(({ first, ids }) => ({ id: first.id, ids }));
 }
+
+export type ThreadPart = 'alone' | 'first' | 'middle' | 'last';
+
+/**
+ * The RecipeThread down a list of shots, newest first: neighbouring shots of one recipe are
+ * joined. A shot whose recipe is not known yet (still on the phone) stands alone.
+ */
+export function recipeThread(shots: readonly { recipeId?: string | null }[]): ThreadPart[] {
+  const same = (i: number, j: number) =>
+    j >= 0 &&
+    j < shots.length &&
+    shots[i].recipeId != null &&
+    shots[i].recipeId === shots[j].recipeId;
+  return shots.map((_, i) => {
+    const up = same(i, i - 1);
+    const down = same(i, i + 1);
+    return up && down ? 'middle' : up ? 'last' : down ? 'first' : 'alone';
+  });
+}
+
+export type JournalValue = { label: string; value: string; unit: string | null; changed: boolean };
+
+/**
+ * A Journal row's values as small Metrics: grind, in, out (a brew's water) and time (a cold
+ * brew's steep), a dash where one is missing. A value is changed (sage) when it differs from the
+ * same bean's shot before it in the list, which is newest first.
+ */
+export function journalValues(
+  shots: readonly (CoreValues & { beanName: string; grindStep: Thousandths })[],
+  steps: { dose: Thousandths; yield: Thousandths; time: Thousandths }
+): JournalValue[][] {
+  const shown = (value: Thousandths | null | undefined, step: Thousandths, atLeast = 1) =>
+    value == null
+      ? '–'
+      : formatQuantity(value, { decimals: Math.max(atLeast, decimalsFor(value, step)) });
+  const parts = (s: (typeof shots)[number]) => {
+    const espresso = (s.method ?? DEFAULT_METHOD) === DEFAULT_METHOD;
+    const steep = !espresso && s.time === null && s.steep != null;
+    return [
+      { label: 'grind', value: shown(s.grind, s.grindStep, 0), unit: null },
+      { label: 'in g', value: shown(s.dose, steps.dose), unit: null },
+      espresso
+        ? { label: 'out g', value: shown(s.yield, steps.yield), unit: null }
+        : { label: 'water g', value: shown(s.water, 1000, 0), unit: null },
+      steep
+        ? { label: 'steep', value: shown(s.steep, 1000, 0), unit: 'h' }
+        : { label: 'time', value: shown(s.time, steps.time, espresso ? 1 : 0), unit: 's' }
+    ];
+  };
+  const all = shots.map(parts);
+  return all.map((values, i) => {
+    const j = shots.findIndex((s, k) => k > i && s.beanName === shots[i].beanName);
+    const before = j < 0 ? null : all[j];
+    return values.map((v, n) => ({
+      ...v,
+      changed:
+        before !== null &&
+        v.value !== '–' &&
+        before[n].label === v.label &&
+        before[n].value !== v.value
+    }));
+  });
+}

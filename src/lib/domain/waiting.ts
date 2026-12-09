@@ -212,7 +212,10 @@ function mine(entries: readonly WaitingEntry[], ownerId: string) {
 export type JournalLike = BrewValues & {
   id: string;
   brewedAt: number;
+  /** Null for a shot still on the phone: its recipe is only known once the server has it. */
+  recipeId?: string | null;
   beanName: string;
+  roaster?: string | null;
   grind: Thousandths;
   grindStep: Thousandths;
   dose: Thousandths;
