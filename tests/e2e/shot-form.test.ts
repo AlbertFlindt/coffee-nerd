@@ -25,7 +25,9 @@ test.afterAll(() => page.close());
 
 /** Sheets slide in and out; measure once they are in place. */
 const settled = () =>
-  page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
 
 async function expectNoPageScroll() {
   await settled();
