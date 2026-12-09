@@ -171,7 +171,9 @@
           value={r.id}
           class="bean cn-tap"
           onclick={() => (recipeSheet = false)}
-          aria-pressed={r.id === journal.recipeId}>{r.label}</button
+          aria-pressed={r.id === journal.recipeId}
+          ><span>{r.label}</span>
+          {#if r.best}<span class="best-mark">Best</span>{/if}</button
         >
       {/each}
     </form>
@@ -286,6 +288,13 @@
 
   .soft {
     font-weight: 400;
+    color: var(--ink-muted);
+  }
+
+  .best-mark {
+    margin-left: 4px;
+    font-size: 13px;
+    font-weight: 700;
     color: var(--ink-muted);
   }
 </style>
