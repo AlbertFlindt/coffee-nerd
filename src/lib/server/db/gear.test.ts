@@ -230,6 +230,26 @@ describe('loadLibrary', () => {
     expect(library.brewPrep).toEqual(['1 routine · 4 steps', 'In use: Daily routine']);
     expect(library.tags[0]).toMatch(/^\d+ flavor notes$/);
   });
+
+  it('the bags for the rail: open ones first, then the finished ones, greyed out', () => {
+    db.insert(bean)
+      .values({
+        id: newId(T0),
+        ownerId: ids.userId,
+        name: 'Old',
+        roaster: 'Prolog',
+        roastDate: '2026-09-01',
+        status: 'finished',
+        finishedAt: T0,
+        createdAt: T0,
+        updatedAt: T0
+      })
+      .run();
+    expect(loadLibrary(db, ids.userId, T0).bags).toMatchObject([
+      { name: 'Guji Hambela', roaster: 'Nordlys Roasters', days: 12, finished: false },
+      { name: 'Old', roaster: 'Prolog', finished: true }
+    ]);
+  });
 });
 
 describe('custom features', () => {

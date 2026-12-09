@@ -483,11 +483,26 @@ export function archiveGear(
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The Library page's two short lines per section. */
+export type LibraryBag = {
+  id: string;
+  name: string;
+  roaster: string | null;
+  days: number;
+  finished: boolean;
+};
+
 export function loadLibrary(
   db: Queryable,
   ownerId: string,
   now: number
-): { beans: string[]; gear: string[]; brewPrep: string[]; tags: string[] } {
+): {
+  beans: string[];
+  /** The bags for Library's rail of BeanTiles: open ones newest first, then finished ones. */
+  bags: LibraryBag[];
+  gear: string[];
+  brewPrep: string[];
+  tags: string[];
+} {
   const settings = settingsOf(db, ownerId);
   const timeZone = settings?.timeZone ?? 'UTC';
 
@@ -533,8 +548,26 @@ export function loadLibrary(
     .orderBy(desc(count()), asc(tag.name))
     .get();
 
+  // Open bags newest first, then the most recently finished ones.
+  const FINISHED_IN_RAIL = 8;
+  const finished = beans
+    .filter((b) => b.status !== 'open')
+    .sort((a, b) => (b.finishedAt ?? b.updatedAt) - (a.finishedAt ?? a.updatedAt))
+    .slice(0, FINISHED_IN_RAIL);
+  const bags: LibraryBag[] = [
+    ...open.toSorted((a, b) => b.createdAt - a.createdAt || (b.id < a.id ? -1 : 1)),
+    ...finished
+  ].map((b) => ({
+    id: b.id,
+    name: b.name,
+    roaster: b.roaster,
+    days: roastAgeDays(b.roastDate, now, timeZone),
+    finished: b.status !== 'open'
+  }));
+
   const lines = (...l: (string | null | undefined)[]) => l.filter((x): x is string => !!x);
   return {
+    bags,
     beans: lines(
       `${open.length} open · ${beans.length - open.length} finished`,
       freshest !== null ? `Freshest: ${plural(freshest, 'day')}` : null
