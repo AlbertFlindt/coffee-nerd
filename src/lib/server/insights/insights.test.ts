@@ -191,7 +191,8 @@ describe('loadInsights', () => {
         { label: 'Days', value: '1' },
         { label: 'To dial in', value: '1 shot' },
         { label: 'Roast age', value: expect.stringMatching(/days?$/) },
-        { label: 'Shot time', value: '28 ± 0.0 s' },
+        { label: 'Shot time', value: '28 s' },
+        { label: '± spread', value: '0.0 s' },
         { label: 'Ratio', value: '1 : 2.0' },
         { label: 'Average score', value: '7' }
       ]

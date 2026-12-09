@@ -36,7 +36,7 @@
   {label}
   {spacing}
   gridTop={6}
-  plotLeft={plotLeft ?? (chart.unit ? 86 : 53)}
+  plotLeft={plotLeft ?? (chart.unit ? 92 : 80)}
   plotRight={50}
   rightSize={12}
 >

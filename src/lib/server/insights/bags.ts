@@ -60,11 +60,12 @@ export const bagReport: InsightDefinition = {
       { label: 'To dial in', value: count(settle, 'shot') },
       { label: 'Roast age', value: roastAge(first.roastAgeDays, last.roastAgeDays) }
     ];
+    // The time and its spread are two numbers side by side, so neither breaks across lines.
     if (times.length >= 2)
-      tiles.push({
-        label: 'Shot time',
-        value: `${statText(mean(times)!)} ± ${decimalText(standardDeviation(times)!)} s`
-      });
+      tiles.push(
+        { label: 'Shot time', value: `${statText(mean(times)!)} s` },
+        { label: '± spread', value: `${decimalText(standardDeviation(times)!)} s` }
+      );
     if (ratios.length > 0) tiles.push({ label: 'Ratio', value: ratioText(mean(ratios)!) });
     if (scores.length > 0) tiles.push({ label: 'Average score', value: statText(mean(scores)!) });
     return {
