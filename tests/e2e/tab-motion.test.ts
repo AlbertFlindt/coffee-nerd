@@ -1,5 +1,7 @@
+import Database from 'better-sqlite3';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fixClock } from './clock';
+import { seededDatabase } from './installations';
 
 // Motion and feel on the reference seed: screens cross-fade (View Transitions) with the tab bar in
 // place, a −/+ rolls its number in and buzzes, Home's graph chips fade where more chips wait, and a
@@ -87,6 +89,10 @@ test('a −/+ rolls in one number and buzzes once per tap', async () => {
 });
 
 test('a line of bean numbers that wraps starts without a dot', async () => {
+  // A bag weight adds "250 g left", a third number, so the line has two dots to wrap between.
+  const db = new Database(seededDatabase(import.meta.url));
+  db.prepare('update bean set bag_weight = 250000').run();
+  db.close();
   await page.goto('/library/beans');
   // On the seed every line fits; narrow them so the numbers wrap.
   await page
@@ -115,9 +121,9 @@ test('the roast-age block is as tall on a card without an origin line', async ()
   await page.goto('/library/beans');
   // A copy of the first card without its origin line stands in for a bean without one.
   const heights = await page.evaluate(() => {
-    const card = document.querySelector('a.card')!;
+    const card = document.querySelector('a.row')!;
     const bare = card.cloneNode(true) as HTMLElement;
-    bare.querySelector('.origin')?.remove();
+    bare.querySelector('.line')?.remove();
     card.before(bare);
     return [...document.querySelectorAll('.age')].map((a) => a.getBoundingClientRect().height);
   });

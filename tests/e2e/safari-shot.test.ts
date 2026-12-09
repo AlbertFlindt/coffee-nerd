@@ -56,7 +56,7 @@ test('the shot is in the Journal and opens', async () => {
   await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
   await expectNoPageScroll();
   await page.getByRole('main').getByRole('link').first().click();
-  await expect(page.getByRole('heading', { name: 'Shot', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/journal\/[^/?]+(\?.*)?$/);
   await expect(page.getByRole('region', { name: 'Core values' })).toContainText('1.7');
 });
 
@@ -64,7 +64,7 @@ test('the shot is edited and deleted again', async () => {
   await page.getByRole('link', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Time plus 1 second' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Shot', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/journal\/[^/?]+(\?.*)?$/);
   await expect(page.getByRole('region', { name: 'Core values' })).toContainText('29');
   await page.getByRole('link', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Delete shot' }).click();

@@ -70,16 +70,14 @@
               <span class="about">
                 <span class="name">{bean.name}</span>
                 {#if bean.origin}<span class="line">{bean.origin}</span>{/if}
-                <span class="line"
-                  >{[
-                    `${bean.recipes} ${bean.recipes === 1 ? 'recipe' : 'recipes'}`,
-                    `${bean.shots} ${bean.shots === 1 ? 'shot' : 'shots'}`,
-                    bean.gramsLeft,
-                    bean.finishedOn
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}</span
-                >
+                <!-- The numbers are separated by dots; a line that wraps starts without one. -->
+                <span class="line numbers">
+                  {#each [`${bean.recipes} ${bean.recipes === 1 ? 'recipe' : 'recipes'}`, `${bean.shots} ${bean.shots === 1 ? 'shot' : 'shots'}`, bean.gramsLeft, bean.finishedOn].filter(Boolean) as part, i (i)}
+                    <span
+                      >{#if i > 0}<span class="dot" aria-hidden="true">·</span>{/if}{part}</span
+                    >
+                  {/each}
+                </span>
               </span>
               {#if bean.best}
                 <span class="best" aria-label="Best {bean.best} {bean.spread ?? ''}">
@@ -207,6 +205,24 @@
     font-size: 13px;
     line-height: 1.35;
     color: var(--ink-muted);
+  }
+
+  /* A dot sits in the gap before its number, so a line's first number shows none. */
+  .numbers {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .numbers > span {
+    position: relative;
+  }
+
+  .dot {
+    position: absolute;
+    left: calc(var(--space-2) * -1 - 2px);
   }
 
   .best {

@@ -71,7 +71,7 @@ test('an espresso and then a pour over are logged with the bean on Home', async 
 test('HomePourOver: Home follows the method brewed last and shows its water', async () => {
   const last = page.getByRole('link', { name: /Last shot/ });
   await expect(last).toContainText('Water');
-  await expect(last).toContainText('250 g');
+  await expect(last).toContainText(/250\s*g/);
   await expect(last).toContainText('1 : 16.7');
   await expect(last).not.toContainText('Out');
   await expectNoPageScroll();
@@ -81,19 +81,19 @@ test('HomePourOver: Home follows the method brewed last and shows its water', as
 test('JournalPourOver: the row names the method and its water', async () => {
   await page.goto('/journal');
   const row = page.locator('a[href^="/journal/0"]').first();
-  await expect(row).toContainText(/Pour over · [\d.]+ · 15\.0 → 250 g · 185 s/);
+  // The group names the method; the row has the water where espresso's out is.
+  await expect(page.locator('.cn-group__sub', { hasText: 'Pour over' }).first()).toBeVisible();
+  await expect(row).toContainText(/15\.0\s*in g\s*250\s*water g\s*185\s*s\s*time/);
   await screenshot('JournalPourOver');
   await row.click();
   const tiles = page.getByRole('region', { name: 'Core values' });
   await expect(tiles).toContainText('Water');
   await expect(tiles).toContainText('250');
   await expect(tiles).not.toContainText('Yield');
-  await expect(tiles).toContainText('185 s');
-  await expect(page.getByText('Ratio 1 : 16.7')).toBeVisible();
+  await expect(tiles).toContainText(/185\s*s/);
+  await expect(tiles).toContainText('ratio 1 : 16.7');
   // Its recipe is new among pour overs; the espresso before it is not compared.
-  await expect(page.getByRole('region', { name: 'Bean and setup' }).locator('.cn-tag')).toHaveText(
-    'New recipe'
-  );
+  await expect(tiles.locator('.cn-tag')).toHaveText('New recipe');
   await expectNoPageScroll();
   await screenshot('ShotPourOver');
 });

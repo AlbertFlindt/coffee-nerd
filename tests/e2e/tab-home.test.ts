@@ -55,13 +55,14 @@ function sql<T = unknown>(query: string, ...params: unknown[]): T {
 }
 
 const lastShot = () => page.getByRole('region', { name: 'Last shot' });
-const best = () => page.getByRole('region', { name: 'Best recipe for this bean' });
-const numbers = () => page.getByRole('region', { name: 'Quick numbers' });
+// "Your best" sits in the last shot's card and opens the bean page.
+const best = () => lastShot().getByRole('link', { name: /^Your best/ });
+const week = () => page.getByRole('region', { name: 'This week' });
 const pill = () => page.getByRole('button', { name: /, choose another bean$/ });
 const openCount = () =>
   sql<{ n: number }>("select count(*) as n from bean where status = 'open'").n;
 
-test('Home: banner, bean pill, last shot, quick numbers and best recipe', async () => {
+test('Home: banner, bean pill, last shot with your best, this week and the graphs', async () => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Coffee Nerd', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
@@ -69,22 +70,22 @@ test('Home: banner, bean pill, last shot, quick numbers and best recipe', async 
   await expect(page.getByText(`${openCount()} open`, { exact: true })).toBeVisible();
   await expect(lastShot()).toContainText(/Today \d\d:\d\d/);
   // What was not entered is left out; grind and dose always are.
-  await expect(lastShot()).toContainText(/Grind \d\.\d/);
-  await expect(lastShot()).toContainText(/In \d+\.\d g/);
+  await expect(lastShot()).toContainText(/Grind\s*\d\.\d/);
+  await expect(lastShot()).toContainText(/In\s*\d+\.\d\s*g/);
   await expect(lastShot().locator('.cn-tag')).toHaveText(/^(Recipe reused \d+x|New recipe)$/);
-  await expect(numbers()).toContainText(/Bean freshness\s*\d+ days\s*since roast/);
   // This bean's shots since Monday, their average and how many are rated.
-  await expect(numbers()).toContainText(/This week\s*\d+ shots?/);
-  // The best recipe's score as on the Beans pages.
-  await expect(best()).toContainText(/^Best recipe for this bean\s*\d+(\.\d)? \/ 10/);
-  await expect(best()).toContainText(/Grind \d\.\d · \d+\.\d g/);
-  await expect(best()).toContainText(/Reused \d+x|Tried once/);
+  await expect(week()).toContainText(/This week\s*\d+ shots?/);
+  await expect(week()).toContainText(/Average\s*(\d+\.\d|–)/);
+  // The best recipe's score and spread as on the Beans pages.
+  await expect(best()).toHaveText(/^Your best · \d+(\.\d)? (± \d+\.\d|\d+ rated)$/);
   // The graph chips, Dial-in first: the score of the last rated shots, oldest first.
   const graph = page.getByRole('region', { name: 'Graphs' });
   await expect(graph).toContainText(/Score per shot · last \d+ rated shots/);
   await expect(graph.getByRole('img', { name: /^Score per shot, oldest first: / })).toBeVisible();
   await expect(graph).toContainText('Last shot');
-  await expect(graph).toContainText('New recipe');
+  // The key names a recipe change only when one is drawn.
+  const changes = await graph.locator('line.recipe').count();
+  await expect(graph.getByText('New recipe', { exact: true })).toHaveCount(changes ? 1 : 0);
   await expect(graph.getByRole('tab')).toHaveText([
     'Dial-in',
     'Time vs. yield',
@@ -117,6 +118,7 @@ test('with more rated shots, recipe changes are marked on the graph', async () =
     await page.reload();
     const graph = page.getByRole('region', { name: 'Graphs' });
     await expect(graph.getByRole('img', { name: /a new recipe at shot \d+/ })).toBeVisible();
+    await expect(graph.getByText('New recipe', { exact: true })).toBeVisible();
     // Tapping a point shows its score.
     const point = graph.getByRole('button', { name: /^Shot \d+ of \d+, score \d+$/ }).last();
     const score = (await point.getAttribute('aria-label'))!.match(/score (\d+)$/)![1];
@@ -150,14 +152,16 @@ test('on a shorter screen the graph gives up height, and Home still fits', async
 });
 
 test('the last shot opens its detail, and Back returns to Home', async () => {
-  await lastShot().getByRole('link').click();
-  await expect(page.getByRole('heading', { name: 'Shot', level: 1 })).toBeVisible();
+  await lastShot()
+    .getByRole('link', { name: /^Last shot/ })
+    .click();
+  await expect(page).toHaveURL(/\/journal\/[^/?]+(\?.*)?$/);
   await page.getByRole('link', { name: 'Back to Home' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee Nerd', level: 1 })).toBeVisible();
 });
 
 test('the best recipe opens the bean page', async () => {
-  await best().getByRole('link').click();
+  await best().click();
   await expect(page.getByRole('heading', { name: 'Guji Hambela', level: 1 })).toBeVisible();
   await page.goto('/');
 });
@@ -175,7 +179,7 @@ test('an unrated last shot has a Rate block that saves its score', async () => {
     const sheet = page.getByRole('region', { name: 'Rate the shot' });
     await sheet.getByRole('radio', { name: '6', exact: true }).click();
     await expect(sheet).toBeHidden();
-    await expect(lastShot()).toContainText('6score');
+    await expect(lastShot().getByLabel('Score 6 of 10')).toBeVisible();
     await expect(rate).toBeHidden();
   } finally {
     sql('update shot set score = ? where id = ?', shot.score, shot.id);
@@ -207,9 +211,9 @@ test('switching the bean on Home changes every card and the bean "+" starts from
     await expect(pill()).toHaveText('Huila Pink Bourbon · Washed');
     // A bean without shots keeps the layout, with plain lines.
     await expect(lastShot()).toContainText('No shots yet');
-    await expect(numbers()).toContainText(/Bean freshness\s*5 days/);
-    await expect(numbers()).toContainText(/This week\s*0 shots\s*No shots yet/);
-    await expect(best()).toContainText('No shots yet');
+    await expect(week()).toContainText(/This week\s*0 shots/);
+    await expect(week()).toContainText('No shots yet');
+    await expect(best()).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Graphs' })).toContainText('No shots yet');
     await expectNoPageScroll();
     await screenshot('HomeNoShots');
@@ -343,10 +347,12 @@ test('"+" on the Journal returns there, with Back and with "Save shot"', async (
 
 test('a shot opened from Home still returns to Home after Edit and "Save changes"', async () => {
   await page.goto('/');
-  await lastShot().getByRole('link').click();
+  await lastShot()
+    .getByRole('link', { name: /^Last shot/ })
+    .click();
   await page.getByRole('link', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Shot', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/journal\/[^/?]+(\?.*)?$/);
   await page.getByRole('link', { name: 'Back to Home' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee Nerd', level: 1 })).toBeVisible();
 });

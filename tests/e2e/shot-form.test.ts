@@ -321,8 +321,10 @@ test('MoreTasting: the Tasting sheet, balance first', async () => {
 test('BrewNext: a recipe marked Brew next is where "+" starts, until cleared', async () => {
   // The mark is set with the recipe's button on the bean detail page.
   await page.goto('/library/beans');
-  await page.locator('.card', { hasText: 'Guji Hambela' }).click();
-  const row = page.locator('.recipe', { hasText: 'Grind 1.5' });
+  await page.getByRole('main').locator('.row:not(.finished)', { hasText: 'Guji Hambela' }).click();
+  const row = page
+    .locator('.recipe')
+    .filter({ has: page.getByRole('button', { name: /^Grind 1\.5 / }) });
   await row.getByRole('button', { name: 'Brew this recipe next' }).click();
   await expect(row.getByRole('button', { name: 'Brewing next. Tap to undo' })).toBeVisible();
   await expect(row).toContainText('Next shot starts here');
@@ -349,9 +351,9 @@ test('the bean card lists the open beans', async () => {
     'true'
   );
   // Each bean with its roaster, so bags with the same name tell apart.
-  await expect(sheet.getByRole('button', { name: /Guji Hambela/ })).toContainText(
-    'Guji Hambela · Nordlys Roasters · Natural ·'
-  );
+  const tile = sheet.getByRole('button', { name: /Guji Hambela/ });
+  for (const text of ['Guji Hambela', 'Nordlys Roasters', 'Natural', 'since roast'])
+    await expect(tile).toContainText(text);
   await page
     .getByRole('button', { name: 'Close bean list' })
     .click({ position: { x: 200, y: 40 } });

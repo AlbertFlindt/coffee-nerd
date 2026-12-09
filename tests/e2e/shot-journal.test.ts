@@ -68,6 +68,9 @@ async function screenshot(name: string) {
 
 const rows = () => page.getByRole('main').getByRole('link');
 
+/** The shot detail's line under the title: when it was brewed and the roast age. */
+const when = () => page.locator('header .when');
+
 test('Journal: every shot, newest first, grouped by day', async () => {
   await page
     .getByRole('navigation', { name: 'Main' })
@@ -80,12 +83,18 @@ test('Journal: every shot, newest first, grouped by day', async () => {
   await expect(days.nth(1)).toHaveText('Yesterday');
   await expect(days).toHaveCount(3);
 
+  // The bean heads its shots; a row has grind, in, out and time as small numbers.
+  await expect(page.locator('.cn-group__sub', { hasText: 'Guji Hambela' }).first()).toBeVisible();
   const first = rows().first();
-  await expect(first).toContainText('Guji Hambela');
-  await expect(first).toContainText(/\d\.\d · \d+\.\d → \d+\.\d g · \d+\.\d s/);
-  await expect(first.locator('.cn-tag')).toHaveText(/^(Recipe reused \d+x|New recipe)$/);
+  await expect(first).toContainText(
+    /\d\.\d\s*grind\s*\d+\.\d\s*in g\s*\d+\.\d\s*out g\s*\d+\.\d\s*s\s*time/
+  );
+  await expect(first.locator('.cn-thread')).toHaveAttribute(
+    'aria-label',
+    /^(New recipe|Recipe brewed before)$/
+  );
   // The oldest shot is its recipe's first.
-  await expect(rows().last().locator('.cn-tag')).toHaveText('New recipe');
+  await expect(rows().last().locator('.cn-thread')).toHaveAttribute('aria-label', 'New recipe');
   // The tab bar; Library opens the Library page, Insights the Insights page.
   const bar = page.getByRole('navigation', { name: 'Main' });
   await expect(bar.getByRole('link', { name: 'Journal' })).toHaveAttribute('aria-current', 'page');
@@ -134,7 +143,7 @@ test('the Rate block opens a score sheet; a tap saves the score', async () => {
   await expect(page.getByRole('button', { name: /^Unrated · / })).toHaveText(
     `Unrated · ${before - 1}`
   );
-  await expect(row).toContainText('6score');
+  await expect(row.locator('.cn-score-tile')).toHaveText('6');
 });
 
 test('the bean filter lists the beans that have shots', async () => {
@@ -171,7 +180,7 @@ test('the bean filter lists the beans that have shots', async () => {
   await expect(recipes).toBeHidden();
   await expect(page).toHaveURL(/[?&]recipe=/);
   await expect(rows()).toHaveCount(1);
-  await expect(rows().first()).toContainText('1.5 · 18.0');
+  await expect(rows().first()).toContainText(/^\s*1\.5\s*grind\s*18\.0\s*in g/);
   await expect(filters.getByRole('button', { name: /^1\.5 · 18\.0 g/ })).toHaveClass(/is-on/);
   await expectNoPageScroll();
   await screenshot('JournalFiltered');
@@ -194,24 +203,22 @@ test('the bean filter lists the beans that have shots', async () => {
 
 test('ShotDetail: tapping a shot opens it', async () => {
   await rows().first().click();
-  await expect(page.getByRole('heading', { name: 'Shot', level: 1 })).toBeVisible();
-  await expect(page.getByText(/^Today \d\d:\d\d$/)).toBeVisible();
-  const card = page.getByRole('region', { name: 'Bean and setup' });
-  await expect(card).toContainText('Guji Hambela');
-  await expect(card).toContainText(/\d+ days? since roast/);
+  // The bean is the title; when it was brewed and the roast age under it.
+  await expect(page.getByRole('heading', { name: 'Guji Hambela', level: 1 })).toBeVisible();
+  await expect(when()).toHaveText(/^Today \d\d:\d\d · \d+ days? since roast$/);
+  const setup = page.getByRole('region', { name: 'Setup' });
   await expect(
-    card.getByText('Lelit Bianca · Timemore 064S · VST · 18 g', { exact: true })
+    setup.getByText('Lelit Bianca · Timemore 064S · VST · 18 g', { exact: true })
   ).toBeVisible();
-  await expect(card).toContainText('93 °C · Flat 9.0 bar');
-  // The brew prep used: the routine, then every step.
+  await expect(setup).toContainText('93 °C · Flat 9.0 bar');
+  // The brew prep used: the routine, then every step as a chain.
+  await expect(setup).toContainText('Brew prep · Daily routine');
   await expect(
-    card.getByText('Daily routine: WDT 20 s · Distributor · Tamp 15 kg · Puck screen', {
-      exact: true
-    })
+    setup.getByText('WDT 20 s → Distributor → Tamp 15 kg → Puck screen', { exact: true })
   ).toBeVisible();
   const values = page.getByRole('region', { name: 'Core values' });
   for (const label of ['Grind', 'Dose', 'Yield', 'Time']) await expect(values).toContainText(label);
-  await expect(page.getByText(/^Ratio 1 : \d\.\d$/)).toBeVisible();
+  await expect(values).toContainText(/ratio 1 : \d\.\d/);
   const taste = page.getByRole('region', { name: 'Taste' });
   // Aftertaste shows because this shot has one.
   for (const label of ['Balance', 'Body', 'Sweetness', 'Aftertaste'])
@@ -219,14 +226,13 @@ test('ShotDetail: tapping a shot opens it', async () => {
   await expect(taste).toContainText('Slightly sour');
   await expect(taste.getByRole('list', { name: 'Flavor notes' })).toContainText('Dark chocolate');
   // Against the recipe's other shots; the count includes this one.
-  const reused = Number((await card.locator('.cn-tag').textContent())!.match(/\d+/)?.[0] ?? 0);
+  const reused = Number((await values.locator('.cn-tag').textContent())!.match(/\d+/)?.[0] ?? 0);
   const compared = page.getByRole('region', { name: 'Compared with this recipe' });
   await expect(compared).toContainText(`${reused + 1} shots`);
   await expect(compared).toContainText(/Time\s*\d+\.\d s/);
-  await expect(compared).toContainText(/vs μ \d+\.\d s/);
+  await expect(compared).toContainText(/\d+\.\d s μ \d+\.\d/);
   await expect(compared).toContainText(/Within normal range|\d\.\dσ (faster|slower) than usual/);
   await expect(compared).toContainText(/Score\s*7/);
-  await expect(page.getByRole('region', { name: 'Notes' })).toContainText('Notes · just for you');
   await expectNoPageScroll();
   await screenshot('ShotDetail');
 });
@@ -238,7 +244,7 @@ test('back returns to the Journal', async () => {
 
 test('Edit opens the shot form on the shot; "Save changes" returns to it', async () => {
   await rows().first().click();
-  const brewed = await page.getByText(/^Today \d\d:\d\d$/).textContent();
+  const brewed = await when().textContent();
   await page.getByRole('link', { name: 'Edit' }).click();
   await expect(page.getByRole('heading', { name: 'Edit shot' })).toBeVisible();
   // The shot's own taste stays (only a new shot's taste starts empty).
@@ -250,13 +256,19 @@ test('Edit opens the shot form on the shot; "Save changes" returns to it', async
   await screenshot('EditShot');
   await page.getByRole('button', { name: 'Save changes' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Shot', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Guji Hambela', level: 1 })).toBeVisible();
   // The brewing time stays as it was.
-  await expect(page.getByText(/^Today \d\d:\d\d$/)).toHaveText(brewed!);
+  await expect(when()).toHaveText(brewed!);
   const values = page.getByRole('region', { name: 'Core values' });
   await expect(values).toContainText('1.5');
   await expect(page.getByRole('region', { name: 'Taste' })).toContainText('Dark chocolate');
-  await expect(page.getByRole('region', { name: 'Notes' })).toContainText('Ran fast');
+  // The notes open in a sheet, so the screen fits.
+  await page.getByRole('button', { name: 'Notes ›' }).click();
+  const notes = page.getByRole('region', { name: 'Notes' });
+  await expect(notes).toContainText('Notes · just for you');
+  await expect(notes).toContainText('Ran fast');
+  await page.getByRole('button', { name: 'Close notes' }).click({ position: { x: 200, y: 40 } });
+  await expect(notes).toBeHidden();
 });
 
 test('editing, another bean keeps the values entered', async () => {
@@ -287,7 +299,7 @@ test('editing, another bean keeps the values entered', async () => {
   // The new bean has no shots before this one: a new recipe.
   await expect(page.locator('.cn-tag')).toHaveText('New recipe');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('region', { name: 'Bean and setup' })).toContainText('Kiambu AA');
+  await expect(page.getByRole('heading', { name: 'Kiambu AA', level: 1 })).toBeVisible();
 });
 
 test('a shot is deleted from the edit form, after a confirmation', async () => {

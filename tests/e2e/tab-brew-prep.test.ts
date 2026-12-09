@@ -45,10 +45,13 @@ test('BrewPrep: routines with their flow, "In use", and your steps', async () =>
   await expect(page.getByRole('heading', { name: 'Brew prep', level: 1 })).toBeVisible();
   const daily = page.getByRole('link', { name: /^Daily routine/ });
   await expect(daily).toContainText('In use');
+  // The flow names each step with the value it starts at.
   await expect(
-    daily.getByLabel('WDT, then Distributor, then Tamp, then Puck screen')
+    daily.getByLabel('WDT 20 s, then Distributor, then Tamp 15 kg, then Puck screen')
   ).toBeVisible();
-  await expect(daily).toContainText(/\d+ shots · average score \d\.\d/);
+  // The routine in use is the hero: its numbers as metrics.
+  await expect(daily).toHaveClass(/cn-hero/);
+  await expect(daily).toContainText(/\d+\s*shots\s*\d\.\d\s*average/);
   await expect(page.getByRole('button', { name: 'WDT · seconds' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tamp · kg' })).toBeVisible();
   await expectNoPageScroll();
@@ -238,7 +241,9 @@ test('build a routine, set a value, reorder, and add a new step on the way', asy
   await expect(ask).toBeHidden();
   await expect(page).toHaveURL(/\/library\/brew-prep$/);
   await expect(
-    page.getByRole('link', { name: /^Light roast/ }).getByLabel('Tamp, then WDT, then Paper filter')
+    page
+      .getByRole('link', { name: /^Light roast/ })
+      .getByLabel(/^Tamp( [^,]+)?, then WDT 22 s, then Paper filter$/)
   ).toBeVisible();
   // Screen 50: a routine no shot used says so.
   await expect(page.getByRole('link', { name: /^Light roast/ })).toContainText(

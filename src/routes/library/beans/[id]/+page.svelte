@@ -64,7 +64,7 @@
         {/each}
       </div>
     </div>
-    <div class="cn-metrics cn-metrics--4" aria-label="Numbers">
+    <section class="cn-metrics cn-metrics--4" aria-label="Numbers">
       {#if bean.best}
         <Metric label="Best" value={bean.best} />
         <Metric
@@ -72,12 +72,13 @@
           value={bean.spread?.replace(/^± | rated$/g, '') ?? '–'}
         />
       {:else}
-        <Metric label="Best" value="–" />
-        <Metric label="± spread" value="–" />
+        <span class="cn-metric unrated"
+          ><span class="cn-metric__label">Best</span><span class="none">Not rated yet</span></span
+        >
       {/if}
       <Metric label="Recipes" value={String(bean.recipeCount)} />
       <Metric label="Shots" value={String(bean.shotCount)} />
-    </div>
+    </section>
   </section>
 
   <div class="list-head">
@@ -279,6 +280,17 @@
   .lines .first {
     color: var(--ink);
     font-weight: 600;
+  }
+
+  /* Without a rated shot, Best takes the spread's place too. */
+  .unrated {
+    grid-column: span 2;
+  }
+
+  .none {
+    font-size: 14px;
+    line-height: 28px;
+    color: var(--ink-muted);
   }
 
   .list-head {

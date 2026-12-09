@@ -317,10 +317,11 @@
 
 {#if notesOpen && shot.notes}
   <BottomSheet label="Notes" closeLabel="Close notes" short onclose={() => (notesOpen = false)}>
-    <section class="notes" aria-label="Notes">
+    <!-- The sheet is the "Notes" region. -->
+    <div class="notes">
       <span class="notes-label">Notes · just for you</span>
       <span class="notes-text">{shot.notes}</span>
-    </section>
+    </div>
   </BottomSheet>
 {/if}
 

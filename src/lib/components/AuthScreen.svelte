@@ -99,16 +99,24 @@
     color: var(--ink-soft);
   }
 
+  /* A little less inside than other heroes, so a choice like "Restore backup" keeps one line. */
   .body {
     flex: none;
+    padding: var(--space-4);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
   }
 
-  /* On the hero the fields sit one step darker. */
-  .body :global(.field) {
+  /* On the hero the fields and choices sit one step darker. */
+  .body :global(.field),
+  .body :global(.cn-seg) {
     background: var(--bg);
+  }
+
+  /* Each choice keeps one line ("Restore backup"): no padding beyond its column. */
+  .body :global(.cn-seg button) {
+    padding: 0;
   }
 
   .spacer {
