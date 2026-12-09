@@ -235,6 +235,19 @@ describe('loadJournal', () => {
     expect(onlyB.shots.map((s) => s.grind)).toEqual([1500]);
   });
 
+  it('the recipe filter marks the best recipe, not the one lucky shot', () => {
+    const taste = (score: number) => ({ ...shotAt(0).taste!, score });
+    [8, 9, 8, 9].forEach((score, i) => save(shotAt(T0 - (10 - i) * DAY, { taste: taste(score) }))); // steady
+    save(shotAt(T0 - 5 * DAY, { grind: 1500, taste: taste(5) })); // poor
+    save(shotAt(T0 - 2 * DAY, { grind: 1400, taste: taste(9) })); // lucky
+    const guji = loadJournal(db, ids.userId, { beanId: ids.beanId }, T0);
+    expect(guji.recipes.map((r) => [r.label, r.best])).toEqual([
+      ['1.4 · 18.0 g · Daily routine · 1 shot', false],
+      ['1.5 · 18.0 g · Daily routine · 1 shot', false],
+      ['1.6 · 18.0 g · Daily routine · 4 shots', true]
+    ]);
+  });
+
   it('recipes that differ only in setup say which value tells them apart', () => {
     const at94 = shotAt(T0 - 2 * DAY);
     at94.setup.features = {

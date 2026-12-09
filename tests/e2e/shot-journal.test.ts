@@ -160,9 +160,11 @@ test('the bean filter lists the beans that have shots', async () => {
   const filters = page.getByRole('group', { name: 'Filters' });
   await filters.getByRole('button', { name: 'Any recipe' }).click();
   const recipes = page.getByRole('region', { name: 'Choose a recipe' });
+  // The bean's best recipe is marked "Best"; the one shot at 1.5 is not.
   await expect(
-    recipes.getByRole('button', { name: /^1\.6 · 18\.0 g · Daily routine · \d+ shots$/ })
+    recipes.getByRole('button', { name: /^1\.6 · 18\.0 g · Daily routine · \d+ shots Best$/ })
   ).toBeVisible();
+  await screenshot('JournalRecipes');
   await recipes.getByRole('button', { name: '1.5 · 18.0 g · Daily routine · 1 shot' }).click();
   await expect(recipes).toBeHidden();
   await expect(page).toHaveURL(/[?&]recipe=/);

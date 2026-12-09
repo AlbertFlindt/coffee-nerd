@@ -36,6 +36,12 @@ Milestone 3.0 on the way: more ways to brew.
   `/api/v1/summary` answers with the bean on Home, its grams left and your last shot.
 
 ### Changed
+- **The best recipe needs more than one lucky shot.** A recipe now ranks by its average less how
+  unsure that average still is, so many good shots beat one great one, and a steady recipe beats
+  one that swings. The bean page shows each recipe's average and spread ("7.0 ± 1.0") instead of
+  its single best shot, a recipe with one or two shots above the best reads "Looks promising, brew
+  it again to be sure", and the Journal's recipe filter marks the best recipe "Best". Home and a
+  re-buy's first shot follow the same rule.
 - **Smoother to use.** Screens fade into each other with the tab bar standing still, a −/+ rolls
   its new number in and gives a short buzz on Android, Save buzzes once, and graph lines draw
   themselves in. Asking your phone for reduced motion turns the movement off.

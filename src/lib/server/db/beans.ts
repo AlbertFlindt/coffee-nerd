@@ -12,7 +12,7 @@ import {
   roastAgeDays
 } from '../../domain/bean';
 import { aboutLines, recipeHistory, recipeRowDetail, recipeTitle } from '../../domain/bean-detail';
-import { bestRecipe, rankRecipes } from '../../domain/best-recipe';
+import { bestRecipe, promisingRecipes, rankRecipes, recipeScore } from '../../domain/best-recipe';
 import type { GrinderSpec } from '../../domain/schemas';
 import { setupSummary } from '../../domain/shot-form';
 import type { BeanFormValues as BeanForm } from '../../domain/bean-form';
@@ -271,8 +271,10 @@ export type BeanDetail = {
     /** "Preinfusion 4 s · 93 °C · avg 28.0 s". */
     detail: string;
     history: { text: string; reused: boolean };
-    /** The recipe's highest single score, "8 best"; null when none is rated. */
-    best: number | null;
+    /** The average and spread of its rated shots ("8.4", "± 0.3"); null when none is rated. */
+    score: { average: string; note: string } | null;
+    /** One or two rated shots above the best recipe's average: worth brewing again. */
+    promising: boolean;
     /** Marked Brew next. */
     marked: boolean;
   }[];
@@ -318,6 +320,7 @@ export function loadBeanDetail(
   const ofRecipe = (id: string) => shots.filter((s) => s.recipeId === id);
   const byRecipe = recipes.map((r) => ({ recipeId: r.id, shots: ofRecipe(r.id) }));
   const order = rankRecipes(byRecipe);
+  const promising = new Set(promisingRecipes(byRecipe));
   const today = localDate(now, settings.timeZone);
   // The rows name the temperature only when the bean's recipes do not all share it.
   // Compared as the rows would show them, not as stored (label or key order do not count).
@@ -342,7 +345,6 @@ export function loadBeanDetail(
     recipes: order.map((id) => {
       const r = recipes.find((x) => x.id === id)!;
       const its = ofRecipe(id);
-      const scores = its.flatMap((s) => (s.score === null ? [] : [s.score]));
       const brewer = gearOf.get(r.machineId);
       const grinder = gearOf.get(r.grinderId)?.spec as GrinderSpec | undefined;
       return {
@@ -363,7 +365,8 @@ export function loadBeanDetail(
           settings.timeStep
         ),
         history: recipeHistory(its.length),
-        best: scores.length > 0 ? Math.max(...scores) : null,
+        score: recipeScore(its),
+        promising: promising.has(id),
         marked: marked === id
       };
     })

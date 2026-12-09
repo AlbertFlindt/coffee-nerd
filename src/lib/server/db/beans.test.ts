@@ -296,15 +296,31 @@ describe('loadBeanDetail', () => {
         // Both recipes are brewed at 93 °C, so the rows leave it out.
         detail: 'Preinfusion 4 s · Low bar start 5 s · avg 28.0 s',
         history: { text: 'Reused 1x', reused: true },
-        best: 9,
+        // The average and spread of the rated 7 and 9, not the highest single score.
+        score: { average: '8.0', note: '± 1.4' },
+        promising: false,
         marked: false
       },
       {
         title: 'Grind 1.5 · 18.0 g',
         history: { text: 'Tried once', reused: false },
-        best: null,
+        score: null,
+        promising: false,
         marked: false
       }
+    ]);
+  });
+
+  it('one lucky shot neither leads the recipes nor is the best score: it looks promising', () => {
+    [8, 9, 8, 9].forEach((score, i) => shot(T0 - (10 - i) * DAY, { taste: taste(score) }));
+    shot(T0 - 5 * DAY, { taste: taste(5), grind: 1500 });
+    shot(T0 - 2 * DAY, { taste: taste(9), grind: 1400 });
+    const detail = loadBeanDetail(db, ids.userId, ids.beanId, T0)!;
+    expect(detail.best).toBe('8.5');
+    expect(detail.recipes.map((r) => [r.title, r.score, r.promising])).toEqual([
+      ['Grind 1.6 · 18.0 g → 36.0 g', { average: '8.5', note: '± 0.6' }, false],
+      ['Grind 1.4 · 18.0 g → 36.0 g', { average: '9', note: '1 rated' }, true],
+      ['Grind 1.5 · 18.0 g → 36.0 g', { average: '5', note: '1 rated' }, false]
     ]);
   });
 
