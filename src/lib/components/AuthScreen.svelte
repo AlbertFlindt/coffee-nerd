@@ -37,7 +37,8 @@
     <p class="cn-type-body tagline">Data that backs up the home barista</p>
   </div>
 
-  <div class="body">
+  <!-- The form is the screen's HeroCard, under the logo. -->
+  <div class="body cn-hero">
     <hgroup>
       <h1 class="cn-type-title">{title}</h1>
       <p class="cn-type-body intro">{intro}</p>
@@ -48,6 +49,7 @@
       </div>
     {/if}
   </div>
+  <div class="spacer"></div>
 
   <div class="bottom">
     {#if error}
@@ -75,7 +77,7 @@
     flex-direction: column;
     align-items: center;
     gap: var(--space-2);
-    padding: 56px 0 40px;
+    padding: 48px 0 32px;
     text-align: center;
   }
 
@@ -98,10 +100,20 @@
   }
 
   .body {
-    flex: 1;
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  /* On the hero the fields sit one step darker. */
+  .body :global(.field) {
+    background: var(--bg);
+  }
+
+  .spacer {
+    flex: 1;
+    min-height: var(--space-5);
   }
 
   hgroup {
