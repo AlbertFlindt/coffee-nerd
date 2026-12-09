@@ -15,6 +15,7 @@
   import type { FeatureDefinition, FeatureValue, PrepStepSetting } from '../domain/schemas';
   import type { RoutineNow } from '../domain/prefill';
   import type { SetupChanges } from '../domain/shot-form';
+  import { decimalsFor, formatQuantity } from '../domain/units';
 
   let {
     shot = $bindable(),
@@ -163,6 +164,22 @@
     const change = changes.steps[index];
     return change ? { delta: change.delta, pressureDelta: null, switched: null } : undefined;
   };
+
+  /** "20 s", "15 kg" or an option's label; nothing for a step without a setting or value. */
+  function stepValue(step: { stepId: string; value?: unknown }): string | null {
+    const setting = stepSettings[step.stepId];
+    if (setting?.kind === 'choice')
+      return setting.options.find((o) => o.id === step.value)?.label ?? null;
+    if (
+      (setting?.kind === 'number' || setting?.kind === 'seconds') &&
+      typeof step.value === 'number'
+    )
+      return formatQuantity(step.value, {
+        decimals: decimalsFor(step.value, setting.step),
+        unit: setting.kind === 'number' ? setting.unit : 's'
+      });
+    return null;
+  }
 
   const routineName = $derived(shot.setup.routine?.name ?? 'No brew prep');
 
@@ -340,9 +357,14 @@
           >
             <span class="prep-text">
               <span class="strong">Brew prep <span class="soft">· {routineName}</span></span>
+              <!-- The routine's steps as a chain, each with its value in amber (your input). -->
               <span class="flow" class:changed={changes.routine}>
                 {#each shot.setup.routine?.steps ?? [] as step, i (i)}
-                  {#if i > 0}{@render arrow()}{/if}{step.name}
+                  {@const value = stepValue(step)}
+                  {#if i > 0}{@render arrow()}{/if}<span class="step"
+                    >{step.name}{#if value}&nbsp;<em class:changed={!!changes.steps[i]}>{value}</em
+                      >{/if}</span
+                  >
                 {/each}
               </span>
             </span>
@@ -566,12 +588,30 @@
 
   .flow {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    margin-top: 4px;
     font-size: 13px;
     color: var(--ink-muted);
+  }
+
+  .step {
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--bg);
+    color: var(--ink);
+    font-weight: 600;
     white-space: nowrap;
-    overflow: hidden;
+  }
+
+  .step em {
+    font-style: normal;
+    color: var(--amber);
+  }
+
+  .step em.changed {
+    color: var(--sage);
   }
 
   .changed {
