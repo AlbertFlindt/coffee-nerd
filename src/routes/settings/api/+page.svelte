@@ -46,24 +46,15 @@
 
 <main>
   <div class="top">
-    <p class="cn-type-body intro">
-      Home Assistant and other tools can read the bean on Home, its grams left and your last shot.
-      The token reads only your journal and changes nothing.
-    </p>
-    <div class="address">
-      <span class="cn-label">Address</span>
-      <span class="value">{data.address}</span>
-      <span class="cn-caption">Send the token as “Authorization: Bearer” and the token.</span>
-    </div>
     {#if shown}
       <!-- Shown this once: the server keeps only its hash. -->
-      <div class="cn-card added" role="status">
+      <div class="cn-hero added" role="status">
         <span class="cn-label">Your new token</span>
         <p class="token">{shown}</p>
         <p class="line">It is shown only this once. A token made before it no longer works.</p>
       </div>
     {:else if data.token}
-      <div class="cn-card added">
+      <div class="cn-hero added">
         <span class="cn-label">Your token</span>
         <p class="line">
           Made {when(data.token.createdAt)} · {data.token.lastUsedAt === null
@@ -74,6 +65,26 @@
     {:else if form && 'revoked' in form}
       <p class="line" role="status">Token revoked: nothing can read your journal with it.</p>
     {/if}
+    <p class="cn-type-body intro">
+      Home Assistant and other tools can read the bean on Home, its grams left and your last shot.
+      The token reads only your journal and changes nothing.
+    </p>
+    <!-- What it can read, as fields (docs/SPEC.md, the summary endpoint). -->
+    <div class="cn-fields">
+      <div class="cn-field">
+        <span class="cn-field__label">Bean on Home</span>
+        <span class="cn-field__value">Name, roaster, roast age, grams left, shots</span>
+      </div>
+      <div class="cn-field">
+        <span class="cn-field__label">Last shot</span>
+        <span class="cn-field__value">Bean, method, grind, dose, yield, time, score</span>
+      </div>
+      <div class="cn-field cn-field--wide address">
+        <span class="cn-field__label">Address</span>
+        <span class="cn-field__value value">{data.address}</span>
+        <span class="cn-caption">Send the token as “Authorization: Bearer” and the token.</span>
+      </div>
+    </div>
   </div>
 
   <div class="bottom">
