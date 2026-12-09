@@ -11,7 +11,7 @@ import {
   originLine,
   roastAgeDays
 } from '../../domain/bean';
-import { aboutLines, recipeHistory, recipeRowDetail, recipeTitle } from '../../domain/bean-detail';
+import { aboutLines, recipeHistory, recipeTitle, recipeValues } from '../../domain/bean-detail';
 import { bestRecipe, promisingRecipes, rankRecipes, recipeScore } from '../../domain/best-recipe';
 import { shortDate } from '../../domain/insights';
 import type { GrinderSpec } from '../../domain/schemas';
@@ -272,6 +272,8 @@ export type BeanDetail = {
   roaster: boolean;
   /** The best score as shown; null when no shot is rated. */
   best: string | null;
+  /** Beside the best score: "± 1.4", or "1 rated". */
+  spread: string | null;
   recipeCount: number;
   shotCount: number;
   /** Best first. */
@@ -279,7 +281,9 @@ export type BeanDetail = {
     id: string;
     /** "Grind 1.6 · 18.0 g → 36.0 g". */
     title: string;
-    /** "Preinfusion 4 s · 93 °C · avg 28.0 s". */
+    /** Grind, in, out and the average time, as small Metrics. */
+    values: { label: string; value: string; unit: string | null }[];
+    /** The setup: "Preinfusion 4 s · 93 °C". */
     detail: string;
     history: { text: string; reused: boolean };
     /** The average and spread of its rated shots ("8.4", "± 0.3"); null when none is rated. */
@@ -342,6 +346,7 @@ export function loadBeanDetail(
     })
   );
   const temperature = temperatures.size > 1;
+  const best = bestRecipe(byRecipe);
 
   return {
     id: b.id,
@@ -350,7 +355,8 @@ export function loadBeanDetail(
     roastAgeDays: roastAgeDays(b.roastDate, now, settings.timeZone),
     about: aboutLines(b, today),
     roaster: b.roaster !== null,
-    best: bestScoreText(bestRecipe(byRecipe)),
+    best: bestScoreText(best),
+    spread: best ? (recipeScore(ofRecipe(best.recipeId))?.note ?? null) : null,
     recipeCount: recipes.length,
     shotCount: shots.length,
     recipes: order.map((id) => {
@@ -358,23 +364,24 @@ export function loadBeanDetail(
       const its = ofRecipe(id);
       const brewer = gearOf.get(r.machineId);
       const grinder = gearOf.get(r.grinderId)?.spec as GrinderSpec | undefined;
+      const steps = {
+        grind: grinder?.dial.step ?? 100,
+        dose: settings.doseStep,
+        yield: settings.yieldStep,
+        time: settings.timeStep
+      };
+      const core = { grind: r.grind, dose: r.dose, yield: its[0]?.yield ?? null };
       return {
         id,
-        title: recipeTitle(
-          { grind: r.grind, dose: r.dose, yield: its[0]?.yield ?? null },
-          {
-            grind: grinder?.dial.step ?? 100,
-            dose: settings.doseStep,
-            yield: settings.yieldStep
-          }
-        ),
-        detail: recipeRowDetail(
-          setupSummary(r.setup, brewer ? brewerFeatures(brewer.kind, brewer.spec) : [], {
-            temperature
-          }),
+        title: recipeTitle(core, steps),
+        values: recipeValues(
+          core,
           its.map((s) => s.time),
-          settings.timeStep
+          steps
         ),
+        detail: setupSummary(r.setup, brewer ? brewerFeatures(brewer.kind, brewer.spec) : [], {
+          temperature
+        }),
         history: recipeHistory(its.length),
         score: recipeScore(its),
         promising: promising.has(id),

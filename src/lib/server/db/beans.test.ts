@@ -301,6 +301,7 @@ describe('loadBeanDetail', () => {
         'Roasted 5 Sep · Open'
       ],
       best: '8.0',
+      spread: '± 1.4',
       recipeCount: 2,
       shotCount: 3
     });
@@ -308,7 +309,13 @@ describe('loadBeanDetail', () => {
       {
         title: 'Grind 1.6 · 18.0 g → 36.0 g',
         // Both recipes are brewed at 93 °C, so the rows leave it out.
-        detail: 'Preinfusion 4 s · Low bar start 5 s · avg 28.0 s',
+        detail: 'Preinfusion 4 s · Low bar start 5 s',
+        values: [
+          { label: 'grind', value: '1.6' },
+          { label: 'in g', value: '18.0' },
+          { label: 'out g', value: '36.0' },
+          { label: 'time', value: '28.0', unit: 's' }
+        ],
         history: { text: 'Reused 1x', reused: true },
         // The average and spread of the rated 7 and 9, not the highest single score.
         score: { average: '8.0', note: '± 1.4' },
@@ -350,8 +357,8 @@ describe('loadBeanDetail', () => {
       }
     });
     const rows = loadBeanDetail(db, ids.userId, ids.beanId, T0)!.recipes;
-    expect(rows.find((r) => r.id === hot.recipeId)?.detail).toMatch(/· 94 °C ·/);
-    expect(rows.find((r) => r.id !== hot.recipeId)?.detail).toMatch(/· 93 °C ·/);
+    expect(rows.find((r) => r.id === hot.recipeId)?.detail).toMatch(/· 94 °C\b/);
+    expect(rows.find((r) => r.id !== hot.recipeId)?.detail).toMatch(/· 93 °C\b/);
   });
 
   it('the same temperature under another label still counts as shared', () => {
