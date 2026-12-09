@@ -48,7 +48,11 @@ describe('loadGearPage', () => {
       grinder: 'Timemore 064S',
       basket: 'VST · 18 g',
       routine: 'Daily routine',
-      values: 'Dose 18.0 g · Yield 36.0 g · Grind 1.6',
+      values: [
+        { label: 'Dose', value: '18.0', unit: 'g' },
+        { label: 'Yield', value: '36.0', unit: 'g' },
+        { label: 'Grind', value: '1.6', unit: null }
+      ],
       setup: '93 °C · Flat 9.0 bar · Preinfusion 4 s · Low bar start 5 s at 2.0 bar'
     });
     expect(page.machines).toEqual([

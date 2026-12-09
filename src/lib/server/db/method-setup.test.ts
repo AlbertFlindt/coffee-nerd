@@ -329,7 +329,11 @@ describe('the Gear page by brew method', () => {
       machine: 'V60',
       basket: 'Hario paper',
       routine: null,
-      values: 'Dose 16.0 g · Water 260 g · Grind 2.2'
+      values: [
+        { label: 'Dose', value: '16.0', unit: 'g' },
+        { label: 'Water', value: '260', unit: 'g' },
+        { label: 'Grind', value: '2.2', unit: null }
+      ]
     });
     expect(page.groups[0].rows[0].isDefault).toBe(true);
     expect(loadGearSection(db, ids.userId, 'grinders')).toMatchObject({

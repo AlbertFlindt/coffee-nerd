@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Gear: a row per brew method (its gear and whether its My setup is ready), then the grinders every
-  // method shares. Each opens its section; the Archived row ends the list.
+  // Gear: the brew methods in one card (their gear and whether My setup is ready), then the grinders
+  // every method shares in another. Each opens its section; the Archived row ends the list.
   import { resolve } from '$app/paths';
   import ArchivedLink from '#lib/components/ArchivedLink.svelte';
   import GearIcon from '#lib/components/GearIcon.svelte';
@@ -33,28 +33,34 @@
 
 <main>
   <div class="list">
-    {#each data.sections as { section, lines } (section)}
-      <a
-        class="row cn-tap"
-        href={resolve('/library/gear/[section=section]', { section: sectionSlug(section) })}
-      >
-        <span class="kind-icon"><GearIcon kind={SECTION_KINDS[section][0]} /></span>
-        <span class="text">
-          <span class="name">{SECTION_TITLE[section]}</span>
-          {#each lines as line (line)}<span class="summary">{line}</span>{/each}
-        </span>
-        <svg
-          class="chevron"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg
-        >
-      </a>
+    {#each [data.sections.filter((x) => x.section !== 'grinders'), data.sections.filter((x) => x.section === 'grinders')] as sections, i (i)}
+      {#if sections.length > 0}
+        <div class="cn-group">
+          {#each sections as { section, lines } (section)}
+            <a
+              class="cn-group__row row cn-tap"
+              href={resolve('/library/gear/[section=section]', { section: sectionSlug(section) })}
+            >
+              <span class="kind-icon"><GearIcon kind={SECTION_KINDS[section][0]} /></span>
+              <span class="text">
+                <span class="name">{SECTION_TITLE[section]}</span>
+                {#each lines as line (line)}<span class="summary">{line}</span>{/each}
+              </span>
+              <svg
+                class="chevron"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg
+              >
+            </a>
+          {/each}
+        </div>
+      {/if}
     {/each}
     <ArchivedLink area="gear" count={data.archived} />
   </div>
@@ -102,18 +108,17 @@
     flex-direction: column;
     gap: var(--space-3);
     overflow-y: auto;
+    scrollbar-width: none;
     padding-bottom: var(--space-4);
   }
 
-  .row {
-    display: flex;
+  .cn-group {
     flex: none;
-    align-items: center;
+  }
+
+  .row {
     gap: 14px;
-    min-height: 84px;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-xl);
-    background: var(--surface);
+    min-height: 72px;
     color: var(--ink);
     text-decoration: none;
   }

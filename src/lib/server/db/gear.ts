@@ -70,6 +70,8 @@ export type GearItem = {
 
 export type GearRow = { id: string; name: string; summary: string; isDefault: boolean };
 
+export type SetupValue = { label: string; value: string; unit: string | null };
+
 /** A My setup card: what a method's new beans start from. */
 export type MySetupCard = {
   /** The machine, brewer or dripper. */
@@ -78,8 +80,8 @@ export type MySetupCard = {
   /** The basket or filter. */
   basket: string | null;
   routine: string | null;
-  /** "Dose 18.0 g · Yield 36.0 g · Grind 1.6"; a brew's water where espresso's yield is. */
-  values: string;
+  /** Dose, Yield and Grind as Metrics; a brew's water where espresso's yield is. */
+  values: SetupValue[];
   /** "93 °C · Flat 9.0 bar · Preinfusion 4 s" */
   setup: string;
 };
@@ -267,16 +269,25 @@ function mySetupCard(
         .where(and(eq(routine.id, settings.defaultRoutineId), eq(routine.ownerId, ownerId)))
         .get()
     : undefined;
-  const grams = (value: number, step: number) =>
-    formatQuantity(value, { decimals: Math.max(1, decimalsFor(value, step)), unit: 'g' });
+  const grams = (label: string, value: number, step: number): SetupValue => ({
+    label,
+    value: formatQuantity(value, { decimals: Math.max(1, decimalsFor(value, step)) }),
+    unit: 'g'
+  });
   const step = (grinder.spec as GrinderSpec).dial.step;
   const values = [
-    settings.defaultDose !== null ? `Dose ${grams(settings.defaultDose, settings.doseStep)}` : null,
+    settings.defaultDose !== null ? grams('Dose', settings.defaultDose, settings.doseStep) : null,
     settings.defaultYield !== null
-      ? `Yield ${grams(settings.defaultYield, settings.yieldStep)}`
+      ? grams('Yield', settings.defaultYield, settings.yieldStep)
       : null,
     settings.defaultGrind !== null
-      ? `Grind ${formatQuantity(settings.defaultGrind, { decimals: decimalsFor(settings.defaultGrind, step) })}`
+      ? {
+          label: 'Grind',
+          value: formatQuantity(settings.defaultGrind, {
+            decimals: decimalsFor(settings.defaultGrind, step)
+          }),
+          unit: null
+        }
       : null
   ].filter((v) => v !== null);
   return {
@@ -284,7 +295,7 @@ function mySetupCard(
     grinder: grinder.name,
     basket: basket?.name ?? null,
     routine: r?.name ?? null,
-    values: values.join(' · '),
+    values,
     setup: setupDetail(
       { features: settings.defaultFeatures as never, routine: null },
       (machine.spec as MachineSpec).features
@@ -326,22 +337,31 @@ function methodSetupCard(
   const doseStep = settings?.doseStep ?? 100;
   const dialStep = (grinder.spec as GrinderSpec).dial.step;
   const cards = methodFeatures(method).filter((f) => cardFeatures(method).includes(f.key));
-  const values = [
-    `Dose ${formatQuantity(own.dose, { decimals: Math.max(1, decimalsFor(own.dose, doseStep)), unit: 'g' })}`,
+  const values: SetupValue[] = [
+    {
+      label: 'Dose',
+      value: formatQuantity(own.dose, { decimals: Math.max(1, decimalsFor(own.dose, doseStep)) }),
+      unit: 'g'
+    },
     ...cards
       .filter((f) => own.features[f.key]?.on && own.features[f.key].value !== undefined)
-      .map((f) => {
-        const unit = f.value.kind === 'number' ? f.value.unit : undefined;
-        return `${f.label} ${trimmedQuantity(own.features[f.key].value!, unit)}`;
-      }),
-    `Grind ${formatQuantity(own.grind, { decimals: decimalsFor(own.grind, dialStep) })}`
+      .map((f) => ({
+        label: f.label,
+        value: trimmedQuantity(own.features[f.key].value!, undefined),
+        unit: f.value.kind === 'number' ? f.value.unit : f.value.kind === 'seconds' ? 's' : null
+      })),
+    {
+      label: 'Grind',
+      value: formatQuantity(own.grind, { decimals: decimalsFor(own.grind, dialStep) }),
+      unit: null
+    }
   ];
   return {
     machine: brewer.name,
     grinder: grinder.name,
     basket: holder?.name ?? null,
     routine: r?.name ?? null,
-    values: values.join(' · '),
+    values,
     setup: setupDetail({ features: own.features, routine: null }, setupFeatures(method))
   };
 }
