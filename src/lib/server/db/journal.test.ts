@@ -319,6 +319,24 @@ describe('loadJournal', () => {
 });
 
 describe('loadShotDetail', () => {
+  it('the bean’s shot before this one, so the values that changed can show it', () => {
+    save(shotAt(T0 - 2 * DAY, { grind: 1500, time: 30000 }));
+    const before = save(shotAt(T0 - DAY, { time: 28000 }));
+    const id = save(shotAt(T0 - MINUTE, { time: 25500 }));
+    expect(loadShotDetail(db, ids.userId, id)!.previous).toEqual({
+      grind: 1600,
+      dose: 18000,
+      yield: 36000,
+      time: 28000
+    });
+    expect(loadShotDetail(db, ids.userId, before)!.previous).toMatchObject({ grind: 1500 });
+  });
+
+  it('the bean’s first shot has nothing before it', () => {
+    const id = save(shotAt(T0 - MINUTE));
+    expect(loadShotDetail(db, ids.userId, id)!.previous).toBeNull();
+  });
+
   it('the recipe’s shot count and its other shots, without this one', () => {
     save(shotAt(T0 - 3 * DAY, { time: 28000 }));
     save(shotAt(T0 - 2 * DAY, { grind: 1500 })); // another recipe
