@@ -146,7 +146,9 @@ test('in Administration, after a confirmation: the current data is kept and ever
   // The replacing choice is the muted-red one.
   await expect(dialog.getByRole('button', { name: 'Restore backup' })).toHaveClass(/cn-btn-danger/);
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
   await page.screenshot({ path: 'screenshots/RestoreBackup-confirm.png' });
 
   // "Keep it" changes nothing.
@@ -203,7 +205,9 @@ test('automatic backups are listed in Administration, to download or restore', a
     /Friday 4 December/
   ]);
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
   await page.screenshot({ path: 'screenshots/AutomaticBackups-list.png' });
 
   await list.getByRole('button', { name: /Saturday 5 December/ }).click();
@@ -214,7 +218,9 @@ test('automatic backups are listed in Administration, to download or restore', a
   ]);
   expect(download.suggestedFilename()).toBe('coffee-nerd-automatic-backup-2026-12-05.db');
   expect(readFileSync(await download.path())).toEqual(backup.buffer);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
   await page.screenshot({ path: 'screenshots/AutomaticBackups-backup.png' });
 
   await one.getByRole('button', { name: 'Restore this backup' }).click();

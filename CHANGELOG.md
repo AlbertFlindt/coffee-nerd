@@ -36,6 +36,11 @@ Milestone 3.0 on the way: more ways to brew.
   `/api/v1/summary` answers with the bean on Home, its grams left and your last shot.
 
 ### Changed
+- **The building blocks for a roomier look.** The design system now has a raised card for what a
+  screen is about, a score ring, week bars, a range band for average ± spread, a recipe thread for
+  the Journal, labelled fields and a sideways rail of bean cards, and it plans every screen for the
+  height an installed app really gets on the phone. The screens move to them in a later version;
+  nothing looks different yet.
 - **The best recipe needs more than one lucky shot.** A recipe now ranks by its average less how
   unsure that average still is, so many good shots beat one great one, and a steady recipe beats
   one that swings. The bean page shows each recipe's average and spread ("7.0 ± 1.0") instead of

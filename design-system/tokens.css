@@ -9,6 +9,8 @@
   --control-strong: #54453D;
   --nav: #261F1C;
   --scrim: rgba(18, 12, 10, 0.62);
+  --shadow-raised: rgba(0, 0, 0, 0.28);
+  --glow: rgba(168, 107, 69, 0.22);
   --ink: #F5EDE3;
   --ink-soft: #D9CBBE;
   --ink-muted: #BFAE9F;
@@ -27,6 +29,8 @@
   --bean-crease: #5A3624;
   --chart-grid: var(--control);
   --chart-secondary: var(--line);
+  --chart-fill: rgba(231, 169, 85, 0.30);
+  --thread: rgba(233, 131, 122, 0.45);
   --font-sans: "Figtree", system-ui, sans-serif;
   --space-1: 4px;
   --space-2: 8px;
@@ -42,12 +46,15 @@
   --radius-sheet: 24px;
   --radius-pill: 999px;
   --touch-min: 44px;
+  --score-ring: 96px;
+  --score-tile: 44px;
   --button-primary-h: 56px;
   --field-h: 56px;
   --tabbar-h: 100px;
   --plus-button: 56px;
   --viewport-ref-w: 412px;
   --viewport-ref-h: 915px;
+  --viewport-app-h: 844px;
 }
 .cn-type-display{font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em}
 .cn-type-value-xl{font-size:32px;line-height:37px;font-weight:600}

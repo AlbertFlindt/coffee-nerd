@@ -84,3 +84,98 @@
 .cn-root .cn-tap-strong{transition:transform 120ms ease-out,filter 120ms ease-out}
 .cn-root .cn-tap-strong:active{transform:scale(0.98);filter:brightness(1.12);transition:none}
 @media (prefers-reduced-motion:reduce){.cn-root .cn-tap-strong:active{transform:none}}
+/* page: a screen's background with warm light at the top; depth only */
+.cn-page{background:radial-gradient(120% 60% at 50% -10%,var(--glow) 0%,transparent 60%),var(--bg)}
+/* hero card: the one raised card on a screen (Home's last shot, the shot detail's values) */
+.cn-hero{position:relative;background:linear-gradient(160deg,color-mix(in srgb,var(--surface),white 4%) 0%,var(--surface) 55%);border-radius:var(--radius-sheet);padding:var(--space-5);box-shadow:0 10px 30px var(--shadow-raised)}
+/* card with room: a card that holds a chart or several blocks */
+.cn-card--roomy{padding:var(--space-5)}
+/* metric: a value to read, not to change. Label above, value large, unit muted */
+.cn-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+.cn-metrics--4{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-1)}
+.cn-metric{display:flex;flex-direction:column;gap:1px;min-width:0}
+.cn-metric__label{font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
+.cn-metric__value{font-size:24px;line-height:28px;font-weight:600}
+.cn-metric__unit{font-size:14px;font-weight:500;color:var(--ink-muted);margin-left:2px}
+.cn-metric--changed .cn-metric__value{color:var(--sage)}
+.cn-metric--s .cn-metric__value{font-size:17px;line-height:22px}
+.cn-metric--s .cn-metric__label{font-size:12px;line-height:16px}
+/* score ring: a shot's score as an amber arc of 10 around the number */
+.cn-score-ring{position:relative;width:var(--score-ring);height:var(--score-ring);flex:none}
+.cn-score-ring svg{position:absolute;inset:0;width:100%;height:100%}
+.cn-score-ring__track{fill:var(--bg);stroke:var(--control);stroke-width:7}
+.cn-score-ring__arc{fill:none;stroke:var(--amber);stroke-width:7;stroke-linecap:round}
+.cn-score-ring__value{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:40px;line-height:40px;font-weight:700}
+.cn-score-ring__value small{font-size:12px;line-height:14px;font-weight:500;color:var(--ink-muted);margin-top:2px}
+/* score tile: a score in a list; unrated is a dashed amber "Rate" */
+.cn-score-tile{flex:none;width:var(--score-tile);height:var(--score-tile);border-radius:var(--radius-block);background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--ink);border:none}
+.cn-score-tile--rate{background:transparent;border:1.5px dashed var(--amber);color:var(--amber);font-size:13px}
+/* best score: an average with its spread, "7.6 ± 0.5" (docs/SPEC.md §4.3) */
+.cn-best{font-size:13px;color:var(--ink-soft)}
+.cn-best b{color:var(--ink);font-weight:700}
+.cn-best__spread{color:var(--ink-muted)}
+/* inset: a quiet strip inside a card, one step darker */
+.cn-inset{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:10px 12px;border-radius:var(--radius-block);background:var(--bg)}
+/* week bars: one bar per day Monday–Sunday, height = shots that day */
+.cn-week{display:flex;gap:6px;align-items:flex-end;height:64px}
+.cn-week__day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.cn-week__bar{width:100%;min-height:6px;border-radius:4px;background:var(--ink-muted)}
+.cn-week__day--empty .cn-week__bar{background:var(--control)}
+.cn-week__day--today .cn-week__bar{background:var(--ink)}
+.cn-week__day--ahead .cn-week__bar{background:transparent;border:1.5px dashed var(--control)}
+.cn-week__name{font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
+.cn-week__day--today .cn-week__name{color:var(--ink);font-weight:700}
+/* range band: this value against an average ± σ, on one line */
+.cn-band{position:relative;height:22px}
+.cn-band::before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;background:var(--chart-grid)}
+.cn-band__sigma{position:absolute;top:5px;height:12px;border-radius:6px;background:var(--chart-secondary)}
+.cn-band__mean{position:absolute;top:3px;width:2px;height:16px;background:var(--ink-muted)}
+.cn-band__value{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--cream)}
+.cn-band__value--score{background:var(--amber)}
+/* recipe thread: a cherry line joins shots of one recipe; a hollow dot starts a new recipe */
+.cn-thread{position:relative;align-self:stretch;display:flex;justify-content:center;width:18px;flex:none}
+.cn-thread::before{content:"";position:absolute;top:-8px;bottom:-8px;width:2px;background:var(--thread)}
+.cn-thread--first::before{top:50%}
+.cn-thread--last::before{bottom:50%}
+.cn-thread--alone::before{display:none}
+.cn-thread__dot{position:relative;align-self:center;width:10px;height:10px;border-radius:50%;background:var(--cherry)}
+.cn-thread__dot--new{background:var(--surface);border:2px solid var(--cherry)}
+/* group card: rows that belong together (a day in the Journal) share one card */
+.cn-group-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px}
+.cn-group-head h2{margin:0;font-size:15px;line-height:20px;font-weight:700}
+.cn-group-head__summary{font-size:13px;color:var(--ink-muted)}
+.cn-group-head__summary b{color:var(--ink);font-weight:600}
+.cn-group{background:var(--surface);border-radius:var(--radius-xl);padding:6px 0}
+.cn-group__sub{display:flex;align-items:center;gap:8px;padding:8px 16px 4px;font-size:13px;font-weight:600;color:var(--ink-soft)}
+.cn-group__row{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 16px}
+/* fields: labelled facts in a grid, so no value breaks across lines */
+.cn-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+.cn-field{background:var(--surface);border-radius:var(--radius-md);padding:10px 12px;min-width:0}
+.cn-field--wide{grid-column:1/-1}
+.cn-field__label{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
+.cn-field__value{font-size:14px;line-height:20px;font-weight:600}
+/* rail: a row that scrolls sideways; the next item peeks in at the edge, no scrollbar */
+.cn-rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px var(--space-5) 6px;scroll-padding:0 var(--space-5);scrollbar-width:none}
+.cn-rail::-webkit-scrollbar{display:none}
+.cn-rail>*{scroll-snap-align:start;flex:none}
+/* bean tile: an open bag in a rail, its roast age in a cream block */
+.cn-bean-tile{width:112px;border-radius:var(--radius-xl);background:var(--surface-sheet-field);padding:8px;display:flex;flex-direction:column;gap:8px;border:none;color:var(--ink);text-align:left}
+.cn-bean-tile[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--amber)}
+.cn-bean-tile__age{background:var(--cream);color:var(--on-cream);border-radius:var(--radius-block);padding:10px 0 8px;text-align:center}
+.cn-bean-tile__days{font-size:30px;line-height:32px;font-weight:700}
+.cn-bean-tile__unit{font-size:12px;font-weight:600}
+.cn-bean-tile__since{font-size:12px;color:var(--on-cream-muted)}
+.cn-bean-tile__name{font-size:15px;line-height:19px;font-weight:700;padding:0 4px}
+.cn-bean-tile__meta{font-size:12px;line-height:16px;color:var(--ink-muted);padding:0 4px}
+.cn-bean-tile__state{font-size:12px;color:var(--ink-soft);padding:0 4px 4px}
+.cn-bean-tile[aria-pressed="true"] .cn-bean-tile__state{color:var(--amber);font-weight:700}
+@media (prefers-reduced-motion:reduce){.cn-rail{scroll-behavior:auto}}
+/* hero holding inputs: ValueCards inside a HeroCard sit on bg */
+.cn-hero .cn-value-card{background:var(--bg)}
+/* ratio line under values that are set */
+.cn-ratio{display:flex;justify-content:center;align-items:baseline;gap:8px;font-size:15px;color:var(--ink-muted)}
+.cn-ratio b{color:var(--ink);font-weight:700}
+/* a finished bag is greyed out */
+.cn-bean-tile--finished{color:var(--ink-muted)}
+.cn-bean-tile--finished .cn-bean-tile__age{background:var(--control);color:var(--ink-muted)}
+.cn-bean-tile--finished .cn-bean-tile__since,.cn-bean-tile--finished .cn-bean-tile__name{color:var(--ink-muted)}

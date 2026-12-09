@@ -55,7 +55,9 @@ const valueOf = (label: string) =>
 
 async function screenshot(name: string) {
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
   await page.screenshot({ path: `screenshots/${name}.png` });
 }
 

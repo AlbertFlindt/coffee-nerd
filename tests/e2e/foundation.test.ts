@@ -192,7 +192,9 @@ test('step by step from the machine to a ready shot form; leaving halfway resume
   await expect(page.getByRole('region', { name: 'Pressure profile' })).toContainText('9.0');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Pressure profile' })).toHaveCount(0);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+  );
   await expectNoPageScroll(page);
   await page.screenshot({ path: 'screenshots/GuideSetup.png' });
   await page.getByRole('button', { name: 'Next' }).click();
