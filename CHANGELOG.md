@@ -56,6 +56,8 @@ Milestone 3.0 on the way: more ways to brew.
 - Home's row of graph chips fades out at the side with more chips instead of cutting one off, and
   a bean's numbers in Library › Beans no longer start a new line with a dot. The roast-age block
   on a bean's card no longer squeezes its days when the card has no origin line.
+- The dashed "Rate" on Home's last shot sits in the middle of its ring again, however tall the
+  numbers beside it are.
 
 ## 2.1.0 (2026-12-07)
 

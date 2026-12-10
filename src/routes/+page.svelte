@@ -458,9 +458,15 @@
     min-width: 0;
   }
 
-  /* An unrated shot: a dashed amber "Rate" over the empty ring, your input still to give. */
+  /* An unrated shot: a dashed amber "Rate" over the empty ring, your input still to give. The ring
+     moves with the height of the values beside it, so the button is anchored to the ring itself. */
+  .shot :global(.cn-score-ring) {
+    anchor-name: --score-ring;
+  }
+
   .rate {
     position: absolute;
+    /* Without anchor positioning: where the ring sits when the values are as tall as it. */
     left: calc(var(--space-5) + 10px);
     top: calc(var(--space-4) + 44px);
     width: 76px;
@@ -471,6 +477,15 @@
     color: var(--amber);
     font-size: 15px;
     font-weight: 700;
+  }
+
+  @supports (anchor-name: --score-ring) {
+    .rate {
+      position-anchor: --score-ring;
+      top: anchor(center);
+      left: anchor(center);
+      translate: -50% -50%;
+    }
   }
 
   .tags {

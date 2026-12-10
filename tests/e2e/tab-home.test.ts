@@ -175,6 +175,12 @@ test('an unrated last shot has a Rate block that saves its score', async () => {
     await page.reload();
     const rate = page.getByRole('button', { name: /^Rate the shot at / });
     await expect(rate).toBeVisible();
+    // The Rate block sits centered on the empty ring, whatever the height of the values beside it.
+    const ring = await lastShot().getByLabel('Not rated').boundingBox();
+    const block = await rate.boundingBox();
+    if (!ring || !block) throw new Error('The ring or the Rate block has no box');
+    expect(Math.abs(block.x + block.width / 2 - (ring.x + ring.width / 2))).toBeLessThan(1);
+    expect(Math.abs(block.y + block.height / 2 - (ring.y + ring.height / 2))).toBeLessThan(1);
     await rate.click();
     const sheet = page.getByRole('region', { name: 'Rate the shot' });
     await sheet.getByRole('radio', { name: '6', exact: true }).click();
