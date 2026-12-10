@@ -158,9 +158,11 @@ describe('saveMySetup', () => {
       grind: 1700,
       yield: 37000
     });
-    expect(loadGearPage(db, ids.userId).mySetup?.values).toBe(
-      'Dose 18.5 g · Yield 37.0 g · Grind 1.7'
-    );
+    expect(loadGearPage(db, ids.userId).mySetup?.values.map((v) => v.value)).toEqual([
+      '18.5',
+      '37.0',
+      '1.7'
+    ]);
   });
 
   it('a feature of your own has a default in My setup, and a new bean starts with it', () => {

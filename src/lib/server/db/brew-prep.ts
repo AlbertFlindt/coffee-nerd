@@ -11,6 +11,7 @@ import {
   type RoutineSteps
 } from '../../domain/schemas';
 import { trimmed } from '../../domain/gear';
+import { standardDeviation } from '../../domain/statistics';
 import { BREW_METHODS, type BrewMethod } from '../../domain/method';
 import type { Db, Queryable } from './client';
 import { newId } from './ids';
@@ -22,6 +23,8 @@ export type RoutineCard = {
   name: string;
   /** Step names in order: the mini flow on the card. */
   steps: string[];
+  /** Each step's value as the routine sets it ("20 s", "15 kg", an option); null without a setting. */
+  stepValues: (string | null)[];
   /** The brew methods it is offered for, in the order of BREW_METHODS. */
   methods: BrewMethod[];
   /** A My setup's routine or the last shot's. */
@@ -33,6 +36,8 @@ export type RoutineCard = {
   shots: number;
   /** Average over the rated shots; null when none is rated. */
   averageScore: number | null;
+  /** The sample standard deviation of the rated scores; null with fewer than two. */
+  spread: number | null;
 };
 
 export type StepItem = {
@@ -91,14 +96,21 @@ export function loadBrewPrep(db: Queryable, ownerId: string): BrewPrepPage {
     .where(and(eq(routine.ownerId, ownerId), isNull(routine.archivedAt)))
     .orderBy(routine.createdAt, sql`rowid`)
     .all();
-  const allSteps = new Map(
-    db
-      .select({ id: prepStep.id, name: prepStep.name })
-      .from(prepStep)
-      .where(eq(prepStep.ownerId, ownerId))
-      .all()
-      .map((s) => [s.id, s.name])
-  );
+  const known = db
+    .select({ id: prepStep.id, name: prepStep.name, setting: prepStep.setting })
+    .from(prepStep)
+    .where(eq(prepStep.ownerId, ownerId))
+    .all();
+  const allSteps = new Map(known.map((s) => [s.id, s.name]));
+  const settingOf = new Map(known.map((s) => [s.id, s.setting as PrepStepSetting]));
+  const valueText = (stepId: string, value: RoutineSteps[number]['value']): string | null => {
+    const setting = settingOf.get(stepId);
+    if (!setting || value === null) return null;
+    if (setting.kind === 'choice')
+      return setting.options.find((o) => o.id === value)?.label ?? null;
+    if (typeof value !== 'number') return null;
+    return trimmed(value, setting.kind === 'number' ? setting.unit : 's');
+  };
 
   const uses = setupUses(db, ownerId);
   const last = db
@@ -126,12 +138,14 @@ export function loadBrewPrep(db: Queryable, ownerId: string): BrewPrepPage {
         id: r.id,
         name: r.name,
         steps: r.steps.map((s) => allSteps.get(s.stepId) ?? ''),
+        stepValues: r.steps.map((s) => valueText(s.stepId, s.value)),
         methods: ordered(r.methods),
         inUse: inUse.has(r.id),
         inMySetup: ordered(r.methods).every((m) => uses.routines.get(r.id)?.includes(m)),
         setupMethods: ordered(r.methods).filter((m) => uses.setUp.has(m)),
         shots: ofRoutine.length,
-        averageScore: rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null
+        averageScore: rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null,
+        spread: standardDeviation(rated)
       };
     }),
     steps: steps.map((s) => ({

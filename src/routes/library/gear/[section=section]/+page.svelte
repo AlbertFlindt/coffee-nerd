@@ -49,10 +49,15 @@
 
 {#snippet group(kind: GearKind, rows: GearRow[])}
   {#if rows.length > 0}
-    {#if page.groups.length > 1}<h2>{GROUP[kind]}</h2>{/if}
-    <div class="rows">
+    {#if page.groups.length > 1}
+      <div class="cn-group-head">
+        <h2>{GROUP[kind]}</h2>
+        <span class="cn-group-head__summary">{rows.length}</span>
+      </div>
+    {/if}
+    <div class="cn-group">
       {#each rows as row (row.id)}
-        <a class="row cn-tap" href={resolve('/library/gear/[id]', { id: row.id })}>
+        <a class="cn-group__row row cn-tap" href={resolve('/library/gear/[id]', { id: row.id })}>
           <span class="text">
             <span class="name">{row.name}</span>
             <span class="summary">{row.summary}</span>
@@ -152,10 +157,18 @@
             >
           </div>
         </div>
-        <div class="values">
-          <span class="label">Default values</span>
-          {#if page.mySetup.values}<span>{page.mySetup.values}</span>{/if}
-          {#if page.mySetup.setup}<span>{page.mySetup.setup}</span>{/if}
+        <!-- The default values as numbers to read, the setup under them. -->
+        <div class="values" aria-label="Default values">
+          <div class="numbers">
+            {#each page.mySetup.values as v (v.label)}
+              <span class="number"
+                ><span class="label">{v.label}</span><span class="value"
+                  >{v.value}{#if v.unit}<span class="unit">{v.unit}</span>{/if}</span
+                ></span
+              >
+            {/each}
+          </div>
+          {#if page.mySetup.setup}<span class="label">{page.mySetup.setup}</span>{/if}
         </div>
       {/if}
     </section>
@@ -304,10 +317,34 @@
   .values {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    padding-top: 10px;
-    border-top: 1px solid color-mix(in srgb, var(--on-cream-muted) 25%, transparent);
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+    font-size: 13px;
+  }
+
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .number {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .value {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+  }
+
+  .unit {
+    margin-left: 2px;
     font-size: 14px;
+    font-weight: 500;
+    color: var(--on-cream-muted);
   }
 
   /* The gear list is the part that scrolls. */
@@ -316,34 +353,22 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-2);
     overflow-y: auto;
+    scrollbar-width: none;
     padding-bottom: var(--space-4);
   }
 
-  h2 {
-    margin: var(--space-1) 0 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ink-muted);
+  .cn-group-head {
+    margin-top: var(--space-2);
   }
 
-  .rows {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
+  .cn-group {
+    flex: none;
   }
 
   .row {
-    display: flex;
-    flex: none;
-    align-items: center;
     gap: var(--space-3);
-    min-height: 64px;
-    padding: 0 var(--space-4);
-    background: var(--surface);
     color: var(--ink);
     text-decoration: none;
   }

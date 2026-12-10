@@ -116,7 +116,7 @@
     {#each shown as f (f.family)}
       <section class="family" aria-label={f.label}>
         <h2>{f.label} · {f.tags.length}</h2>
-        <div class="chips">
+        <div class="cn-card chips">
           {#each f.tags as t (t.id)}
             <button
               type="button"
@@ -321,11 +321,15 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-xl);
   }
 
+  /* A family's tags share one card; on it the chips sit on bg. */
   .chip {
     flex: none;
     padding: 0 12px;
+    background: var(--bg);
   }
 
   .custom {

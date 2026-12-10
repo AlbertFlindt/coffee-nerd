@@ -112,120 +112,128 @@
   <section aria-labelledby="steps-title">
     <h2 id="steps-title" class="cn-label">Steps</h2>
     <p class="cn-caption hint">What one tap on − or + changes on the shot form</p>
-    {#each STEPS as { name, label, unit } (name)}
-      <form class="step" method="POST" action="?/steps" use:enhance>
-        <input type="hidden" name="name" value={name} />
-        <span class="step-name" id="step-{name}">{label}</span>
-        <div class="cn-seg" role="radiogroup" aria-labelledby="step-{name}">
-          {#each STEP_CHOICES[name] as step (step)}
-            <button
-              type="submit"
-              name="step"
-              value={step}
-              role="radio"
-              aria-checked={data.steps[name] === step}
-              >{formatQuantity(step, { decimals: decimalsForStep(step), unit })}</button
-            >
-          {/each}
-        </div>
-      </form>
-    {/each}
+    <div class="cn-card steps">
+      {#each STEPS as { name, label, unit } (name)}
+        <form class="step" method="POST" action="?/steps" use:enhance>
+          <input type="hidden" name="name" value={name} />
+          <span class="step-name" id="step-{name}">{label}</span>
+          <div class="cn-seg" role="radiogroup" aria-labelledby="step-{name}">
+            {#each STEP_CHOICES[name] as step (step)}
+              <button
+                type="submit"
+                name="step"
+                value={step}
+                role="radio"
+                aria-checked={data.steps[name] === step}
+                >{formatQuantity(step, { decimals: decimalsForStep(step), unit })}</button
+              >
+            {/each}
+          </div>
+        </form>
+      {/each}
+    </div>
   </section>
 
   <section aria-labelledby="data-title">
     <h2 id="data-title" class="cn-label">Your data</h2>
-    <!-- Plain forms, so the browser saves the file and the page stays. -->
-    {#each DATA as { action, name, line } (action)}
-      <form method="POST" {action}>
-        <button class="data cn-tap" type="submit">
-          <span class="data-name">{name}</span>
-          <span class="data-line">{line}</span>
-        </button>
+    <div class="cn-group rows">
+      <!-- Plain forms, so the browser saves the file and the page stays. -->
+      {#each DATA as { action, name, line } (action)}
+        <form method="POST" {action}>
+          <button class="data cn-tap" type="submit">
+            <span class="data-name">{name}</span>
+            <span class="data-line">{line}</span>
+          </button>
+        </form>
+      {/each}
+      <form method="POST" action="?/import" enctype="multipart/form-data" use:enhance={sendImport}>
+        <label class="data cn-tap" class:off={importing}>
+          <span class="data-name">Import everything</span>
+          <span class="data-line" class:problem={!!importProblem} role="status">{importLine}</span>
+          <input
+            class="file"
+            type="file"
+            name="file"
+            accept=".json,application/json"
+            disabled={importing}
+            onchange={(event) => event.currentTarget.form?.requestSubmit()}
+          />
+        </label>
       </form>
-    {/each}
-    <form method="POST" action="?/import" enctype="multipart/form-data" use:enhance={sendImport}>
-      <label class="data cn-tap" class:off={importing}>
-        <span class="data-name">Import everything</span>
-        <span class="data-line" class:problem={!!importProblem} role="status">{importLine}</span>
-        <input
-          class="file"
-          type="file"
-          name="file"
-          accept=".json,application/json"
-          disabled={importing}
-          onchange={(event) => event.currentTarget.form?.requestSubmit()}
-        />
-      </label>
-    </form>
-    <a class="data cn-tap" href={resolve('/settings/api')}>
-      <span class="data-name">API token</span>
-      <span class="data-line">For Home Assistant: your last shot and grams left</span>
-    </a>
+      <a class="data cn-tap" href={resolve('/settings/api')}>
+        <span class="data-name">API token</span>
+        <span class="data-line">For Home Assistant: your last shot and grams left</span>
+      </a>
+    </div>
   </section>
 
   <section aria-labelledby="sign-in-title">
     <h2 id="sign-in-title" class="cn-label">Sign-in</h2>
-    {#if data.passwords}
-      <a class="data cn-tap" href={resolve('/settings/password')}>
-        <span class="data-name">Change password</span>
-        <span class="data-line">Asks for your current one first</span>
-      </a>
-    {/if}
-    {#if data.signIn}
-      {@const { oidc, proxy } = data.signIn}
-      {#if oidc}
-        <!-- Linking leaves for the provider, so a plain form; unlinking stays on the page. -->
-        {#if oidc.linked}
-          <form method="POST" action="?/unlinkOidc" use:enhance>
-            <button class="data cn-tap" type="submit">
-              <span class="data-name">Unlink {oidc.name}</span>
-              <span class="data-line">Linked: you can sign in with {oidc.name}</span>
-            </button>
-          </form>
-        {:else}
-          <form method="POST" action="?/linkOidc">
-            <button class="data cn-tap" type="submit">
-              <span class="data-name">Link {oidc.name}</span>
-              <span class="data-line">Sign in with {oidc.name} instead of your password</span>
-            </button>
-          </form>
+    <div class="cn-group rows">
+      {#if data.passwords}
+        <a class="data cn-tap" href={resolve('/settings/password')}>
+          <span class="data-name">Change password</span>
+          <span class="data-line">Asks for your current one first</span>
+        </a>
+      {/if}
+      {#if data.signIn}
+        {@const { oidc, proxy } = data.signIn}
+        {#if oidc}
+          <!-- Linking leaves for the provider, so a plain form; unlinking stays on the page. -->
+          {#if oidc.linked}
+            <form method="POST" action="?/unlinkOidc" use:enhance>
+              <button class="data cn-tap" type="submit">
+                <span class="data-name">Unlink {oidc.name}</span>
+                <span class="data-line">Linked: you can sign in with {oidc.name}</span>
+              </button>
+            </form>
+          {:else}
+            <form method="POST" action="?/linkOidc">
+              <button class="data cn-tap" type="submit">
+                <span class="data-name">Link {oidc.name}</span>
+                <span class="data-line">Sign in with {oidc.name} instead of your password</span>
+              </button>
+            </form>
+          {/if}
+        {/if}
+        {#if proxy}
+          {#if proxy.linked}
+            <form method="POST" action="?/unlinkProxy" use:enhance>
+              <button class="data cn-tap" type="submit">
+                <span class="data-name">Unlink sign-in proxy</span>
+                <span class="data-line">Linked: your proxy signs you in as {proxy.linked}</span>
+              </button>
+            </form>
+          {:else if proxy.seen}
+            <form method="POST" action="?/linkProxy" use:enhance>
+              <button class="data cn-tap" type="submit">
+                <span class="data-name">Link sign-in proxy</span>
+                <span class="data-line">Sign in whenever your proxy names you {proxy.seen}</span>
+              </button>
+            </form>
+          {:else}
+            <div class="data off">
+              <span class="data-name">Sign-in proxy</span>
+              <span class="data-line">Open Coffee Nerd through your proxy to link it</span>
+            </div>
+          {/if}
         {/if}
       {/if}
-      {#if proxy}
-        {#if proxy.linked}
-          <form method="POST" action="?/unlinkProxy" use:enhance>
-            <button class="data cn-tap" type="submit">
-              <span class="data-name">Unlink sign-in proxy</span>
-              <span class="data-line">Linked: your proxy signs you in as {proxy.linked}</span>
-            </button>
-          </form>
-        {:else if proxy.seen}
-          <form method="POST" action="?/linkProxy" use:enhance>
-            <button class="data cn-tap" type="submit">
-              <span class="data-name">Link sign-in proxy</span>
-              <span class="data-line">Sign in whenever your proxy names you {proxy.seen}</span>
-            </button>
-          </form>
-        {:else}
-          <div class="data off">
-            <span class="data-name">Sign-in proxy</span>
-            <span class="data-line">Open Coffee Nerd through your proxy to link it</span>
-          </div>
-        {/if}
+      {#if data.signInProblem}
+        <p class="data-line problem" role="alert">{data.signInProblem}</p>
       {/if}
-    {/if}
-    {#if data.signInProblem}
-      <p class="data-line problem" role="alert">{data.signInProblem}</p>
-    {/if}
+    </div>
   </section>
 
   {#if data.administrator}
     <section aria-labelledby="administration-title">
       <h2 id="administration-title" class="cn-label">Administration</h2>
-      <a class="data cn-tap" href={resolve('/settings/administration')}>
-        <span class="data-name">Accounts and backup</span>
-        <span class="data-line">Who uses this server, and a copy of it all</span>
-      </a>
+      <div class="cn-group rows">
+        <a class="data cn-tap" href={resolve('/settings/administration')}>
+          <span class="data-name">Accounts and backup</span>
+          <span class="data-line">Who uses this server, and a copy of it all</span>
+        </a>
+      </div>
     </section>
   {/if}
 
@@ -290,6 +298,7 @@
     /* On a phone with less height (an installed app below the status bar, single sign-on rows,
        Administration) the rows scroll, so Sign out and the version stay within reach. */
     overflow-y: auto;
+    scrollbar-width: none;
   }
 
   section {
@@ -298,12 +307,29 @@
     gap: var(--space-2);
   }
 
+  /* As GroupCard heads: the rows that belong together share a card under them. */
   h2 {
-    margin: 0;
+    margin: 0 4px;
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    border-radius: var(--radius-xl);
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
   }
 
   .hint {
-    margin: -4px 0 0;
+    margin: -4px 4px 0;
   }
 
   .step {
@@ -326,10 +352,10 @@
     align-items: flex-start;
     justify-content: center;
     gap: 2px;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-4);
     border: none;
-    border-radius: var(--radius-md);
-    background: var(--surface);
+    border-radius: var(--radius-xl);
+    background: transparent;
     color: var(--ink);
     text-align: left;
     text-decoration: none;
@@ -351,6 +377,7 @@
 
   p.problem {
     margin: 0;
+    padding: 0 var(--space-4) var(--space-2);
   }
 
   /* The file picker opens from the whole row; the input itself is not drawn. */

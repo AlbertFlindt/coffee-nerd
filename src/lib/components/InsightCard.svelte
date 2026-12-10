@@ -17,7 +17,11 @@
   let { card }: { card: InsightCard } = $props();
 </script>
 
-<article class="cn-insight card" aria-labelledby="insight-{card.id}">
+<article
+  class="cn-insight card"
+  class:cn-hero={card.chart?.kind === 'stats'}
+  aria-labelledby="insight-{card.id}"
+>
   <div class="words">
     <h2 id="insight-{card.id}">{card.title}</h2>
     <p>{card.sentence}</p>
@@ -49,8 +53,11 @@
 </article>
 
 <style>
+  /* Room to breathe: 20 px inside, as a HeroCard. A bag's numbers make the screen's hero. */
   .card {
     flex: none;
+    gap: var(--space-4);
+    padding: var(--space-5);
   }
 
   .words {
@@ -62,8 +69,8 @@
   /* As .cn-insight h3; a card's title is the page's second heading level. */
   h2 {
     margin: 0;
-    font-size: 17px;
-    line-height: 22px;
+    font-size: 19px;
+    line-height: 24px;
     font-weight: 700;
   }
 

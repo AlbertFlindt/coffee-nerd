@@ -27,6 +27,7 @@ export const ALONE = [
   'tab-app.test.ts',
   'tab-cold-brew.test.ts',
   'tab-draft.test.ts',
+  'tab-installed-height.test.ts',
   'tab-library-plus.test.ts',
   'tab-library-setup.test.ts',
   'tab-offline.test.ts',

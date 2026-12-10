@@ -212,7 +212,10 @@ function mine(entries: readonly WaitingEntry[], ownerId: string) {
 export type JournalLike = BrewValues & {
   id: string;
   brewedAt: number;
+  /** Null for a shot still on the phone: its recipe is only known once the server has it. */
+  recipeId?: string | null;
   beanName: string;
+  roaster?: string | null;
   grind: Thousandths;
   grindStep: Thousandths;
   dose: Thousandths;
@@ -298,7 +301,7 @@ export type LastShotLike = {
   brewedAt: number;
   score: number | null;
   previousScore: number | null;
-  values: { left: ShotValue[]; right: ShotValue[] };
+  values: ShotValue[];
   recipeTag: RecipeMatch;
 };
 
@@ -330,8 +333,7 @@ export function lastShotWithWaiting<T extends LastShotLike>(
       values: lastShotValues(
         {
           ...shot,
-          ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features),
-          balance: shot.taste.balance
+          ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features)
         },
         { ...show.steps, grind: show.grindStep }
       ),
@@ -352,8 +354,7 @@ export function lastShotWithWaiting<T extends LastShotLike>(
     values: lastShotValues(
       {
         ...shot,
-        ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features),
-        balance: shot.taste.balance
+        ...brewValues(shot.method ?? DEFAULT_METHOD, shot.setup.features)
       },
       { ...show.steps, grind: show.grindStep }
     ),

@@ -140,7 +140,7 @@
 <main>
   <section aria-labelledby="accounts-title">
     <h2 id="accounts-title" class="cn-label">Accounts</h2>
-    <ul>
+    <ul class="cn-group">
       {#each data.accounts as account (account.id)}
         <li>
           <button class="account cn-tap" type="button" onclick={() => choose(account)}>
@@ -255,36 +255,38 @@
 
   <section class="backup" aria-labelledby="backup-title">
     <h2 id="backup-title" class="cn-label">Backup</h2>
-    <!-- A plain form, so the browser saves the file and the page stays. -->
-    <form method="POST" action="/settings/backup">
-      <button class="row cn-tap" type="submit">
-        <span class="row-name">Download backup</span>
-        <span class="row-line">Every account on this server as one file, to keep safe</span>
+    <div class="cn-group">
+      <!-- A plain form, so the browser saves the file and the page stays. -->
+      <form method="POST" action="/settings/backup">
+        <button class="row cn-tap" type="submit">
+          <span class="row-name">Download backup</span>
+          <span class="row-line">Every account on this server as one file, to keep safe</span>
+        </button>
+      </form>
+      <form
+        id="restore-form"
+        method="POST"
+        action="?/restore"
+        enctype="multipart/form-data"
+        use:enhance={restore}
+      >
+        <label class="row file-row cn-tap">
+          <span class="row-name">Restore a backup</span>
+          <span class="row-line">Replace everything on this server with a backup file</span>
+          <input
+            class="file"
+            type="file"
+            name="backup"
+            bind:this={restoreInput}
+            onchange={backupChosen}
+          />
+        </label>
+      </form>
+      <button class="row cn-tap" type="button" onclick={() => (automaticOpen = true)}>
+        <span class="row-name">Automatic backups</span>
+        <span class="row-line">{automaticLine}</span>
       </button>
-    </form>
-    <form
-      id="restore-form"
-      method="POST"
-      action="?/restore"
-      enctype="multipart/form-data"
-      use:enhance={restore}
-    >
-      <label class="row file-row cn-tap">
-        <span class="row-name">Restore a backup</span>
-        <span class="row-line">Replace everything on this server with a backup file</span>
-        <input
-          class="file"
-          type="file"
-          name="backup"
-          bind:this={restoreInput}
-          onchange={backupChosen}
-        />
-      </label>
-    </form>
-    <button class="row cn-tap" type="button" onclick={() => (automaticOpen = true)}>
-      <span class="row-name">Automatic backups</span>
-      <span class="row-line">{automaticLine}</span>
-    </button>
+    </div>
     {#if data.automatic.problem}
       <p class="problem" role="alert">{data.automatic.problem}</p>
     {:else if data.automatic.note}
@@ -490,6 +492,27 @@
   h1,
   h2 {
     margin: 0;
+  }
+
+  /* As GroupCard heads: rows that belong together share a card under them. */
+  section > h2 {
+    margin: 0 4px;
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  ul.cn-group {
+    gap: 0;
+  }
+
+  .cn-group .account,
+  .cn-group .row {
+    min-height: 56px;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-xl);
+    background: transparent;
   }
 
   main {

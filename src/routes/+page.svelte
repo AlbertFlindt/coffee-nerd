@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Home (screen 6): the app banner with the gear, the bean pill, then the
-  // last shot, quick numbers and best recipe for that bean. Everything follows the bean on the pill.
+  // Home: the app banner with the gear, the bean pill, then three cards for that bean: the last shot
+  // (the HeroCard, with the best recipe), this week, and the graphs. Everything follows the bean on the pill.
   // A shot still on the phone is the Last shot at once.
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
@@ -13,13 +13,11 @@
   import TabBar from '#lib/components/TabBar.svelte';
   import WaitingLine from '#lib/components/WaitingLine.svelte';
   import { recipeTagText } from '#lib/domain/fingerprint.ts';
-  import {
-    CONSISTENCY_MINIMUM,
-    freshnessDetail,
-    HOME_GRAPHS,
-    thisWeekText,
-    type HomeGraphId
-  } from '#lib/domain/home.ts';
+  import { CONSISTENCY_MINIMUM, HOME_GRAPHS, type HomeGraphId } from '#lib/domain/home.ts';
+  import BeanTile from '#lib/components/BeanTile.svelte';
+  import Metric from '#lib/components/Metric.svelte';
+  import ScoreRing from '#lib/components/ScoreRing.svelte';
+  import WeekBars from '#lib/components/WeekBars.svelte';
   import { clockTime, dayLabel } from '#lib/domain/journal.ts';
   import { lastShotWithWaiting, waitingFormQuery } from '#lib/domain/waiting.ts';
   import { takeSavedOnPhone, waiting } from '#lib/shot-queue.svelte.ts';
@@ -76,7 +74,6 @@
   </main>
 {:else}
   {@const last = lastShot}
-  {@const week = thisWeekText(home.week)}
   <div class="scope">
     <button
       type="button"
@@ -101,49 +98,32 @@
   </div>
 
   <main>
-    <section class="last" aria-label="Last shot">
+    <section class="cn-hero last" aria-label="Last shot">
       {#if last}
         <!-- The card opens the shot, and its Back returns here. -->
         <a
-          class="card cn-tap"
+          class="shot-link cn-tap"
           href={last.waiting?.form
             ? resolve(`/shot/new${waitingFormQuery(last.id, last.waiting.form.beanId, 'home')}`)
             : resolve('/journal/[id]?from=home', { id: last.id })}
         >
-          <div class="card-top">
+          <span class="card-top">
             <h2>Last shot</h2>
             <span class="muted"
               >{`${dayLabel(last.brewedAt, now, home.timeZone)} ${clockTime(last.brewedAt, home.timeZone)}`}</span
             >
-          </div>
-          <div class="shot">
-            {#if last.score === null}
-              <!-- Room for the Rate button, which sits on top of the card (a button cannot be inside a link). -->
-              <span class="block-space"></span>
-            {:else}
-              <span class="score"
-                ><span class="number">{last.score}</span><span class="word">score</span></span
-              >
-            {/if}
-            <div class="values">
-              {#each [last.values.left, last.values.right] as column, i (i)}
-                <span class="column">
-                  {#each column as v (v.label)}
-                    <span><span class="muted">{v.label}</span> {v.value}</span>
-                  {/each}
-                </span>
+          </span>
+          <span class="shot">
+            <ScoreRing score={last.score} />
+            <span class="cn-metrics values">
+              {#each last.values as v (v.label)}
+                <Metric label={v.label} value={v.value} unit={v.unit} />
               {/each}
-            </div>
-          </div>
-          <span class="tags">
-            <span class="cn-tag" class:cn-tag--new={last.recipeTag.kind === 'new'}
-              >{recipeTagText(last.recipeTag)}</span
-            >
-            {#if last.waiting}<WaitingLine status={last.waiting.status} />{/if}
+            </span>
           </span>
         </a>
         {#if last.score === null}
-          <!-- The Rate block opens the score sheet; the rest of the card opens the shot. -->
+          <!-- The Rate button sits over the empty ring (a button cannot be inside a link). -->
           <button
             type="button"
             class="rate cn-tap"
@@ -151,54 +131,49 @@
             onclick={() => (rating = true)}>Rate</button
           >
         {/if}
-      {:else}
-        <div class="card">
-          <h2>Last shot</h2>
-          <!-- Not designed yet. -->
-          <p class="muted">No shots yet</p>
+        <div class="cn-inset">
+          <span class="tags">
+            <span class="cn-tag" class:cn-tag--new={last.recipeTag.kind === 'new'}
+              >{recipeTagText(last.recipeTag)}</span
+            >
+            {#if last.waiting}<WaitingLine status={last.waiting.status} />{/if}
+          </span>
+          {#if home.best}
+            <!-- Opens the bean page, where Brew next lives. -->
+            <a
+              class="cn-best best cn-tap"
+              href={resolve('/library/beans/[id]', { id: home.bean.id })}
+              >Your best · <b>{home.best.average}</b>
+              <span class="cn-best__spread">{home.best.note}</span></a
+            >
+          {/if}
         </div>
+      {:else}
+        <h2>Last shot</h2>
+        <!-- Not designed yet. -->
+        <p class="muted">No shots yet</p>
       {/if}
     </section>
 
-    <section class="numbers" aria-label="Quick numbers">
-      <div class="number-card">
-        <span class="muted">Bean freshness</span>
-        <span class="big"
-          >{home.bean.roastAgeDays} {home.bean.roastAgeDays === 1 ? 'day' : 'days'}</span
+    <section class="cn-card week" aria-label="This week">
+      <div class="week-bars">
+        <div class="card-top">
+          <span class="muted">This week</span>
+          <span class="count"
+            ><b>{home.week.shots}</b> {home.week.shots === 1 ? 'shot' : 'shots'}</span
+          >
+        </div>
+        <WeekBars days={home.week.days} />
+      </div>
+      <div class="average">
+        <span class="muted">Average</span>
+        <span class="avg">{home.week.average === null ? '–' : home.week.average.toFixed(1)}</span>
+        <span class="muted"
+          >{home.week.shots === 0
+            ? 'No shots yet'
+            : `${home.week.rated} of ${home.week.shots} rated`}</span
         >
-        <span class="muted">{freshnessDetail(home.bean.gramsLeft)}</span>
       </div>
-      <div class="number-card">
-        <span class="muted">This week</span>
-        <span class="big">{week.value}</span>
-        {#if last === null}
-          <span class="muted">No shots yet</span>
-        {:else if week.detail}
-          <span class="muted">{week.detail}</span>
-        {/if}
-      </div>
-    </section>
-
-    <section class="best" aria-label="Best recipe for this bean">
-      {#if home.best}
-        <!-- The card opens the bean page, where Brew next lives. -->
-        <a class="card cn-tap" href={resolve('/library/beans/[id]', { id: home.bean.id })}>
-          <div class="card-top">
-            <h2>Best recipe for this bean</h2>
-            <span class="best-score">{home.best.score}</span>
-          </div>
-          <span class="best-title">{home.best.title}</span>
-          <span class="muted small">{home.best.detail}</span>
-        </a>
-      {:else}
-        <div class="card">
-          <h2>Best recipe for this bean</h2>
-          <!-- Not designed yet. -->
-          <p class="muted">
-            {last === null ? 'No shots yet' : 'Rate a shot to see your best recipe.'}
-          </p>
-        </div>
-      {/if}
     </section>
 
     <section class="graph" aria-label="Graphs">
@@ -293,13 +268,19 @@
   {#if beanSheet}
     <BottomSheet
       label="Choose a bean"
+      short
       closeLabel="Close bean list"
       onclose={() => (beanSheet = false)}
     >
-      <h2 class="cn-type-heading sheet-title">Open beans</h2>
-      <!-- The bean chosen here is also the one "+" starts from. Built like the shot form's list. -->
+      <div class="sheet-head">
+        <h2 class="cn-type-heading">Open beans</h2>
+        <span class="muted"
+          >{home.openBeans.length} {home.openBeans.length === 1 ? 'bag' : 'bags'}</span
+        >
+      </div>
+      <!-- The bean chosen here is also the one "+" starts from. -->
       <form
-        class="beans"
+        class="cn-rail beans"
         method="POST"
         action="?/bean"
         use:enhance={() => {
@@ -311,10 +292,15 @@
             type="submit"
             name="beanId"
             value={b.id}
-            class="bean cn-tap"
+            class="cn-bean-tile cn-tap"
             aria-pressed={b.id === home.bean.id}
           >
-            {b.name}<span class="soft">&nbsp;· {b.detail}</span>
+            <BeanTile
+              name={b.name}
+              roaster={b.roaster}
+              days={b.roastAgeDays}
+              state={b.id === home.bean.id ? 'On Home' : b.left}
+            />
           </button>
         {/each}
       </form>
@@ -408,15 +394,15 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-4);
     padding: var(--space-1) var(--space-5) var(--space-3);
     overflow: hidden;
   }
 
   h2 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 17px;
+    font-weight: 700;
   }
 
   p {
@@ -432,16 +418,20 @@
   }
 
   .last {
-    position: relative;
-  }
-
-  .card {
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .shot-link {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: -6px;
+    padding: 6px;
     border-radius: var(--radius-lg);
-    background: var(--surface);
     color: var(--ink);
     text-decoration: none;
   }
@@ -460,43 +450,22 @@
   .shot {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
+    gap: var(--space-5);
   }
 
-  .score,
-  .rate,
-  .block-space {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 72px;
-    height: 72px;
-    flex: none;
-    box-sizing: border-box;
-    border-radius: var(--radius-md);
+  .values {
+    flex: 1;
+    min-width: 0;
   }
 
-  .score {
-    background: var(--bg);
-  }
-
-  .number {
-    font-size: 30px;
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  .word {
-    font-size: 12px;
-    color: var(--ink-muted);
-  }
-
-  /* An unrated shot: amber, your input still to give. Placed over the card's score block. */
+  /* An unrated shot: a dashed amber "Rate" over the empty ring, your input still to give. */
   .rate {
     position: absolute;
-    left: var(--space-4);
-    top: 58px;
+    left: calc(var(--space-5) + 10px);
+    top: calc(var(--space-4) + 44px);
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
     background: none;
     border: 1.5px dashed var(--amber);
     color: var(--amber);
@@ -504,70 +473,61 @@
     font-weight: 700;
   }
 
-  .values {
-    flex: 1;
-    min-width: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-    font-size: 14px;
-  }
-
-  .column {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .numbers {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-
-  .number-card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: 14px;
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-  }
-
-  .number-card .muted {
-    font-size: 13px;
-  }
-
-  .big {
-    font-size: 22px;
-    font-weight: 600;
-  }
-
   .tags {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) 10px;
+    min-width: 0;
   }
 
-  .best .card {
-    gap: var(--space-2);
-    padding: 14px var(--space-4);
-  }
-
-  .best h2 {
-    font-size: 15px;
-  }
-
-  .best-score {
+  .best {
     flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: var(--touch-min);
+    margin: -10px 0;
+    text-decoration: none;
+  }
+
+  .week {
+    flex: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px;
+    gap: var(--space-5);
+    padding: 14px var(--space-5);
+  }
+
+  .week-bars {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    font-size: 13px;
+  }
+
+  .count {
+    color: var(--ink-muted);
     font-size: 14px;
+  }
+
+  .count b {
+    color: var(--ink);
+    font-size: 17px;
     font-weight: 700;
   }
 
-  .best-title {
-    font-size: 14px;
+  .average {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+
+  .avg {
+    font-size: 28px;
+    line-height: 32px;
+    font-weight: 600;
   }
 
   /* The graph takes the height left, so Home fits shorter screens too. */
@@ -577,8 +537,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: 14px var(--space-4) var(--space-4);
-    border-radius: var(--radius-lg);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
 
@@ -649,7 +609,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
 
   .empty-card {
@@ -666,35 +626,20 @@
     text-decoration: none;
   }
 
-  .sheet-title {
-    margin: 4px 0 0;
-  }
-
-  .beans {
+  .sheet-head {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    border-radius: var(--radius-md);
-    overflow-y: auto;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 4px;
+    font-size: 13px;
   }
 
-  .bean {
-    min-height: 56px;
-    padding: 0 14px;
-    border: none;
-    background: var(--surface-sheet-field);
-    color: var(--ink);
-    font-size: 15px;
-    font-weight: 600;
-    text-align: left;
+  .sheet-head h2 {
+    margin: 0;
   }
 
-  .bean[aria-pressed='true'] {
-    color: var(--amber);
-  }
-
-  .soft {
-    font-weight: 500;
-    color: var(--ink-muted);
+  /* The rail runs to the sheet's edges so the next bag peeks in. */
+  .beans {
+    margin: 0 calc(-1 * var(--space-5));
   }
 </style>

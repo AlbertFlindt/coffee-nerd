@@ -113,6 +113,20 @@ describe('loadBeans', () => {
     expect(loadBeans(db, ids.userId, T0).open[0].best).toBe('7.7');
   });
 
+  it('the best score comes with its spread, or how many shots are rated', () => {
+    for (const [i, score] of [8, 8, 7].entries()) shot(T0 - (5 - i) * DAY, { taste: taste(score) });
+    expect(loadBeans(db, ids.userId, T0).open[0].spread).toBe('± 0.6');
+    shot(T0 - DAY, { taste: taste(9), grind: 1500 });
+    expect(loadBeans(db, ids.userId, T0).open[0]).toMatchObject({ best: '9', spread: '1 rated' });
+  });
+
+  it('a finished bean says when it was finished; an open one does not', () => {
+    addBean({ name: 'Huila', status: 'finished', finishedAt: T0 - 9 * DAY });
+    const { open, finished } = loadBeans(db, ids.userId, T0);
+    expect(open[0].finishedOn).toBeNull();
+    expect(finished[0].finishedOn).toMatch(/^finished \d{1,2} [A-Z][a-z]+$/);
+  });
+
   it('a bean without a rated shot has no best score', () => {
     shot(T0 - DAY, { taste: taste(null) });
     expect(loadBeans(db, ids.userId, T0).open[0].best).toBeNull();
@@ -287,6 +301,7 @@ describe('loadBeanDetail', () => {
         'Roasted 5 Sep · Open'
       ],
       best: '8.0',
+      spread: '± 1.4',
       recipeCount: 2,
       shotCount: 3
     });
@@ -294,7 +309,13 @@ describe('loadBeanDetail', () => {
       {
         title: 'Grind 1.6 · 18.0 g → 36.0 g',
         // Both recipes are brewed at 93 °C, so the rows leave it out.
-        detail: 'Preinfusion 4 s · Low bar start 5 s · avg 28.0 s',
+        detail: 'Preinfusion 4 s · Low bar start 5 s',
+        values: [
+          { label: 'grind', value: '1.6' },
+          { label: 'in g', value: '18.0' },
+          { label: 'out g', value: '36.0' },
+          { label: 'time', value: '28.0', unit: 's' }
+        ],
         history: { text: 'Reused 1x', reused: true },
         // The average and spread of the rated 7 and 9, not the highest single score.
         score: { average: '8.0', note: '± 1.4' },
@@ -336,8 +357,8 @@ describe('loadBeanDetail', () => {
       }
     });
     const rows = loadBeanDetail(db, ids.userId, ids.beanId, T0)!.recipes;
-    expect(rows.find((r) => r.id === hot.recipeId)?.detail).toMatch(/· 94 °C ·/);
-    expect(rows.find((r) => r.id !== hot.recipeId)?.detail).toMatch(/· 93 °C ·/);
+    expect(rows.find((r) => r.id === hot.recipeId)?.detail).toMatch(/· 94 °C\b/);
+    expect(rows.find((r) => r.id !== hot.recipeId)?.detail).toMatch(/· 93 °C\b/);
   });
 
   it('the same temperature under another label still counts as shared', () => {

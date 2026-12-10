@@ -23,23 +23,36 @@ export function recipeTitle(
   return recipe.yield === null ? core : `${core} → ${grams(recipe.yield, steps.yield)}`;
 }
 
-/** The setup line, then the average of the times entered: "… · avg 28.0 s". */
-export function recipeRowDetail(
-  setup: string,
+/** A recipe row's values as small Metrics: grind, in, the latest shot's out, the average time. */
+export function recipeValues(
+  recipe: { grind: Thousandths; dose: Thousandths; yield: Thousandths | null },
   times: readonly (Thousandths | null)[],
-  timeStep: Thousandths
-): string {
+  steps: Steps & { time: Thousandths }
+): { label: string; value: string; unit: string | null }[] {
+  const grams = (value: Thousandths | null, step: Thousandths) =>
+    value === null
+      ? '–'
+      : formatQuantity(value, { decimals: Math.max(1, decimalsFor(value, step)) });
   const entered = times.filter((t): t is Thousandths => t !== null);
-  const parts = setup ? [setup] : [];
+  let time = '–';
   if (entered.length > 0) {
     // Shown to the time step's decimals (at least one), like the times themselves.
-    const decimals = Math.max(1, decimalsForStep(timeStep));
+    const decimals = Math.max(1, decimalsForStep(steps.time));
     const unit = 10 ** (3 - decimals);
     const average =
       Math.round(entered.reduce((sum, t) => sum + t, 0) / entered.length / unit) * unit;
-    parts.push(`avg ${formatQuantity(average, { decimals, unit: 's' })}`);
+    time = formatQuantity(average, { decimals });
   }
-  return parts.join(' · ');
+  return [
+    {
+      label: 'grind',
+      value: formatQuantity(recipe.grind, { decimals: decimalsFor(recipe.grind, steps.grind) }),
+      unit: null
+    },
+    { label: 'in g', value: grams(recipe.dose, steps.dose), unit: null },
+    { label: 'out g', value: grams(recipe.yield, steps.yield), unit: null },
+    { label: 'time', value: time, unit: 's' }
+  ];
 }
 
 /** "Reused 4x" in cherry, "Tried once" with a hollow dot; "New recipe" without shots. */

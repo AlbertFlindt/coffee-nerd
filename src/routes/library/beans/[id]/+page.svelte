@@ -1,9 +1,11 @@
 <script lang="ts">
-  // Bean detail (screen 10): the about card with roast age, the numbers, and the recipes best first.
+  // Bean detail (screen 10): a HeroCard with the roast age, the about lines and the numbers (best
+  // score, its spread, recipes, shots); then the recipes best first, as rows of one card.
   // The recipe list is the part that scrolls. A recipe opens the Journal filtered to it;
   // its round button marks it Brew next. "Mark as finished" offers Undo.
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
+  import Metric from '#lib/components/Metric.svelte';
   import TabBar from '#lib/components/TabBar.svelte';
   import type { PageProps } from './$types';
 
@@ -49,34 +51,34 @@
 </header>
 
 <main>
-  <section class="cn-card about" aria-label="About this bean">
-    <div class="age">
-      <span class="age-days">{bean.roastAgeDays}</span>
-      <span class="age-unit">{bean.roastAgeDays === 1 ? 'day' : 'days'}</span>
-      <span class="age-since">since roast</span>
+  <section class="cn-hero about" aria-label="About this bean">
+    <div class="about-top">
+      <div class="age" class:finished={bean.status === 'finished'}>
+        <span class="age-days">{bean.roastAgeDays}</span>
+        <span class="age-unit">{bean.roastAgeDays === 1 ? 'day' : 'days'}</span>
+        <span class="age-since">since roast</span>
+      </div>
+      <div class="lines">
+        {#each bean.about as line, i (i)}
+          <span class:first={i === 0 && bean.roaster}>{line}</span>
+        {/each}
+      </div>
     </div>
-    <div class="lines">
-      {#each bean.about as line, i (i)}
-        <span class:first={i === 0 && bean.roaster}>{line}</span>
-      {/each}
-    </div>
-  </section>
-
-  <section class="numbers" aria-label="Numbers">
-    <div class="number">
-      <span class="cn-caption">Best score</span>
-      {#if bean.best}<span class="value">{bean.best}</span>{:else}<span class="none"
-          >Not rated yet</span
-        >{/if}
-    </div>
-    <div class="number">
-      <span class="cn-caption">Recipes</span>
-      <span class="value">{bean.recipeCount}</span>
-    </div>
-    <div class="number">
-      <span class="cn-caption">Shots</span>
-      <span class="value">{bean.shotCount}</span>
-    </div>
+    <section class="cn-metrics cn-metrics--4" aria-label="Numbers">
+      {#if bean.best}
+        <Metric label="Best" value={bean.best} />
+        <Metric
+          label={bean.spread?.startsWith('±') ? '± spread' : 'Rated'}
+          value={bean.spread?.replace(/^± | rated$/g, '') ?? '–'}
+        />
+      {:else}
+        <span class="cn-metric unrated"
+          ><span class="cn-metric__label">Best</span><span class="none">Not rated yet</span></span
+        >
+      {/if}
+      <Metric label="Recipes" value={String(bean.recipeCount)} />
+      <Metric label="Shots" value={String(bean.shotCount)} />
+    </section>
   </section>
 
   <div class="list-head">
@@ -85,48 +87,56 @@
   </div>
 
   <div class="recipes">
-    {#each bean.recipes as r (r.id)}
-      <div class="recipe" class:marked={r.marked}>
-        <!-- A recipe opens the Journal filtered to this bean and recipe. -->
-        <form class="recipe-link" method="GET" action={resolve('/journal')}>
-          <input type="hidden" name="bean" value={bean.id} />
-          <button class="recipe-open cn-tap" name="recipe" value={r.id}>
-            <span class="recipe-text">
-              <span class="title">{r.title}</span>
-              {#if r.detail}<span class="soft detail">{r.detail}</span>{/if}
-              <span class="history" class:new={r.history.text === 'New recipe'}>
-                {#if r.history.text !== 'New recipe'}<span
-                    class="dot"
-                    class:hollow={!r.history.reused}
-                  ></span>{/if}{r.history.text}
-              </span>
-              {#if r.marked}<span class="next">Next shot starts here</span>{/if}
-              {#if r.promising}<span class="promising"
-                  >Looks promising, brew it again to be sure</span
-                >{/if}
-            </span>
-            {#if r.score !== null}
-              <span class="best"
-                ><span class="best-value">{r.score.average}</span><span class="soft"
-                  >{r.score.note}</span
-                ></span
+    {#if bean.recipes.length > 0}
+      <div class="cn-group">
+        {#each bean.recipes as r (r.id)}
+          <div class="cn-group__row recipe" class:marked={r.marked}>
+            <!-- A recipe opens the Journal filtered to this bean and recipe. -->
+            <form class="recipe-link" method="GET" action={resolve('/journal')}>
+              <input type="hidden" name="bean" value={bean.id} />
+              <button class="recipe-open cn-tap" name="recipe" value={r.id} aria-label={r.title}>
+                <span class="recipe-text">
+                  <span class="values">
+                    {#each r.values as v (v.label)}
+                      <Metric small label={v.label} value={v.value} unit={v.unit} />
+                    {/each}
+                  </span>
+                  {#if r.detail}<span class="soft detail">{r.detail}</span>{/if}
+                  <span class="history" class:new={r.history.text === 'New recipe'}>
+                    {#if r.history.text !== 'New recipe'}<span
+                        class="dot"
+                        class:hollow={!r.history.reused}
+                      ></span>{/if}{r.history.text}
+                  </span>
+                  {#if r.marked}<span class="next">Next shot starts here</span>{/if}
+                  {#if r.promising}<span class="promising"
+                      >Looks promising, brew it again to be sure</span
+                    >{/if}
+                </span>
+                {#if r.score !== null}
+                  <span class="best"
+                    ><span class="best-value">{r.score.average}</span><span class="soft"
+                      >{r.score.note}</span
+                    ></span
+                  >
+                {/if}
+              </button>
+            </form>
+            <form method="POST" action="?/brewNext" use:enhance>
+              <input type="hidden" name="recipeId" value={r.id} />
+              <button
+                class="brew cn-tap"
+                aria-pressed={r.marked}
+                aria-label={r.marked ? 'Brewing next. Tap to undo' : 'Brew this recipe next'}
+                >{@render cup()}</button
               >
-            {/if}
-          </button>
-        </form>
-        <form method="POST" action="?/brewNext" use:enhance>
-          <input type="hidden" name="recipeId" value={r.id} />
-          <button
-            class="brew cn-tap"
-            aria-pressed={r.marked}
-            aria-label={r.marked ? 'Brewing next. Tap to undo' : 'Brew this recipe next'}
-            >{@render cup()}</button
-          >
-        </form>
+            </form>
+          </div>
+        {/each}
       </div>
     {:else}
       <p class="soft empty">No shots yet</p>
-    {/each}
+    {/if}
   </div>
 
   <footer>
@@ -203,11 +213,18 @@
     gap: var(--space-3);
     padding: var(--space-1) var(--space-5) 0;
     overflow: hidden;
+    scrollbar-width: none;
   }
 
   .about {
-    display: flex;
     flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .about-top {
+    display: flex;
     gap: 14px;
   }
 
@@ -216,16 +233,26 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 84px;
+    width: 76px;
     flex: none;
-    padding: 10px 0;
+    padding: var(--space-2) 0;
     border-radius: var(--radius-md);
     background: var(--cream);
     color: var(--on-cream);
   }
 
+  /* A finished bag is greyed out, as in the bean lists. */
+  .age.finished {
+    background: var(--control);
+    color: var(--ink-muted);
+  }
+
+  .age.finished .age-since {
+    color: var(--ink-muted);
+  }
+
   .age-days {
-    font-size: 32px;
+    font-size: 28px;
     font-weight: 700;
     line-height: 1;
   }
@@ -255,30 +282,14 @@
     font-weight: 600;
   }
 
-  .numbers {
-    display: grid;
-    flex: none;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .number {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: var(--space-3) 14px;
-    border-radius: var(--radius-md);
-    background: var(--surface);
-  }
-
-  .value {
-    font-size: 24px;
-    font-weight: 700;
+  /* Without a rated shot, Best takes the spread's place too. */
+  .unrated {
+    grid-column: span 2;
   }
 
   .none {
     font-size: 14px;
-    line-height: 32px;
+    line-height: 28px;
     color: var(--ink-muted);
   }
 
@@ -314,19 +325,20 @@
     margin: 0;
   }
 
-  .recipe {
-    display: flex;
+  .cn-group {
     flex: none;
-    align-items: center;
-    gap: 10px;
-    padding: 14px var(--space-3) 14px var(--space-4);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
   }
 
-  /* The marked recipe gets an amber outline. */
-  .recipe.marked {
-    box-shadow: inset 0 0 0 2px var(--amber);
+  /* Brew next shows on its button and in "Next shot starts here", not around the row. */
+  .recipe {
+    padding: 10px var(--space-3) 10px var(--space-4);
+  }
+
+  .values {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    column-gap: var(--space-4);
   }
 
   .recipe-link {
@@ -354,11 +366,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-  }
-
-  .title {
-    font-size: 15px;
-    font-weight: 600;
   }
 
   .history {

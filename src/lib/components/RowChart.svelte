@@ -11,7 +11,7 @@
     label,
     spacing,
     gridTop,
-    plotLeft = 53,
+    plotLeft = 80,
     plotRight,
     rightSize,
     mark

@@ -150,7 +150,7 @@ test('PourOverMySetup: a dripper, a filter and the water, saved as the pour over
   const setup = page.getByRole('region', { name: 'My setup' });
   await expect(setup).toContainText('Hario V60');
   await expect(setup).toContainText('Hario paper');
-  await expect(setup).toContainText('Water 255 g');
+  await expect(setup).toContainText(/Water\s*255\s*g/);
   await expect(page.getByRole('link', { name: /^Hario V60.*Default/ })).toBeVisible();
 });
 

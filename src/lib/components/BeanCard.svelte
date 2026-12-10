@@ -1,11 +1,12 @@
 <script lang="ts">
-  // The shot form's bean card: bean, machine and grinder, the setup summary and the recipe
+  // The shot form's bean card: its roast age in a cream block, bean, machine and grinder, the setup summary and the recipe
   // tag. Tapping it switches the bean; tapping the gear line switches the machine or grinder
   // for this shot. Started from Brew next, it says so and offers "Use last shot recipe".
   import type { Snippet } from 'svelte';
 
   let {
     title,
+    days,
     gear,
     summary,
     tag,
@@ -14,6 +15,8 @@
     ongear
   }: {
     title: string;
+    /** Days since roast, in the cream block. */
+    days: number;
     gear: string;
     summary: string;
     tag: { reused: boolean; text: string; detail?: string };
@@ -39,20 +42,8 @@
       aria-label="{title}, choose another bean"
       onclick={onopen}
     ></button>
-    <span class="icon">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-        ><ellipse cx="12" cy="12" rx="6.5" ry="9" transform="rotate(30 12 12)"></ellipse><path
-          d="M9 5.5c3 3 3 10 6 13"
-        ></path></svg
-      >
+    <span class="icon" aria-label="{days} {days === 1 ? 'day' : 'days'} since roast">
+      <span class="days">{days}</span><span class="unit">{days === 1 ? 'day' : 'days'}</span>
     </span>
     <span class="text">
       <span class="name" aria-hidden="true">{title}</span>
@@ -178,16 +169,30 @@
     inset: -6px -8px -21px;
   }
 
+  /* The roast age as the bean tiles show it: cream, the one cream element on the form. */
   .icon {
-    width: 44px;
-    height: 44px;
+    width: 52px;
+    height: 52px;
     flex: none;
     border-radius: var(--radius-block);
     background: var(--cream);
-    color: var(--on-cream-muted);
+    color: var(--on-cream);
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+  }
+
+  .days {
+    font-size: 20px;
+    line-height: 22px;
+    font-weight: 700;
+  }
+
+  .unit {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--on-cream-muted);
   }
 
   .text {

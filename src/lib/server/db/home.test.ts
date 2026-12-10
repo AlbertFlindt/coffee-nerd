@@ -122,13 +122,13 @@ describe('loadHome', () => {
 
   it('a bean without shots shows its freshness and nothing else yet', () => {
     const home = ready();
-    expect(home.bean).toMatchObject({ name: 'Guji Hambela', roastAgeDays: 42, gramsLeft: null });
+    expect(home.bean).toMatchObject({ name: 'Guji Hambela', roastAgeDays: 42, left: null });
     expect(home.lastShot).toBeNull();
     expect(home.best).toBeNull();
-    expect(home.week).toEqual({ shots: 0, rated: 0, average: null });
+    expect(home.week).toMatchObject({ shots: 0, rated: 0, average: null });
   });
 
-  it('the last shot of this bean, with its values, taste and recipe tag', () => {
+  it('the last shot of this bean, with its values and recipe tag', () => {
     save(shotAt(T0 - 2 * DAY));
     const id = save(shotAt(T0 - 10 * MINUTE, { yield: 38500, time: 25500, taste: taste(7, -2) }));
     const { lastShot } = ready();
@@ -138,13 +138,8 @@ describe('loadHome', () => {
       previousScore: 8,
       recipeTag: { kind: 'reused', shotCount: 1 }
     });
-    const text = (vs: { label: string; value: string }[]) => vs.map((v) => `${v.label} ${v.value}`);
-    expect(text(lastShot!.values.left)).toEqual(['Grind 1.6', 'In 18.0 g', 'Ratio 1 : 2.1']);
-    expect(text(lastShot!.values.right)).toEqual([
-      'Time 25.5 s',
-      'Out 38.5 g',
-      'Taste Slightly sour'
-    ]);
+    const text = lastShot!.values.map((v) => `${v.label} ${v.value}${v.unit ? ` ${v.unit}` : ''}`);
+    expect(text).toEqual(['Grind 1.6', 'Time 25.5 s', 'In 18.0 g', 'Out · ratio 1 : 2.1 38.5 g']);
   });
 
   it('this week counts only this bean’s shots since Monday', () => {
@@ -154,24 +149,21 @@ describe('loadHome', () => {
     save(shotAt(T0 - 10 * MINUTE, { taste: taste(8) }));
     save(shotAt(T0 - 20 * MINUTE, { taste: taste(null) }));
     save(shotAt(T0 - 6 * DAY, { taste: taste(2) })); // Sunday of last week
-    expect(ready().week).toEqual({ shots: 2, rated: 1, average: 8 });
+    expect(ready().week).toMatchObject({ shots: 2, rated: 1, average: 8 });
+    expect(ready().week.days.reduce((n, d) => n + d.shots, 0)).toBe(2);
   });
 
-  it('the best recipe with its score, values, setup line and reuse', () => {
+  it('the best recipe as its average and spread', () => {
     for (const [i, score] of [7, 8, 8].entries())
       save(shotAt(T0 - (i + 1) * DAY, { taste: taste(score) }));
     save(shotAt(T0 - 5 * MINUTE, { grind: 1500, taste: taste(7) }));
-    expect(ready().best).toEqual({
-      score: '7.7 / 10',
-      title: 'Grind 1.6 · 18.0 g → 36.0 g · 28.0 s',
-      detail: 'Preinfusion 4 s · Low bar start 5 s · 93 °C · Reused 2x'
-    });
+    expect(ready().best).toEqual({ average: '7.7', note: '± 0.6' });
   });
 
   it('a recipe rated once counts with its score', () => {
     save(shotAt(T0 - DAY, { taste: taste(6) }));
     save(shotAt(T0 - 5 * MINUTE, { grind: 1500, taste: taste(9), time: null }));
-    expect(ready().best).toMatchObject({ score: '9 / 10', title: 'Grind 1.5 · 18.0 g → 36.0 g' });
+    expect(ready().best).toEqual({ average: '9', note: '1 rated' });
   });
 
   it('shots without a rating give no best recipe', () => {
@@ -261,15 +253,15 @@ describe('loadHome', () => {
   it('grams left when the bean has a bag weight', () => {
     db.update(bean).set({ bagWeight: 250000 }).where(eq(bean.id, ids.beanId)).run();
     save(shotAt(T0 - DAY));
-    expect(ready().bean.gramsLeft).toBe('232 g left');
+    expect(ready().bean.left).toBe('232 g left');
   });
 
-  it('the current bean while it is open, otherwise the newest open bean', () => {
+  it('the current bean while it is open, otherwise the newest open bean, each with its roast age', () => {
     const other = secondBean(T0 - DAY);
     expect(ready().bean.id).toBe(ids.beanId);
-    expect(ready().openBeans.map((b) => `${b.name} · ${b.detail}`)).toEqual([
-      'Kiambu AA · Washed · 16 days',
-      'Guji Hambela · Natural · 42 days'
+    expect(ready().openBeans.map((b) => `${b.name} · ${b.roastAgeDays}`)).toEqual([
+      'Kiambu AA · 16',
+      'Guji Hambela · 42'
     ]);
     finishBean(db, ids.userId, ids.beanId, T0);
     expect(ready().bean.id).toBe(other);
@@ -348,7 +340,12 @@ describe('Home with another brew method', () => {
     save(pourOver(T0, 6));
     const home = loadHome(db, ids.userId, T0 + MINUTE);
     if (home.state !== 'ready') throw new Error('Home not ready');
-    expect(home.lastShot!.values.right.map((v) => v.label)).toEqual(['Time', 'Water', 'Taste']);
+    expect(home.lastShot!.values.map((v) => v.label)).toEqual([
+      'Grind',
+      'Time',
+      'In',
+      'Water · ratio 1 : 16.7'
+    ]);
   });
 
   it('its best recipe and graphs read only that method, while grams left count every shot', () => {
@@ -359,10 +356,10 @@ describe('Home with another brew method', () => {
     save(pourOver(T0 + MINUTE, 7));
     const home = loadHome(db, ids.userId, T0 + HOUR);
     if (home.state !== 'ready') throw new Error('Home not ready');
-    expect(home.best!.title).toBe('Grind 2.2 · 15.0 g → 250 g · 185 s');
+    expect(home.best).toEqual({ average: '7', note: '1 rated' });
     expect(home.ratedShots).toBe(2);
     expect(home.graph!.points.map((p) => p.score)).toEqual([6, 7]);
     // 250 g − 2 × 18 g − 2 × 15 g.
-    expect(home.bean.gramsLeft).toBe('184 g left');
+    expect(home.bean.left).toBe('184 g left');
   });
 });

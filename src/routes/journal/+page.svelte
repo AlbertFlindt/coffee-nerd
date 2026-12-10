@@ -5,7 +5,8 @@
   import BottomSheet from '#lib/components/BottomSheet.svelte';
   import JournalRow from '#lib/components/JournalRow.svelte';
   import RateSheet from '#lib/components/RateSheet.svelte';
-  import { groupByDay } from '#lib/domain/journal.ts';
+  import { groupByDay, journalValues, recipeThread } from '#lib/domain/journal.ts';
+  import { METHOD_LABEL, DEFAULT_METHOD } from '#lib/domain/method.ts';
   import { journalWithWaiting } from '#lib/domain/waiting.ts';
   import { takeSavedOnPhone, waiting } from '#lib/shot-queue.svelte.ts';
   import SavedBar from '#lib/components/SavedBar.svelte';
@@ -21,6 +22,24 @@
       : journal.shots
   );
   const groups = $derived(groupByDay(shots, data.now, journal.timeZone));
+  // Each value is sage where it changed from the bean's shot before, across days.
+  const values = $derived(
+    new Map(journalValues(shots, journal.steps).map((v, i) => [shots[i].id, v]))
+  );
+  // What all rows of a run share is said once above them: the bean, its roaster, another method.
+  const runOf = (s: (typeof shots)[number]) =>
+    [
+      s.beanName,
+      s.roaster,
+      (s.method ?? DEFAULT_METHOD) === DEFAULT_METHOD ? null : METHOD_LABEL[s.method!]
+    ]
+      .filter((p) => p)
+      .join(' · ');
+  const daySummary = (day: readonly (typeof shots)[number][]) => {
+    const scores = day.flatMap((s) => (s.score === null ? [] : [s.score]));
+    const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+    return { count: day.length, avg: avg === null ? null : avg.toFixed(1) };
+  };
   // A shot just kept on the phone shows the usual "Shot saved" bar.
   const savedOnPhone = takeSavedOnPhone();
   const beanName = $derived(journal.beans.find((b) => b.id === journal.beanId)?.name);
@@ -95,16 +114,31 @@
 
 <main>
   {#each groups as group (group.label)}
+    {@const summary = daySummary(group.shots)}
+    {@const thread = recipeThread(group.shots)}
     <section aria-label={group.label}>
-      <h2>{group.label}</h2>
-      {#each group.shots as shot (shot.id)}
-        <JournalRow
-          {shot}
-          timeZone={journal.timeZone}
-          steps={journal.steps}
-          onrate={() => openRate(shot)}
-        />
-      {/each}
+      <div class="cn-group-head">
+        <h2>{group.label}</h2>
+        <span class="cn-group-head__summary"
+          ><b>{summary.count}</b>
+          {summary.count === 1 ? 'shot' : 'shots'}{#if summary.avg}&nbsp;· avg <b>{summary.avg}</b
+            >{/if}</span
+        >
+      </div>
+      <div class="cn-group">
+        {#each group.shots as shot, i (shot.id)}
+          {#if i === 0 || runOf(shot) !== runOf(group.shots[i - 1])}
+            <div class="cn-group__sub">{runOf(shot)}</div>
+          {/if}
+          <JournalRow
+            {shot}
+            timeZone={journal.timeZone}
+            values={values.get(shot.id)!}
+            thread={thread[i]}
+            onrate={() => openRate(shot)}
+          />
+        {/each}
+      </div>
     </section>
   {:else}
     <!-- Not designed yet. -->
@@ -245,13 +279,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ink-muted);
   }
 
   .empty {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aboutLines, recipeHistory, recipeRowDetail, recipeTitle } from './bean-detail';
+import { aboutLines, recipeHistory, recipeTitle, recipeValues } from './bean-detail';
 
 describe('recipeTitle', () => {
   it('grind, dose, and the latest shot’s yield', () => {
@@ -18,22 +18,37 @@ describe('recipeTitle', () => {
   });
 });
 
-describe('recipeRowDetail', () => {
-  it('the setup line, then the average time', () => {
-    expect(recipeRowDetail('Preinfusion 4 s · Low bar start 5 s', [28000, 27000, 29000], 100)).toBe(
-      'Preinfusion 4 s · Low bar start 5 s · avg 28.0 s'
-    );
+describe('recipeValues', () => {
+  const steps = { grind: 100, dose: 100, yield: 100, time: 100 };
+
+  it('grind, in, the latest shot’s out, and the average time as small Metrics', () => {
+    expect(
+      recipeValues({ grind: 1600, dose: 18000, yield: 36000 }, [28000, 27000, 29000], steps)
+    ).toEqual([
+      { label: 'grind', value: '1.6', unit: null },
+      { label: 'in g', value: '18.0', unit: null },
+      { label: 'out g', value: '36.0', unit: null },
+      { label: 'time', value: '28.0', unit: 's' }
+    ]);
   });
 
-  it('the average is rounded to the time step’s decimals', () => {
-    expect(recipeRowDetail('', [25000, 27000, 27000], 100)).toBe('avg 26.3 s');
-    expect(recipeRowDetail('', [25000, 26000], 500)).toBe('avg 25.5 s');
+  it('the average time is rounded to the time step’s decimals', () => {
+    const time = (times: (number | null)[], step: number) =>
+      recipeValues({ grind: 1600, dose: 18000, yield: null }, times, { ...steps, time: step })[3]
+        .value;
+    expect(time([25000, 27000, 27000], 100)).toBe('26.3');
+    expect(time([25000, 26000], 500)).toBe('25.5');
   });
 
-  it('times that were not entered are left out; no time, no average', () => {
-    expect(recipeRowDetail('93 °C', [null, 25000], 100)).toBe('93 °C · avg 25.0 s');
-    expect(recipeRowDetail('93 °C', [null], 100)).toBe('93 °C');
-    expect(recipeRowDetail('', [], 100)).toBe('');
+  it('a dash for no yield or no time entered; times not entered are left out', () => {
+    const values = recipeValues({ grind: 15000, dose: 18500, yield: null }, [null], {
+      ...steps,
+      grind: 1000
+    });
+    expect(values.map((v) => v.value)).toEqual(['15', '18.5', '–', '–']);
+    expect(
+      recipeValues({ grind: 1600, dose: 18000, yield: null }, [null, 25000], steps)[3].value
+    ).toBe('25.0');
   });
 });
 

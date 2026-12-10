@@ -44,6 +44,9 @@ async function screenshot(name: string) {
   await page.screenshot({ path: `screenshots/${name}.png` });
 }
 
+/** The open bags on Beans: rows of the Open card (finished ones are greyed rows below). */
+const openBeans = () => page.getByRole('main').locator('.row:not(.finished)');
+
 test('Beans: the Library tab opens Library, and Beans is one of its doors', async () => {
   const bar = page.getByRole('navigation', { name: 'Main' });
   await bar.getByRole('link', { name: 'Library' }).click();
@@ -53,18 +56,24 @@ test('Beans: the Library tab opens Library, and Beans is one of its doors', asyn
   await expect(bar.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Back to Library' })).toBeVisible();
 
-  // Open beans as cards with their roast age, origin and numbers; shot-form.test.ts added
-  // a second open bean.
-  const cards = page.getByRole('main').locator('.card');
-  await expect(page.getByRole('heading', { name: `Open · ${await cards.count()}` })).toBeVisible();
+  // Open beans as rows of one card with their roast age, origin and numbers; shot-form.test.ts
+  // added a second open bean.
+  const cards = openBeans();
+  const open = await cards.count();
+  await expect(page.getByRole('region', { name: 'Open' })).toContainText(
+    `${open} ${open === 1 ? 'bag' : 'bags'}`
+  );
   const card = cards.filter({ hasText: 'Guji Hambela' });
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('days');
-  await expect(card).toContainText('since roast');
   await expect(card).toContainText('Nordlys Roasters · Ethiopia · Natural');
   // Dots between the numbers, then grams left (shot-form.test.ts gives the bean a bag weight).
   await expect(card.locator('.numbers')).toHaveText(
-    /^(Best \d+(\.\d)?|Not rated yet)\s*·\s*Recipes \d+\s*·\s*Shots \d+(\s*·\s*\d+ g left)?\s*$/
+    /^\d+ recipes?\s*·\s*\d+ shots?(\s*·\s*\d+ g left)?\s*$/
+  );
+  // The best recipe's score with its spread beside the numbers.
+  await expect(card.locator('.best, .not-rated')).toHaveText(
+    /^(\d+(\.\d)?\s*(± \d+\.\d|1 rated)?|Not rated yet)$/
   );
   await expect(page.getByRole('heading', { name: /Finished/ })).toHaveCount(0);
   await expectNoPageScroll();
@@ -151,7 +160,7 @@ test('the re-buy is added, and its first shot starts from the earlier bag’s be
   await expect(page.getByText('No shots yet')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Numbers' })).toContainText('Not rated yet');
   await page.getByRole('link', { name: 'Back to Beans' }).click();
-  await expect(page.getByRole('main').locator('.card', { hasText: 'Guji Hambela' })).toHaveCount(2);
+  await expect(openBeans().filter({ hasText: 'Guji Hambela' })).toHaveCount(2);
 
   // The earlier bag's best recipe, worked out from the test database.
   const db = new Database(DATABASE, { readonly: true });
@@ -184,7 +193,11 @@ test('the re-buy is added, and its first shot starts from the earlier bag’s be
     .getByRole('button', { name: /choose another bean/ })
     .click({ position: { x: 22, y: 10 } });
   // The newest bean comes first: the re-buy.
-  await page.locator('.bean', { hasText: 'Guji Hambela' }).first().click();
+  await page
+    .getByRole('region', { name: 'Choose a bean' })
+    .getByRole('button', { name: /Guji Hambela/ })
+    .first()
+    .click();
   await expect(
     page
       .getByRole('region', { name: 'Core values' })
@@ -217,7 +230,7 @@ test('Edit bean is the form filled in, without "Same as before"', async () => {
   await expect(page.getByRole('heading', { name: 'Guji Hambela', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: 'Back to Beans' }).click();
   // "1,000" is a thousand grams (shown without a separator, like other quantities).
-  await expect(page.getByRole('main').locator('.card', { hasText: '1000 g left' })).toHaveCount(1);
+  await expect(openBeans().filter({ hasText: '1000 g left' })).toHaveCount(1);
 });
 
 test('a bean without shots can be deleted; one with shots cannot', async () => {
@@ -249,10 +262,10 @@ test('a bean without shots can be deleted; one with shots cannot', async () => {
     .getByRole('button', { name: 'Delete bean' })
     .click();
   await expect(page.getByRole('heading', { name: 'Beans', level: 1 })).toBeVisible();
-  await expect(page.getByRole('main').locator('.card', { hasText: 'Guji Hambela' })).toHaveCount(1);
+  await expect(openBeans().filter({ hasText: 'Guji Hambela' })).toHaveCount(1);
 });
 
-const earliestGuji = () => page.locator('.card', { hasText: 'Guji Hambela' }).last();
+const earliestGuji = () => openBeans().filter({ hasText: 'Guji Hambela' }).last();
 
 test('BeanDetail: about, numbers and recipes best first', async () => {
   await earliestGuji().click();
@@ -265,7 +278,10 @@ test('BeanDetail: about, numbers and recipes best first', async () => {
   await expect(page.getByText('Best first')).toBeVisible();
   const recipes = page.locator('.recipe');
   expect(await recipes.count()).toBeGreaterThan(1);
-  await expect(recipes.first().locator('.title')).toHaveText(/^Grind \S+ · /);
+  await expect(recipes.first().locator('.recipe-open')).toHaveAttribute(
+    'aria-label',
+    /^Grind \S+ · /
+  );
   // A recipe's score is its average over its spread, never its one best shot.
   await expect(recipes.first().locator('.best .soft')).toHaveText(/^(± \d+\.\d|1 rated)$/);
   await expect(page.getByRole('button', { name: 'Mark as finished' })).toBeVisible();
@@ -283,7 +299,7 @@ test('Brew next marks one recipe; tapping again clears it', async () => {
 });
 
 test('a recipe opens the Journal filtered to it', async () => {
-  const title = (await page.locator('.recipe .title').first().innerText()).trim();
+  const title = (await page.locator('.recipe-open').first().getAttribute('aria-label'))!;
   await page.locator('.recipe-open').first().click();
   await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
   expect(page.url()).toMatch(/bean=.+&recipe=.+/);
@@ -351,7 +367,7 @@ test('Equipment: My setup on top, the method’s gear by kind with the Default c
   await expect(setup).toContainText('Timemore 064S');
   await expect(setup).toContainText('VST · 18 g');
   await expect(setup).toContainText('Daily routine');
-  await expect(setup).toContainText(/Dose \d+\.\d g/);
+  await expect(setup).toContainText(/Dose\s*\d+\.\d\s*g/);
   for (const group of ['Machines', 'Baskets'])
     await expect(page.getByRole('heading', { name: group })).toBeVisible();
   // Grinders are every method's: they have a section of their own.
@@ -533,7 +549,7 @@ test('a new bean’s first shot starts from the edited My setup', async () => {
   await page.goto('/library/gear/espresso/setup');
   await page.getByRole('button', { name: 'Dose minus 0.1 gram' }).click();
   await page.getByRole('button', { name: 'Save setup' }).click();
-  await expect(page.getByRole('region', { name: 'My setup' })).toContainText('Dose 17.9 g');
+  await expect(page.getByRole('region', { name: 'My setup' })).toContainText(/Dose\s*17\.9\s*g/);
 
   await page.goto('/library/beans/new');
   await page.getByLabel('Name').fill('Kenya Kiambu');
@@ -549,7 +565,10 @@ test('a new bean’s first shot starts from the edited My setup', async () => {
   await page
     .getByRole('button', { name: /choose another bean/ })
     .click({ position: { x: 22, y: 10 } });
-  await page.locator('.bean', { hasText: 'Kenya Kiambu' }).click();
+  await page
+    .getByRole('region', { name: 'Choose a bean' })
+    .getByRole('button', { name: /Kenya Kiambu/ })
+    .click();
   await expect(
     page.getByRole('button', { name: /^Kenya Kiambu, choose another bean$/ })
   ).toBeVisible();
@@ -558,5 +577,5 @@ test('a new bean’s first shot starts from the edited My setup', async () => {
   await page.goto('/library/gear/espresso/setup');
   await page.getByRole('button', { name: 'Dose plus 0.1 gram' }).click();
   await page.getByRole('button', { name: 'Save setup' }).click();
-  await expect(page.getByRole('region', { name: 'My setup' })).toContainText('Dose 18.0 g');
+  await expect(page.getByRole('region', { name: 'My setup' })).toContainText(/Dose\s*18\.0\s*g/);
 });

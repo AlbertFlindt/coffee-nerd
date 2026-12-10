@@ -114,11 +114,16 @@
     Math.max(atLeast, value === null ? 0 : decimalsFor(value, step));
 
   /** "Flat 9.0 bar · Preinfusion 4 s · Low bar start 5 s at 2.0 bar" */
-  const summary = $derived(
+  /** The switched-on phases as a chain of steps: "Flat" with "9.0 bar" in amber, and so on. */
+  const phases = $derived(
     setupParts({ features, routine: null }, machine?.features ?? [])
       .filter((part) => PHASES.includes(part.key) && features[part.key]?.on)
-      .map((part) => part.text)
-      .join(' · ')
+      .map((part) => {
+        const at = part.text.search(/\d/);
+        return at > 0
+          ? { key: part.key, name: part.text.slice(0, at).trim(), value: part.text.slice(at) }
+          : { key: part.key, name: part.text, value: '' };
+      })
   );
 
   const payload = $derived(
@@ -405,7 +410,17 @@
         >
           <span class="profile-text">
             <span class="picker-value">Pressure profile</span>
-            <span class="cn-label">{summary || 'Not set'}</span>
+            {#if phases.length > 0}
+              <span class="chain">
+                {#each phases as phase (phase.key)}
+                  <span class="step"
+                    >{phase.name}{#if phase.value}&nbsp;<em>{phase.value}</em>{/if}</span
+                  >
+                {/each}
+              </span>
+            {:else}
+              <span class="cn-label">Not set</span>
+            {/if}
           </span>
           <svg
             width="16"
@@ -747,5 +762,27 @@
   .values-grid :global(.cn-value-card__value) {
     font-size: 24px;
     line-height: 30px;
+  }
+
+  .chain {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .step {
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .step em {
+    font-style: normal;
+    color: var(--amber);
   }
 </style>

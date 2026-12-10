@@ -11,7 +11,9 @@ import {
   groupRecipes,
   journalTasteText,
   roastAgeText,
-  shotsThisWeek
+  shotsThisWeek,
+  journalValues,
+  recipeThread
 } from './journal';
 
 const copenhagen = 'Europe/Copenhagen';
@@ -305,6 +307,86 @@ describe('groupRecipes', () => {
       { id: 'b', ids: ['b'] },
       { id: 'c', ids: ['c'] },
       { id: 'd', ids: ['d'] }
+    ]);
+  });
+});
+
+describe('recipeThread', () => {
+  it('joins neighbouring shots of one recipe; a shot alone, or of a recipe not known yet, stands alone', () => {
+    expect(
+      recipeThread([
+        { recipeId: 'a' },
+        { recipeId: 'a' },
+        { recipeId: 'a' },
+        { recipeId: 'b' },
+        { recipeId: null },
+        { recipeId: null },
+        { recipeId: 'a' }
+      ])
+    ).toEqual(['first', 'middle', 'last', 'alone', 'alone', 'alone', 'alone']);
+  });
+});
+
+describe('journalValues', () => {
+  const steps = { grind: 100, dose: 100, yield: 100, time: 1000 };
+  const shot = {
+    beanName: 'Guji',
+    grind: 1600,
+    grindStep: 100,
+    dose: 18000,
+    yield: 38500,
+    time: 25500
+  };
+
+  it('grind, in, out and time as small Metrics, sage where they changed from the bean’s shot before', () => {
+    const [newest, older] = journalValues(
+      [{ ...shot, dose: 18100 }, { ...shot, beanName: 'Kenya', dose: 17000 }, shot],
+      steps
+    ).filter((_, i) => i !== 1);
+    expect(newest).toEqual([
+      { label: 'grind', value: '1.6', unit: null, changed: false },
+      { label: 'in g', value: '18.1', unit: null, changed: true },
+      { label: 'out g', value: '38.5', unit: null, changed: false },
+      { label: 'time', value: '25.5', unit: 's', changed: false }
+    ]);
+    // The oldest shot of a bean has nothing to change from.
+    expect(older.every((v) => !v.changed)).toBe(true);
+  });
+
+  it('a missing value shows a dash; a pour over shows its water, a cold brew its steep', () => {
+    const [espresso, pour, cold] = journalValues(
+      [
+        { ...shot, yield: null, time: null },
+        { ...shot, beanName: 'B', method: 'pour_over', yield: null, water: 250000, time: 185000 },
+        {
+          ...shot,
+          beanName: 'C',
+          method: 'cold_brew',
+          yield: null,
+          water: 800000,
+          time: null,
+          steep: 18000
+        }
+      ],
+      steps
+    );
+    expect(espresso.map((v) => `${v.value} ${v.label}`)).toEqual([
+      '1.6 grind',
+      '18.0 in g',
+      '– out g',
+      '– time'
+    ]);
+    expect(pour.map((v) => `${v.value} ${v.label}`)).toEqual([
+      '1.6 grind',
+      '18.0 in g',
+      '250 water g',
+      '185 time'
+    ]);
+    expect(cold.map((v) => `${v.value} ${v.label}`)).toEqual([
+      '1.6 grind',
+      '18.0 in g',
+      '800 water g',
+      '18 steep'
     ]);
   });
 });

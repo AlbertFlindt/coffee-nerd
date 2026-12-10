@@ -149,7 +149,10 @@ test('offline, a saved shot waits on the phone and the page returns as online', 
 
 test('the next shot starts from the waiting shot', async () => {
   const card = page.getByRole('region', { name: 'Last shot' });
-  const grind = (await card.getByText(/^Grind /).innerText()).replace('Grind ', '');
+  const grind = await card
+    .locator('.cn-metric', { hasText: 'Grind' })
+    .locator('.cn-metric__value')
+    .innerText();
   await page.getByRole('link', { name: 'New shot' }).click();
   await expect(page.getByRole('button', { name: 'Save shot' })).toBeVisible();
   expect(await valueOf('Grind')).toContain(grind);

@@ -1,11 +1,9 @@
 // Home: the numbers and short texts on its cards, for the bean on Home. Pure, like the rest of the domain.
-import type { BestRecipe } from './best-recipe';
-import { bestScoreText } from './bean';
-import { isThisWeek } from './journal';
+import { dayNumber, isThisWeek } from './journal';
+import { localDate } from './bean';
 import { CLEAR_POINTS, scoreAxis, timeAxis, type Axis, type DotRow } from './insights';
 import { DEFAULT_METHOD, type BrewValues } from './method';
 import { mean, standardDeviation } from './statistics';
-import { tasteWords } from './taste';
 import {
   decimalsFor,
   formatQuantity,
@@ -27,32 +25,36 @@ export function thisWeek(
   return { shots: week.length, rated: scores.length, average: mean(scores) };
 }
 
-/** "9 shots" over "avg 7.2 · 8 of 9 rated"; no average without a rated shot, no line without shots. */
-export function thisWeekText(week: Week): { value: string; detail: string | null } {
-  const value = `${week.shots} ${week.shots === 1 ? 'shot' : 'shots'}`;
-  if (week.shots === 0) return { value, detail: null };
-  const rated = `${week.rated} of ${week.shots} rated`;
-  return {
-    value,
-    detail: week.average === null ? rated : `avg ${week.average.toFixed(1)} · ${rated}`
-  };
-}
+export type WeekDay = { name: string; shots: number; when: 'past' | 'today' | 'ahead' };
 
-/** The best recipe's score as on the Beans pages: "7.7 / 10" or "8 / 10". */
-export function bestScoreOutOfTen(best: BestRecipe): string {
-  return `${bestScoreText(best)} / 10`;
-}
+const DAY_NAMES = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-/** Under the roast age: "since roast", with grams left when the bean has a bag weight. */
-export function freshnessDetail(gramsLeft: string | null): string {
-  return gramsLeft === null ? 'since roast' : `since roast · ${gramsLeft}`;
+/** This week from Monday to Sunday in the user's time zone: each day's shots, today and the days to come. */
+export function weekDays(
+  shots: readonly { brewedAt: number }[],
+  now: number,
+  timeZone: string
+): WeekDay[] {
+  const today = dayNumber(localDate(now, timeZone));
+  // Day 0 (1 Jan 1970) was a Thursday: Monday is 0 after shifting by 3.
+  const monday = today - ((today + 3) % 7);
+  const counts = [0, 0, 0, 0, 0, 0, 0];
+  for (const s of shots) {
+    const i = dayNumber(localDate(s.brewedAt, timeZone)) - monday;
+    if (i >= 0 && i < 7) counts[i]++;
+  }
+  return counts.map((n, i) => ({
+    name: DAY_NAMES[i],
+    shots: n,
+    when: monday + i < today ? 'past' : monday + i === today ? 'today' : 'ahead'
+  }));
 }
 
 /**
- * The last shot's values in two fixed columns: Grind, In, Ratio on the left; Time, Out, Taste on
- * the right. A missing yield, time or balance is left out, and so is the ratio without a
- * yield; the rest of its column closes up. A pour over or cold brew shows its water as Water and
- * the ratio of water to coffee; a cold brew's steep time stands where the time does.
+ * The last shot's values as Metrics: Grind and Time over In and Out, the ratio in the output's
+ * label ("Out · ratio 1 : 2.0"). A missing yield or time is left out, and the ratio without a
+ * yield. A pour over or cold brew shows its water ("Water · ratio 1 : 16.7"); a cold brew's steep
+ * time stands where the time does.
  */
 export function lastShotValues(
   shot: BrewValues & {
@@ -60,36 +62,34 @@ export function lastShotValues(
     dose: Thousandths;
     yield: Thousandths | null;
     time: Thousandths | null;
-    balance: number | null;
   },
   steps: { grind: Thousandths; dose: Thousandths; yield: Thousandths; time: Thousandths }
-): { left: ShotValue[]; right: ShotValue[] } {
-  const shown = (value: Thousandths, step: Thousandths, unit?: string, atLeast = 1) =>
-    formatQuantity(value, { decimals: Math.max(atLeast, decimalsFor(value, step)), unit });
-  const present = (values: (ShotValue | null)[]) => values.filter((v) => v !== null);
+): ShotValue[] {
+  const shown = (value: Thousandths, step: Thousandths, atLeast = 1) =>
+    formatQuantity(value, { decimals: Math.max(atLeast, decimalsFor(value, step)) });
   const espresso = (shot.method ?? DEFAULT_METHOD) === DEFAULT_METHOD;
   // A brew's water stands where espresso's yield does, in whole grams unless it has decimals.
   const out = espresso ? shot.yield : (shot.water ?? null);
-  const outValue =
-    out === null ? null : espresso ? shown(out, steps.yield, 'g') : shown(out, 1000, 'g', 0);
-  return {
-    left: present([
-      { label: 'Grind', value: shown(shot.grind, steps.grind, undefined, 0) },
-      { label: 'In', value: shown(shot.dose, steps.dose, 'g') },
-      out === null ? null : { label: 'Ratio', value: formatRatio(out, shot.dose)! }
-    ]),
-    right: present([
-      shot.time === null
-        ? null
-        : { label: 'Time', value: shown(shot.time, steps.time, 's', espresso ? 1 : 0) },
-      shot.steep == null ? null : { label: 'Steep', value: shown(shot.steep, 1000, 'h', 0) },
-      outValue === null ? null : { label: espresso ? 'Out' : 'Water', value: outValue },
-      shot.balance === null ? null : { label: 'Taste', value: tasteWords('balance', shot.balance) }
-    ])
-  };
+  const values: (ShotValue | null)[] = [
+    { label: 'Grind', value: shown(shot.grind, steps.grind, 0), unit: null },
+    shot.time !== null
+      ? { label: 'Time', value: shown(shot.time, steps.time, espresso ? 1 : 0), unit: 's' }
+      : shot.steep != null
+        ? { label: 'Steep', value: shown(shot.steep, 1000, 0), unit: 'h' }
+        : null,
+    { label: 'In', value: shown(shot.dose, steps.dose), unit: 'g' },
+    out === null
+      ? null
+      : {
+          label: `${espresso ? 'Out' : 'Water'} · ratio ${formatRatio(out, shot.dose)}`,
+          value: espresso ? shown(out, steps.yield) : shown(out, 1000, 0),
+          unit: 'g'
+        }
+  ];
+  return values.filter((v) => v !== null);
 }
 
-export type ShotValue = { label: string; value: string };
+export type ShotValue = { label: string; value: string; unit: string | null };
 
 const DIAL_IN_SHOTS = 12;
 

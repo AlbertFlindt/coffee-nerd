@@ -48,7 +48,11 @@ describe('loadGearPage', () => {
       grinder: 'Timemore 064S',
       basket: 'VST · 18 g',
       routine: 'Daily routine',
-      values: 'Dose 18.0 g · Yield 36.0 g · Grind 1.6',
+      values: [
+        { label: 'Dose', value: '18.0', unit: 'g' },
+        { label: 'Yield', value: '36.0', unit: 'g' },
+        { label: 'Grind', value: '1.6', unit: null }
+      ],
       setup: '93 °C · Flat 9.0 bar · Preinfusion 4 s · Low bar start 5 s at 2.0 bar'
     });
     expect(page.machines).toEqual([
@@ -229,6 +233,26 @@ describe('loadLibrary', () => {
     expect(library.gear).toEqual(['3 items', 'Lelit Bianca · Timemore 064S']);
     expect(library.brewPrep).toEqual(['1 routine · 4 steps', 'In use: Daily routine']);
     expect(library.tags[0]).toMatch(/^\d+ flavor notes$/);
+  });
+
+  it('the bags for the rail: open ones first, then the finished ones, greyed out', () => {
+    db.insert(bean)
+      .values({
+        id: newId(T0),
+        ownerId: ids.userId,
+        name: 'Old',
+        roaster: 'Prolog',
+        roastDate: '2026-09-01',
+        status: 'finished',
+        finishedAt: T0,
+        createdAt: T0,
+        updatedAt: T0
+      })
+      .run();
+    expect(loadLibrary(db, ids.userId, T0).bags).toMatchObject([
+      { name: 'Guji Hambela', roaster: 'Nordlys Roasters', days: 12, finished: false },
+      { name: 'Old', roaster: 'Prolog', finished: true }
+    ]);
   });
 });
 

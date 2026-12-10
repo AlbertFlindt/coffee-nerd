@@ -21,7 +21,10 @@ export type JournalFilter = { beanId?: string; recipeId?: string; unrated?: bool
 export type JournalShot = Required<BrewValues> & {
   id: string;
   brewedAt: number;
+  /** For the RecipeThread: neighbouring shots of one recipe are joined. */
+  recipeId: string;
   beanName: string;
+  roaster: string | null;
   grind: Thousandths;
   /** The grinder dial's step, for the grind's decimals. */
   grindStep: Thousandths;
@@ -200,7 +203,9 @@ export function loadJournal(
       .map((r) => ({
         id: r.id,
         brewedAt: r.brewedAt,
+        recipeId: r.recipeId,
         beanName: r.beanName,
+        roaster: r.roaster,
         grind: r.grind,
         grindStep: (r.grinderSpec as GrinderSpec).dial.step,
         dose: r.dose,
@@ -255,6 +260,13 @@ export type ShotDetail = Required<BrewValues> & {
   flavors: string[];
   /** "Compared with this recipe": the recipe's shot count and its other shots' results. */
   recipe: { shotCount: number; others: { time: Thousandths | null; score: number | null }[] };
+  /** The bean's shot brewed before this one, for the values that changed (sage); null for its first. */
+  previous: {
+    grind: Thousandths;
+    dose: Thousandths;
+    yield: Thousandths | null;
+    time: Thousandths | null;
+  } | null;
   notes: string | null;
   timeZone: string;
   steps: Steps;
@@ -300,6 +312,23 @@ export function loadShotDetail(db: Queryable, ownerId: string, shotId: string): 
   const earlier = recipeShots.filter((o) => before(o, s)).length;
   const others = recipeShots.filter((o) => o.id !== s.id);
 
+  const previous =
+    db
+      .select({
+        brewedAt: shot.brewedAt,
+        id: shot.id,
+        grind: recipe.grind,
+        dose: shot.dose,
+        yield: shot.yield,
+        time: shot.time
+      })
+      .from(shot)
+      .innerJoin(recipe, eq(recipe.id, shot.recipeId))
+      .where(and(eq(shot.ownerId, ownerId), eq(recipe.beanId, r.beanId)))
+      .orderBy(desc(shot.brewedAt), desc(shot.id))
+      .all()
+      .find((o) => before(o, s)) ?? null;
+
   const { timeZone, steps } = settingsOf(db, ownerId);
   return {
     id: s.id,
@@ -330,6 +359,12 @@ export function loadShotDetail(db: Queryable, ownerId: string, shotId: string): 
     recipe: {
       shotCount: recipeShots.length,
       others: others.map(({ time, score }) => ({ time, score }))
+    },
+    previous: previous && {
+      grind: previous.grind,
+      dose: previous.dose,
+      yield: previous.yield,
+      time: previous.time
     },
     notes: s.notes,
     timeZone,

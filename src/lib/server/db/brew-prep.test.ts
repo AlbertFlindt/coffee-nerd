@@ -92,12 +92,14 @@ describe('loadBrewPrep', () => {
         id: ids.routineId,
         name: 'Daily routine',
         steps: ['WDT', 'Distributor', 'Tamp', 'Puck screen'],
+        stepValues: expect.any(Array),
         methods: ['espresso'],
         inUse: true,
         inMySetup: true,
         setupMethods: ['espresso'],
         shots: 0,
-        averageScore: null
+        averageScore: null,
+        spread: null
       }
     ]);
     expect(page.steps.map((s) => [s.name, s.unit])).toEqual([
@@ -114,6 +116,21 @@ describe('loadBrewPrep', () => {
     brew(3, null);
     const [daily] = loadBrewPrep(db, ids.userId).routines;
     expect(daily).toMatchObject({ shots: 3, averageScore: 7.5 });
+  });
+
+  it('the spread of the rated scores, from two rated shots on (sample σ)', () => {
+    brew(1, 7);
+    expect(loadBrewPrep(db, ids.userId).routines[0].spread).toBeNull();
+    brew(2, 9);
+    expect(loadBrewPrep(db, ids.userId).routines[0].spread).toBeCloseTo(Math.SQRT2);
+  });
+
+  it('each step’s value as the routine sets it, null for a step without a setting', () => {
+    const [daily] = loadBrewPrep(db, ids.userId).routines;
+    expect(daily.stepValues).toHaveLength(4);
+    expect(daily.stepValues[1]).toBeNull();
+    expect(daily.stepValues[0]).toMatch(/^\d+ s$/);
+    expect(daily.stepValues[2]).toMatch(/^[\d.]+ kg$/);
   });
 
   it('"In use" on My setup’s routine and on the last shot’s routine', () => {

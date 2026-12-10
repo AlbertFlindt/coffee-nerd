@@ -49,7 +49,7 @@ async function openEditSetup() {
 /** The dose on the Gear page's My setup card, e.g. "18.0". */
 async function doseOnCard(): Promise<string> {
   const text = await page.getByRole('region', { name: 'My setup' }).innerText();
-  return /Dose (\d+\.\d) g/.exec(text)![1];
+  return /Dose\s*(\d+\.\d)\s*g/.exec(text)![1];
 }
 
 test('EditSetup: a full-screen form that starts from My setup', async () => {
@@ -66,9 +66,13 @@ test('EditSetup: a full-screen form that starts from My setup', async () => {
   await expect(page.getByRole('button', { name: 'Yield plus 0.1 gram' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Temperature plus 1 degree' })).toBeVisible();
   await expect(page.getByText(/^Ratio 1 : \d\.\d$/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Pressure profile/ })).toContainText(
-    'Flat 9.0 bar · Preinfusion 4 s · Low bar start 5 s at 2.0 bar'
-  );
+  // The pressure profile as a chain of its phases, each with its values.
+  const profile = page.getByRole('button', { name: /^Pressure profile/ }).locator('.step');
+  await expect(profile).toHaveText([
+    'Flat 9.0 bar',
+    'Preinfusion 4 s',
+    'Low bar start 5 s at 2.0 bar'
+  ]);
   await expect(page.getByRole('button', { name: 'Save setup' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   await expectNoPageScroll();
@@ -120,12 +124,16 @@ test('EditSetup: a new dose is saved and shows on My setup', async () => {
   await page.getByRole('button', { name: 'Dose plus 0.1 gram' }).click();
   await page.getByRole('button', { name: 'Save setup' }).click();
   await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'My setup' })).toContainText(`Dose ${after} g`);
+  await expect(page.getByRole('region', { name: 'My setup' })).toContainText(
+    new RegExp(`Dose\\s*${after.replace('.', '\\.')}\\s*g`)
+  );
 
   // Back to what it was, so the reference setup stays as it was.
   await openEditSetup();
   await page.getByRole('button', { name: 'Dose minus 0.1 gram' }).click();
   await page.getByRole('button', { name: 'Save setup' }).click();
   await expect(page.getByRole('heading', { name: 'Espresso', level: 1 })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'My setup' })).toContainText(`Dose ${before} g`);
+  await expect(page.getByRole('region', { name: 'My setup' })).toContainText(
+    new RegExp(`Dose\\s*${before.replace('.', '\\.')}\\s*g`)
+  );
 });
