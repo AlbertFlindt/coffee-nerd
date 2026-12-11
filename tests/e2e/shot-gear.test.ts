@@ -110,7 +110,12 @@ test('a dose outside the basket’s range shows a gentle hint, never a block', a
   await page.getByRole('button', { name: /^Dose, .*tap to type$/ }).click();
   await page.getByRole('textbox', { name: 'Dose' }).fill('20');
   await page.getByRole('textbox', { name: 'Dose' }).press('Enter');
-  await expect(page.getByText('VST · 18 g holds 17.0–19.0 g')).toBeVisible();
+  const hint = page.getByText('VST · 18 g holds 17.0–19.0 g');
+  await expect(hint).toBeVisible();
+  // The hint sits under the values panel, never tucked beneath its edge.
+  await settled();
+  const panel = await page.locator('.values').boundingBox();
+  expect((await hint.boundingBox())!.y).toBeGreaterThanOrEqual(panel!.y + panel!.height);
   await expect(page.getByRole('button', { name: 'Save shot' })).toBeEnabled();
   await expectNoPageScroll();
   await screenshot('ShotDoseHint');

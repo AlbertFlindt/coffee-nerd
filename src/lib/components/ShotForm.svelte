@@ -841,14 +841,16 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    /* The gap between blocks; the dose hint uses it to sit just under the values panel. */
+    --gap: var(--space-4);
+    gap: var(--gap);
     padding: 4px var(--space-5) var(--space-4);
     /* Last resort on very short screens: the form scrolls inside its area, never over Save. */
     overflow-y: auto;
   }
 
   main.compact {
-    gap: var(--space-3);
+    --gap: var(--space-3);
     padding-bottom: var(--space-3);
   }
 
@@ -896,7 +898,8 @@
   }
 
   .dose-hint {
-    margin: -12px 0 0;
+    /* Close under the panel whatever the gap, never under it: the panel paints over it. */
+    margin: calc(var(--space-1) - var(--gap)) 0 0;
     text-align: center;
     font-size: 13px;
     color: var(--ink-muted);
@@ -1018,7 +1021,7 @@
   @media (max-height: 880px) {
     main,
     main.compact {
-      gap: var(--space-2);
+      --gap: var(--space-2);
       padding-bottom: var(--space-2);
     }
 

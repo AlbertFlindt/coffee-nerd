@@ -3,6 +3,12 @@
 All notable changes to Coffee Nerd. Each version is a tag and a GitHub release; the version at the
 top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each merge).
 
+## 3.0.1 (unreleased)
+
+### Fixed
+- **Basket hint no longer cut off.** On phones with less height, the line that says which dose
+  your basket holds slipped under the edge of the values panel. It now sits just below it.
+
 ## 3.0.0 (2026-12-11)
 
 Milestone 3.0 is done: more ways to brew. The journal now works for cold brew and pour over, not
