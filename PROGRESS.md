@@ -34,12 +34,12 @@ request template.
 
 **Not verified:**
 - The arm64 image on a real Raspberry Pi or NAS: CI builds and tests it on GitHub's arm64 runner.
-- Single sign-on against a running Pocket ID, Authelia, Authentik or Tinyauth: the README setups are
+- Single sign-on against a running Pocket ID, Authelia, Authentik or Tinyauth: the setups in `docs/single-sign-on.md` are
   written from each one's docs and checked against the code, and CI signs in through a test provider
   with their quirks (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine.
 - Cold brew and pour over on the phone at the brew station, and the Library per brew method: tried
   in the tests and at 412 × 915 in Chromium only.
-- The read-only API with a real Home Assistant: the README's REST sensor is written from Home
+- The read-only API with a real Home Assistant: the REST sensor in `docs/home-assistant.md` is written from Home
   Assistant's docs; the tests read the API with Playwright's request client.
 - The best recipe by standing (`docs/SPEC.md` §4.3) on a real journal: whether it picks the recipe you
   would; "Looks promising" is seen in unit tests only, as the demo data has no such recipe.
@@ -80,13 +80,13 @@ The immediate ones. The milestones after them are in `ROADMAP.md`.
 - **A one-time password does not expire:** it works until it is replaced, however long it sits on
   paper. The administrator can give a new one at any time, which ends the old one.
 - **Sign-in limits live in memory:** a restart forgets them. Behind a reverse proxy the per-address
-  limit is one for everyone unless `ADDRESS_HEADER` is set (README; never with a sign-in proxy).
+  limit is one for everyone unless `ADDRESS_HEADER` is set (`docs/reverse-proxy.md`; never with a sign-in proxy).
   A wrong password a minute keeps that name waiting (SPEC §3, Sign-in limits).
 - **Single sign-on making accounts** makes a second account for someone who already has one but
   signs in unlinked; they link first. Removing an account cannot be undone outside a backup.
 - **The backup copies every account** on the server, password hashes included, so only the administrator can download it.
-- **Restoring a backup** keeps the earlier database in `/data` (`coffee-nerd-before-restore-*.db`) until the operator deletes it; a backup over `BODY_SIZE_LIMIT` needs the README's terminal steps.
-- **Automatic backups** sit on the data volume (README: copy them elsewhere); their last failure is
+- **Restoring a backup** keeps the earlier database in `/data` (`coffee-nerd-before-restore-*.db`) until the operator deletes it; a backup over `BODY_SIZE_LIMIT` needs the terminal steps in `docs/backup-and-restore.md`.
+- **Automatic backups** sit on the data volume (`docs/backup-and-restore.md`: copy them elsewhere); their last failure is
   kept in memory, so a restart forgets it until the next run fails again.
 - **Import:** outside Docker, `node build` takes files up to 512 KB (about 600 shots) unless `BODY_SIZE_LIMIT` is set.
 - **Editing a shot on an exact tie** between two recipes: the form and the server can pick a
