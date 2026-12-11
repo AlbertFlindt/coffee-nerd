@@ -6,7 +6,7 @@ worked on right now is under "Next steps" in `PROGRESS.md`.
 
 ## 2.x: A server for more than one person
 Goal: a household shares one server. The first account runs it, from the app, not a terminal.
-Minor releases before 3.0.
+Its last open item can land in any release.
 - [x] The version line in Settings without the build date: "Version 2.1.0".
 - [x] The first account is the administrator (a migration marks today's one account). Settings
       gets an Administration section that only it sees.
@@ -31,18 +31,6 @@ Minor releases before 3.0.
 - [x] Docker image for arm64 too (Raspberry Pi, most NAS), beside amd64.
 - [ ] Single sign-on tried with Pocket ID, Authelia, Authentik and Tinyauth, with a short setup
       for each in the README.
-
-## 3.0: More ways to brew
-Goal: the journal works for cold brew and pour over, not only espresso.
-- [x] A brew method on the recipe, from the brewer's gear kind. It goes into the fingerprint only
-      when it is not espresso, so no recipe changes identity and nothing is migrated.
-- [x] Cold brew: ratio, steep time in hours, in the fridge or at room temperature, diluted or
-      not. A brewer (jar, toddy) as gear.
-- [x] Pour over: bloom (water and time), pours, total time, water temperature. Dripper and
-      filter as gear.
-- [x] Home, the Journal and Insights per method.
-- [x] The Library per brew method: a My setup for each method, Gear as a page per method plus
-      Grinders, and Brew prep (once Puck prep) with routines for any method.
 
 ## Later
 - [ ] AeroPress and French press, on what 3.0 builds.
