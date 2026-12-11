@@ -3,9 +3,10 @@
 All notable changes to Coffee Nerd. Each version is a tag and a GitHub release; the version at the
 top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each merge).
 
-## 2.2.0 (unreleased)
+## 3.0.0 (2026-12-11)
 
-Milestone 3.0 on the way: more ways to brew.
+Milestone 3.0 is done: more ways to brew. The journal now works for cold brew and pour over, not
+only espresso.
 
 ### Added
 - **Brew methods underneath.** Every recipe now knows how it was brewed. All your recipes are

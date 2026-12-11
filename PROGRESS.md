@@ -1,5 +1,5 @@
 # Progress / handoff
-**Last updated:** 2026-12-09. **Latest release:** 2.1.0 (details in `CHANGELOG.md`).
+**Last updated:** 2026-12-11. **Latest release:** 3.0.0 (details in `CHANGELOG.md`).
 How things work: `docs/SPEC.md`.
 
 ## Current state
@@ -37,8 +37,6 @@ request template.
 - Single sign-on against a running Pocket ID, Authelia, Authentik or Tinyauth: the setups in `docs/single-sign-on.md` are
   written from each one's docs and checked against the code, and CI signs in through a test provider
   with their quirks (`tests/e2e/oidc-provider.mjs`) and a header sent from the test machine.
-- Cold brew and pour over on the phone at the brew station, and the Library per brew method: tried
-  in the tests and at 412 × 915 in Chromium only.
 - The read-only API with a real Home Assistant: the REST sensor in `docs/home-assistant.md` is written from Home
   Assistant's docs; the tests read the API with Playwright's request client.
 - The best recipe by standing (`docs/SPEC.md` §4.3) on a real journal: whether it picks the recipe you
@@ -51,14 +49,8 @@ request template.
 ## Next steps
 The immediate ones. The milestones after them are in `ROADMAP.md`.
 1. Try single sign-on with a real provider (under "Not verified").
-2. Try the Library per brew method on the phone (Gear per method, a pour over My setup, a brew prep
-   routine for pour over), then release milestone 3.0.
-3. Try the new look on the phone (`docs/SPEC.md` §4.11): the screens are checked at 412 × 844 and
-   412 × 915 in Chromium only. The design source does not have the new components yet: carry them
-   over at its next sync.
-4. The release of the CHANGELOG's "2.2.0 (unreleased)" is **3.0.0**, not 2.2.0: it carries milestone
-   3.0, and a done milestone is a major (release skill). Bump it with `version.mjs bump 3.0.0` in the
-   release pull request.
+2. Carry the new look's components over to the design source at its next sync (`docs/SPEC.md`
+   §4.11): it does not have them yet.
 
 ## Known issues / limitations
 - **Offline, another brew method's form** opens only if the phone has kept it: it keeps the form "+" opens.
