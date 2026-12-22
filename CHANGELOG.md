@@ -3,7 +3,7 @@
 All notable changes to Coffee Nerd. Each version is a tag and a GitHub release; the version at the
 top marked "(unreleased)" is out as a pre-release (`vX.Y.Z-pre`, moved to each merge).
 
-## 3.0.1 (unreleased)
+## 3.0.1 (2026-12-22)
 
 ### Fixed
 - **Basket hint no longer cut off.** On phones with less height, the line that says which dose
